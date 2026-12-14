@@ -1,0 +1,64 @@
+app,route,label,group,features_any,permissions_any,api_endpoint,edition,kind
+web,/app/inbox,Inbox,Overview,core.tenancy,(any staff),,both,dedicated
+web,/app/students,Students,Students,student.master,students.student.read,,both,dedicated
+web,/app/academics,Academic structure,Academics,academics.structure,academics.structure.read,,both,dedicated
+web,/app/members,Staff & roles,Settings,core.rbac,tenancy.member.read,,both,dedicated
+web,/app/audit,Audit history,Settings,core.audit,audit.event.read,,both,dedicated
+web,/app/entitlements,Modules & features,Settings,core.tenancy,tenancy.entitlement.request,,both,dedicated
+web,/app/branding,Branding,Settings,documents.whitelabel,tenancy.branding.update,,both,dedicated
+web,/app/admissions,Admissions pipeline,Admissions,admissions.crm,admissions.lead.read;admissions.application.read,/admissions/applications,both,generic workspace
+web,/app/attendance,Attendance,Academics,academics.attendance,academics.attendance.read,/academics/attendance/sessions,both,generic workspace
+web,/app/timetable,Timetable,Academics,academics.timetable,academics.timetable.read,/academics/timetable/mine,both,generic workspace
+web,/app/rollover,Year rollover,Academics,academics.rollover,academics.rollover.read,,both,generic workspace
+web,/app/exams,Examinations,Exams,academics.exams,exams.exam.read;exams.marks.read;exams.result.read,/exams/sessions,both,generic workspace
+web,/app/lms,Aakshara Learn,Learning,lms.core,lms.course.read,/lms/courses,both,generic workspace
+web,/app/fees,Fees & invoices,Finance,finance.fees,finance.invoice.read,/finance/invoices,both,generic workspace
+web,/app/cashier,Cashier counter,Finance,finance.offline,finance.cashier.operate,/finance/shifts,both,generic workspace
+web,/app/payments,Payments,Finance,finance.fees,finance.payment.read,/finance/payments,both,generic workspace
+web,/app/refunds,Refunds,Finance,finance.refund,finance.refund.read,/finance/refunds,both,generic workspace
+web,/app/ledger,Ledger & close,Finance,finance.accounts;finance.ledger,finance.ledger.read,/finance/periods,both,generic workspace
+web,/app/reconciliation,Reconciliation,Finance,finance.reconcile,finance.reconcile.read,/finance/reconciliation/variance,both,generic workspace
+web,/app/receipts,Receipts,Finance,documents.receipts,documents.receipt.read,/receipts,both,generic workspace
+web,/app/documents,Document Studio,Documents,documents.studio,documents.template.read,/documents/templates,both,generic workspace
+web,/app/hr,People & HR,People,people.hr,people.employee.read,/people/employees,both,generic workspace
+web,/app/payroll,Payroll,People,people.payroll,people.payroll.read,/people/payroll-runs,both,generic workspace
+web,/app/transport,Transport,Campus,campus.transport,campus.transport.read,/campus/transport/routes,both,generic workspace
+web,/app/gate,Gate & visitors,Campus,campus.gate,campus.gate.read,/campus/gate/log,both,generic workspace
+web,/app/library,Library,Campus,campus.library,campus.library.read,/campus/library/books,both,generic workspace
+web,/app/hostel,Hostel,Campus,campus.hostel,campus.hostel.read,/campus/hostel/occupancy,both,generic workspace
+web,/app/clinic,Clinic,Campus,student.health,students.health.read,,both,generic workspace
+web,/app/inventory,Inventory & procurement,Campus,campus.inventory,campus.inventory.read,/campus/inventory/items,both,generic workspace
+web,/app/facilities,Facilities & maintenance,Campus,campus.facilities;campus.maintenance,campus.facility.read;campus.maintenance.read,/campus/facilities/resources,both,generic workspace
+web,/app/events,Events & sports,Campus,campus.events;campus.sports,campus.event.read,/campus/events,both,generic workspace
+web,/app/placements,Placements,Career,career.placements,career.placement.read,/career/drives,college,generic workspace
+web,/app/research,Research & OBE,Career,career.research;academics.obe,career.research.read;academics.obe.read,/career/research,college,generic workspace
+web,/app/studios,Studios,Studios,studio.forms;studio.workflow;studio.reports;studio.website,studio.form.read;studio.workflow.read;studio.report.read;studio.website.read,/workflows,both,generic workspace
+web,/app/reports,Reports,Studios,studio.reports,studio.report.read,/reports/definitions,both,generic workspace
+web,/app/migration,Migration Centre,Migration,migration.core,migration.project.read,/migration/projects,both,generic workspace
+web,/app/connect,Notices & messages,Connect,connect.email;connect.sms;connect.whatsapp;connect.helpdesk,connect.notice.read;connect.message.read,/connect/notices,both,generic workspace
+web,/app/helpdesk,Helpdesk,Connect,connect.helpdesk,connect.ticket.read,/connect/tickets,both,generic workspace
+web,/app/kokila,Kokila assistant,Connect,ai.kokila,ai.assistant.use,/ai/kokila/calls,both,generic workspace
+web,/,,Public,,,,both,dedicated page
+web,/app,,Institution,,,,both,dedicated page
+web,/app/students/[id],,Institution,,,,both,dedicated page
+web,/app/students/new,,Institution,,,,both,dedicated page
+web,/apply/[slug],,Institution,,,,both,dedicated page
+web,/kalashala,,Public,,,,both,dedicated page
+web,/login,,Public,,,,both,dedicated page
+web,/offline,,Public,,,,both,dedicated page
+web,/parent,,Parent,,,,both,dedicated page
+web,/pathashala,,Public,,,,both,dedicated page
+web,/platform,,Control Centre,,,,both,dedicated page
+web,/platform/approvals,,Control Centre,,,,both,dedicated page
+web,/platform/audit,,Control Centre,,,,both,dedicated page
+web,/platform/billing,,Control Centre,,,,both,dedicated page
+web,/platform/blocks,,Control Centre,,,,both,dedicated page
+web,/platform/crm,,Control Centre,,,,both,dedicated page
+web,/platform/plans,,Control Centre,,,,both,dedicated page
+web,/platform/support,,Control Centre,,,,both,dedicated page
+web,/platform/tenants,,Control Centre,,,,both,dedicated page
+web,/platform/tenants/[id],,Control Centre,,,,both,dedicated page
+web,/verify/[token],,Public,,,,both,dedicated page
+mobile,AttendanceScreen.tsx,AttendanceScreen,Mobile,,,,both,native screen
+mobile,HomeScreen.tsx,HomeScreen,Mobile,,,,both,native screen
+mobile,LoginScreen.tsx,LoginScreen,Mobile,,,,both,native screen

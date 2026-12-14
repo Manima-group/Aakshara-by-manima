@@ -37,7 +37,7 @@ export default function PlansPage() {
           {plans.data.map((p) => (
             <section key={p.id} className="card" aria-labelledby={`p-${p.id}`}>
               <h2 id={`p-${p.id}`} className="h3">{p.name} <span className="badge badge-muted">{p.code}</span> <span className="badge badge-info">{humanize(p.edition)}</span></h2>
-              <div className="table-wrap"><table><caption className="sr-only">Versions of {p.name}</caption>
+              <div className="table-wrap" tabIndex={0}><table><caption className="sr-only">Versions of {p.name}</caption>
                 <thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col" className="num">Price</th><th scope="col">Unit</th><th scope="col">Period</th><th scope="col" className="num">Features</th></tr></thead>
                 <tbody>{p.versions.map((v) => (
                   <tr key={v.id}><td>v{v.version_no}</td><td><StatusBadge status={v.status} /></td><td className="num"><MoneyText minor={v.price_minor} currency={v.currency} /></td>

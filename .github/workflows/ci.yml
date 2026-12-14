@@ -62,6 +62,8 @@ jobs:
         run: uv run pytest -o addopts="" -q -p no:warnings --junitxml=../../test-results/api-junit.xml --cov=aakshara --cov-report=xml:../../test-results/api-coverage.xml
       - name: OpenAPI document is current
         run: uv run python scripts/export_openapi.py --check
+      - name: Generated reference docs are current (features, permissions, routes, screens, ERD)
+        run: uv run python ../../scripts/docs/generate.py --check
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -124,6 +126,8 @@ jobs:
       AAKSHARA_ENV: development
       AAKSHARA_CORS_ORIGINS: '["http://localhost:3006"]'
       API_ORIGIN: http://localhost:8006
+      AAKSHARA_API_BASE_URL: http://localhost:8006
+      AAKSHARA_PUBLIC_BASE_URL: http://localhost:3006
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -142,7 +146,11 @@ jobs:
           uv run alembic upgrade head
           uv run python -m aakshara.seed
           nohup uv run uvicorn aakshara.main:app --port 8006 > /tmp/api.log 2>&1 &
+          # worker + beat: outbox dispatch issues receipts/notifications exactly as in Compose
+          nohup uv run celery -A aakshara.workers.celery_app worker -B --loglevel=INFO > /tmp/worker.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8006/health/ready && break; sleep 1; done
+      - name: Workspace columns match API responses (all seeded tenants)
+        run: for t in school-a school-b college-c; do python3 scripts/qa/check_workspace_columns.py --api http://localhost:8006 --tenant $t; done
       - name: Build and start web
         working-directory: apps/web
         run: |
@@ -156,7 +164,7 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test
       - if: failure()
-        run: tail -n 200 /tmp/api.log /tmp/web.log
+        run: tail -n 200 /tmp/api.log /tmp/worker.log /tmp/web.log
 
   compose:
     name: Docker Compose smoke (build, migrate, seed, health)

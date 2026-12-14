@@ -26,8 +26,13 @@ export function useNav(): NavItem[] {
         { href: "/platform/audit", label: "Audit", group: "Operations" },
       ];
     }
+    const selfLabel = me.roles.includes("guardian") ? "My children" : "My records";
+    // Guardians/students only (no staff role): the portal is their whole app; staff module links would only redirect.
+    if (me.roles.length > 0 && me.roles.every((r) => r === "guardian" || r === "student")) {
+      return [{ href: "/parent", label: selfLabel, group: "Overview" }];
+    }
     const items: NavItem[] = [{ href: "/app", label: "Dashboard", group: "Overview" }];
-    if (me.roles.includes("guardian") || me.roles.includes("student")) items.push({ href: "/parent", label: me.roles.includes("guardian") ? "My children" : "My records", group: "Overview" });
+    if (me.roles.includes("guardian") || me.roles.includes("student")) items.push({ href: "/parent", label: selfLabel, group: "Overview" });
     for (const r of MODULE_ROUTES) {
       if (availability(r, caps, me.tenant?.edition).ok) items.push({ href: `/app/${r.slug}`, label: r.label, group: r.group });
     }
@@ -48,7 +53,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     <>
       <div className={`drawer-backdrop ${open ? "open" : ""}`} onClick={onClose} aria-hidden="true" />
       <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Primary">
-        <Link href={me.is_platform ? "/platform" : "/app"} className="brand">
+        <Link href={me.is_platform ? "/platform" : nav[0]?.href ?? "/app"} className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/aakshara.svg" alt="" width={34} height={34} />
           <span>
@@ -143,7 +148,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         </label>
       )}
       <span className="spacer" />
-      {!me.is_platform && (
+      {!me.is_platform && !me.roles.every((r) => r === "guardian" || r === "student") && (
         <form role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/app/students?q=${encodeURIComponent(q.trim())}`); }}>
           <label htmlFor="global-search" className="sr-only">Search students</label>
           <input id="global-search" className="input" style={{ minHeight: 36, width: 200 }} placeholder="Search students" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -156,8 +161,17 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   );
 }
 
+const SELF_SERVICE = new Set(["guardian", "student"]);
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const { me } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+  // Role-appropriate default route (V4-03): guardians/students use the parent portal, not the staff app.
+  const selfServiceOnly = pathname.startsWith("/app") && me.roles.length > 0 && me.roles.every((r) => SELF_SERVICE.has(r));
+  useEffect(() => { if (selfServiceOnly) router.replace("/parent"); }, [selfServiceOnly, router]);
+  if (selfServiceOnly) return null;
   return (
     <div className="shell">
       <Sidebar open={open} onClose={() => setOpen(false)} />

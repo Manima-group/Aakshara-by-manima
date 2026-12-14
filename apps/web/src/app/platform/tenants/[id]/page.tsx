@@ -75,7 +75,7 @@ function Providers({ t, reload }: { t: Detail; reload: () => void }) {
   const [err, setErr] = useState<unknown>(null);
   return (
     <div className="stack">
-      <div className="table-wrap"><table>
+      <div className="table-wrap" tabIndex={0}><table>
         <caption className="sr-only">Provider readiness</caption>
         <thead><tr><th scope="col">Provider</th><th scope="col">Adapter</th><th scope="col">State</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{t.provider_readiness.map((p) => (
@@ -137,14 +137,14 @@ export default function TenantDetail({ params }: { params: Promise<{ id: string 
           </div>
         )}
         {tab === "campuses" && (t.campuses.length ? (
-          <div className="table-wrap"><table><caption className="sr-only">Campuses</caption>
+          <div className="table-wrap" tabIndex={0}><table><caption className="sr-only">Campuses</caption>
             <thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Status</th></tr></thead>
             <tbody>{t.campuses.map((c) => <tr key={c.id}><td>{c.code}</td><td>{c.name}</td><td><StatusBadge status={c.status} /></td></tr>)}</tbody></table></div>
         ) : <EmptyState title="No campuses" />)}
         {tab === "subscription" && <Subscription t={t} />}
         {tab === "entitlements" && <EntitlementEditor tenantId={t.id} edition={t.edition} />}
         {tab === "usage" && (t.usage.length ? (
-          <div className="table-wrap"><table><caption className="sr-only">Usage counters</caption>
+          <div className="table-wrap" tabIndex={0}><table><caption className="sr-only">Usage counters</caption>
             <thead><tr><th scope="col">Unit</th><th scope="col" className="num">Used</th><th scope="col" className="num">Reserved</th></tr></thead>
             <tbody>{t.usage.map((u) => <tr key={u.unit}><td>{humanize(u.unit)}</td><td className="num">{u.used}</td><td className="num">{u.reserved}</td></tr>)}</tbody></table></div>
         ) : <EmptyState title="No usage recorded yet">Usage counters appear once metered features are used.</EmptyState>)}

@@ -11,6 +11,10 @@ Status is NOT asserted here. build.py derives it:
   informative   context, precedence or illustration only; not a build requirement (documented extension)
 `accepted` is only set by a Manima reviewer (docs/traceability/acceptance.csv), never by this generator.
 
+feature_key: a registry key (docs/reference/features.csv) where one exists; otherwise an area tag such as
+ui.*, ops.*, qa.*, delivery.*, data.model, api.contract, security, registry.features, platform.control_centre,
+core.files, core.outbox, compliance.reporting, connect.hub, or a parenthesised context tag for informative rows.
+
 Test references are substrings matched against junit "<classname>::<name>" (pytest and Playwright).
 Tests attached by keyword/section rules are RELATED only and never make a row `tested`. A row becomes `tested`
 only through docs/traceability/verified_map.csv (a human-checked mapping, verdict=full) or a rule with
@@ -123,7 +127,7 @@ rule(r".", r"captcha", feature="public.site", owner="W0", priority="P0",
      tests=["test_demo_enquiry_requires_valid_captcha"])
 rule(r".", r"rate limit|throttl", feature="core.identity", owner="W0", priority="P0",
      tests=["test_login_generic_error_and_account_rate_limit", "test_redis_outage_falls_back_to_memory_and_still_limits"])
-rule(r".", r"webhook|callback.*signature|signature.*(raw|verif)|payment replay|replay", feature="finance.payments",
+rule(r".", r"webhook|callback.*signature|signature.*(raw|verif)|payment replay|replay", feature="finance.pay",
      owner="W1", priority="P0", tests=WEBHOOK)
 rule(r".", r"append[- ]only|immutable audit|audit (log|history|trail)|tamper", feature="core.audit", owner="W0",
      priority="P0", tests=["test_audit_log_is_append_only"])
@@ -147,17 +151,17 @@ rule(r".", r"accessib|wcag|screen[- ]reader|keyboard|contrast", feature="ui.desi
 PROVIDER_BLOCKER = "External provider access/approval required before live use (V4-01, V4-40); sandbox/adapter only"
 rule(r".", r"\blive (class|meeting)|video meeting|zoom|meet link", feature="lms.live", owner="W3", hint="blocked",
      blocker=PROVIDER_BLOCKER, tests=["test_provider_gated_adapters"])
-rule(r".", r"biometric|\bGPS\b|rfid", feature="campus.transport.gps", owner="W4", hint="blocked", blocker=PROVIDER_BLOCKER,
+rule(r".", r"biometric|\bGPS\b|rfid", feature="campus.gps", owner="W4", hint="blocked", blocker=PROVIDER_BLOCKER,
      tests=["test_gps_requires_its_own_entitlement"])
 rule(r".", r"digital[- ]signature|e-?sign|digilocker|government (api|portal)|\bAPAAR\b|\bABC\b id",
-     feature="integrations.gov", owner="W5", hint="blocked", blocker=PROVIDER_BLOCKER)
+     feature="integration.gov", owner="W5", hint="blocked", blocker=PROVIDER_BLOCKER)
 rule(r".", r"lender|lending|nbfc|\bcredit\b.*(partner|disburs)|disbursement|mandate|e-?nach|autopay",
      feature="finance.credit", owner="W1", hint="blocked", blocker=PROVIDER_BLOCKER, tests=["test_credit_and_mandates_gated"])
-rule(r".", r"whatsapp|\bSMS\b|email provider", feature="connect.messaging", owner="W3", hint="blocked",
+rule(r".", r"whatsapp|\bSMS\b|email provider", feature="connect.whatsapp", owner="W3", hint="blocked",
      blocker="Messaging provider (WhatsApp BSP/SMS/email) credentials + Manima approval; sandbox pipeline tested",
      tests=["test_delivery_pipeline_and_signed_callback"])
 rule(r".", r"\bOCR\b", feature="migration.ocr", owner="W5", hint="blocked", blocker=PROVIDER_BLOCKER)
-rule(r".", r"razorpay|payment gateway|gateway|\bPG\b", feature="finance.payments", owner="W1", priority="P0",
+rule(r".", r"razorpay|payment gateway|gateway|\bPG\b", feature="finance.pay", owner="W1", priority="P0",
      hint="blocked", blocker="Razorpay sandbox credentials pending; signature contract tested with fixtures",
      tests=["test_razorpay_signature_contract"])
 
@@ -173,8 +177,8 @@ SEC = {
     "17": ("campus.facilities", "W4", "P1", P), "18": ("career.placements", "W4", "P1", P),
     "19": ("compliance.reporting", "W2", "P3", P), "20": ("studio.forms", "W5", "P2", P),
     "21": ("studio.workflow", "W5", "P2", P), "22": ("studio.reports", "W5", "P2", P),
-    "23": ("connect.hub", "W3", "P1", P), "24": ("migration.centre", "W5", "P0", P),
-    "25": ("mobile.app", "W6", "P3", P), "26": ("ops.architecture", "W0", "P0", P), "27": ("data.model", "W0", "P0", P),
+    "23": ("connect.hub", "W3", "P1", P), "24": ("migration.core", "W5", "P0", P),
+    "25": ("mobile.native", "W6", "P3", P), "26": ("ops.architecture", "W0", "P0", P), "27": ("data.model", "W0", "P0", P),
     "28": ("data.model", "W1", "P0", P), "29": ("api.contract", "W0", "P0", P), "30": ("core.rbac", "W0", "P0", P),
     "31": ("registry.features", "W0", "P0", P), "32": ("registry.features", "W0", "P0", P),
     "33": ("ui.screens", "W6", "P0", P), "34": ("security", "W0", "P0", P), "35": ("ops.infra", "OPS", "P0", P),
@@ -315,16 +319,16 @@ for k, (feat, owner, prio, hint) in SEC.items():
 APPX = {
     "01": ("delivery.protocol", "PM", "P0"), "02": ("core.tenancy", "W0", "P0"), "03": ("admissions.crm", "W2", "P0"),
     "04": ("people.hr", "W4", "P1"), "05": ("connect.hub", "W3", "P1"), "06": ("finance.fees", "W1", "P0"),
-    "07": ("finance.payments", "W1", "P0"), "08": ("finance.flex", "W1", "P0"), "09": ("finance.ledger", "W1", "P0"),
+    "07": ("finance.pay", "W1", "P0"), "08": ("finance.flex", "W1", "P0"), "09": ("finance.ledger", "W1", "P0"),
     "10": ("data.model", "W0", "P0"), "11": ("api.contract", "W0", "P0"), "12": ("ui.shell", "W6", "P0"),
     "13": ("security", "W0", "P0"), "14": ("qa.strategy", "QA", "P0"), "15": ("delivery.roadmap", "PM", "P0"),
     "16": ("delivery.protocol", "PM", "P0"), "17": ("(research appendix)", "PM", "P3"),
     "18": ("documents.receipts", "W1", "P0"), "19": ("documents.receipts", "W1", "P0"), "20": ("documents.receipts", "W1", "P0"),
     "21": ("finance.fees", "W1", "P0"), "22": ("documents.studio", "W1", "P0"), "23": ("documents.receipts", "W1", "P0"),
     "24": ("platform.control_centre", "W0", "P0"), "25": ("registry.features", "W0", "P0"),
-    "26": ("platform.control_centre", "W0", "P0"), "27": ("entitlements.resolver", "W0", "P0"),
-    "28": ("lms.core", "W3", "P1"), "29": ("lms.assessment", "W3", "P1"), "30": ("lms.core", "W3", "P1"),
-    "31": ("migration.centre", "W5", "P0"), "32": ("migration.centre", "W5", "P0"), "33": ("migration.centre", "W5", "P0"),
+    "26": ("platform.control_centre", "W0", "P0"), "27": ("platform.control_centre", "W0", "P0"),
+    "28": ("lms.core", "W3", "P1"), "29": ("lms.quiz", "W3", "P1"), "30": ("lms.core", "W3", "P1"),
+    "31": ("migration.core", "W5", "P0"), "32": ("migration.core", "W5", "P0"), "33": ("migration.core", "W5", "P0"),
     "34": ("delivery.protocol", "PM", "P0"),
 }
 AS = [

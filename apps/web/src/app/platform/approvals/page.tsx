@@ -25,7 +25,7 @@ export default function ApprovalsPage() {
         </select>
       </div>
       {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} onRetry={list.reload} /> : !list.data?.length ? <EmptyState title="Nothing here">No entitlement changes with this status.</EmptyState> : (
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0}><table>
           <caption className="sr-only">Entitlement change requests</caption>
           <thead><tr><th scope="col">Requested</th><th scope="col">Institution</th><th scope="col">Changes</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{list.data.map((c) => (

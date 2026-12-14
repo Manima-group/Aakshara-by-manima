@@ -5,6 +5,7 @@ import { PageHead, StatusBadge } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
+import { ParentFees } from "./ParentFees";
 
 type Child = { id: string; admission_no: string; full_name: string; status: string; is_adult: boolean };
 
@@ -22,7 +23,6 @@ export default function ParentHome() {
   const services = [
     { key: "academics.attendance", label: "Attendance" },
     { key: "academics.exams", label: "Results & report cards" },
-    { key: "finance.fees", label: "Fees & receipts" },
     { key: "campus.transport", label: "Transport" },
     { key: "connect.messaging", label: "Notices & messages" },
   ];
@@ -52,6 +52,7 @@ export default function ParentHome() {
               </dl>
             </section>
           )}
+          {child && on("finance.fees") && <ParentFees key={child.id} studentId={child.id} payEnabled={on("finance.pay")} />}
           <section className="card" aria-labelledby="svc-h">
             <h2 id="svc-h" className="h3">Services</h2>
             <ul>

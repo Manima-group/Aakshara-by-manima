@@ -22,7 +22,7 @@ type Campus = { id: string; code: string; name: string };
 
 function Table({ caption, head, children }: { caption: string; head: string[]; children: ReactNode }) {
   return (
-    <div className="table-wrap"><table className="data"><caption className="sr-only">{caption}</caption>
+    <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">{caption}</caption>
       <thead><tr>{head.map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>
   );
 }

@@ -51,7 +51,10 @@ def receipt_out(r: Receipt) -> dict:
             "checksum": r.checksum, "print_count": r.print_count, "issued_at": r.created_at.isoformat(),
             "template_version_id": str(r.template_version_id) if r.template_version_id else None,
             "corrects_receipt_id": str(r.corrects_receipt_id) if r.corrects_receipt_id else None,
-            "status_reason": r.status_reason}
+            "status_reason": r.status_reason,
+            # display fields from the immutable issue-time snapshot (what was printed), never re-derived
+            "student_name": ((r.snapshot or {}).get("student") or {}).get("name"),
+            "admission_no": ((r.snapshot or {}).get("student") or {}).get("admission_no")}
 
 
 def _receipt(ctx: Ctx, receipt_id) -> Receipt:

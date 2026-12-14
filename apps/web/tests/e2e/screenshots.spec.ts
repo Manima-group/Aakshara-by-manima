@@ -44,3 +44,19 @@ test("control centre", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await shoot(page, "platform-entitlements");
 });
+
+/** V4-03 acceptance personas beyond admin: cashier, faculty and parent (non-privileged roles sign in without MFA). */
+for (const [email, start, name] of [
+  ["cashier@school-a.example", "/app/receipts", "cashier-receipts"],
+  ["cashier@school-a.example", "/app/fees", "cashier-fees"],
+  ["teacher@school-a.example", "/app/attendance", "faculty-attendance"],
+  ["parent@school-a.example", "/parent", "parent-home"],
+] as const) {
+  test(`persona ${name}`, async ({ page }) => {
+    await signIn(page, email, { mfa: false });
+    await page.waitForURL(/\/(app|parent)/);
+    await page.goto(start);
+    await page.waitForLoadState("networkidle");
+    await shoot(page, name);
+  });
+}

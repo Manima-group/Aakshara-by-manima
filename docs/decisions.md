@@ -1,0 +1,33 @@
+# Decisions and assumptions
+
+V4-40 lists the decisions that need the owner. Reversible engineering assumptions were recorded here and work continued. **Commercial, legal and provider decisions were not assumed**: those items are gated off and stay blocked until Manima decides.
+
+## Owner decisions pending (Manima)
+
+| Area | Decision needed | Current state in the build |
+|---|---|---|
+| Commercial | Pricing, quotas, add-ons, SLA, reseller policy | Plans are admin-configured with no hardcoded prices. Seed plans (`pathashala-starter`, `pathashala-growth`, `kalashala-pro`) are illustrative only. |
+| Hosting | Region, account structure, budget | Terraform assumes AWS **ap-south-1** (assumption A1). Nothing has been applied. |
+| Mobile | Distribution (stores, MDM), bundle IDs | Expo app builds locally. Store submission is an external step. |
+| Payments | Gateway, mandates, lender/NBFC partner | A sandbox provider plus the Razorpay webhook contract are implemented. Live mode is disabled and needs credentials plus approval. Credit and mandates are gated adapters only. |
+| Messaging | WhatsApp BSP, SMS, email provider and templates | A sandbox adapter with signed callbacks is in place. No live sends. |
+| Other providers | GPS, biometric, OCR, e-sign, government APIs, live classes, Tally, Kokila model | Each sits behind a provider-readiness gate and has a feature key. Kokila has a placeholder HTTP adapter. |
+| Institution policy | Board/university rules, fee allocation order, fiscal year, retention | Configurable per tenant. Seed values are synthetic. |
+| Qualified review | Privacy/child data, finance, payroll statutory, lending | Not done. Statutory payroll formulas are versioned configuration and are not certified. |
+| Release | SEC-17 reviewer sign-off; go-live approval for live data, payments and messaging | Pending (`docs/security/SEC-17-review.md`). |
+
+## Engineering assumptions (reversible)
+
+| ID | Assumption | Why | How to reverse |
+|---|---|---|---|
+| A1 | AWS ap-south-1, ECS Fargate, RDS PostgreSQL 16, ElastiCache, S3 + KMS | India data residency and a managed-service baseline (V4-35 proposes AWS) | Change `infra/terraform` variables or the provider |
+| A2 | FastAPI modular monolith, not microservices | One release for all tenants; simplest correct isolation (V4-26) | Modules are separated by service and outbox boundaries |
+| A3 | Server-side sessions (cookie + CSRF) for web; bearer tokens for mobile | Revocable sessions; SEC-08/14 | `core/access.py` |
+| A4 | Refund model: `amount = paid + refunded + concession + collectible`; `paid_minor` is net of refunds; refunded service is not reopened as due | Matches T-05 and the "refund of cancelled service" semantics | `finance/ops.py` + T-05 test |
+| A5 | Expand/contract migrations only; image rollback without schema downgrade | Safe rollback (V4-35) | `docs/runbooks/rollback.md` |
+| A6 | Count queries capped at 10,000 (`total_capped`) | Large-tenant list performance | `core/pagination.py` `TOTAL_CAP` |
+| A7 | Indic PDF text uses Noto fonts via reportlab, without complex shaping | No HarfBuzz renderer yet | Swap the renderer (known issue K4) |
+| A8 | Rate limiter falls back to in-process limits if Redis is down | Keeps SEC-04 during a cache outage | `security/ratelimit.py` |
+| A9 | Public names override the PDF spellings: "Aakshara Pathashala by Manima — School Management System", "Aakshara Kalashala by Manima — College Management System" | The person's instruction | UI copy |
+| A10 | Traceability adds a status `informative` for context rows (precedence, illustrations) | V4-36 statuses do not cover non-requirement text | `scripts/traceability/rules.py` |
+| A11 | Synthetic demo password and TOTP secret are documented in the README | Reproducible demo/e2e | Must be rotated or removed before any shared deployment |

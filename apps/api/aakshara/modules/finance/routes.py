@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 
 from ...core import idempotency as idem
 from ...core.access import Ctx, access
@@ -228,7 +228,26 @@ def list_invoices(student_id: uuid.UUID | None = None, status: str | None = Quer
     if status:
         stmt = stmt.where(Invoice.status == status)
     rows = ctx.db.scalars(stmt.order_by(Invoice.created_at.desc(), Invoice.id).limit(limit)).all()
-    return {"items": [ops.invoice_out(ctx.db, i, lines=False) for i in rows]}
+    ids = [i.id for i in rows]
+    # One aggregate query for list totals (authoritative line amounts; no N+1) and one for display names.
+    totals = {r.invoice_id: r for r in ctx.db.execute(
+        select(InvoiceLine.invoice_id, func.sum(InvoiceLine.amount_minor).label("total"),
+               func.sum(InvoiceLine.paid_minor).label("paid"),  # net of refunds (amount = paid+refunded+concession+due)
+               func.sum(case((InvoiceLine.status == "cancelled", 0),
+                             else_=InvoiceLine.amount_minor - InvoiceLine.concession_minor - InvoiceLine.paid_minor
+                             - InvoiceLine.refunded_minor)).label("due"))
+        .where(InvoiceLine.invoice_id.in_(ids)).group_by(InvoiceLine.invoice_id))} if ids else {}
+    sids = {i.student_id for i in rows if i.student_id}
+    names = {s.id: (f"{s.first_name} {s.last_name or ''}".strip(), s.admission_no) for s in ctx.db.scalars(
+        select(Student).where(Student.id.in_(sids)))} if sids else {}
+    out = []
+    for i in rows:
+        t = totals.get(i.id)
+        nm = names.get(i.student_id, (None, None))
+        out.append({**ops.invoice_out(ctx.db, i, lines=False), "total_minor": int(t.total or 0) if t else 0,
+                    "paid_minor": int(t.paid or 0) if t else 0, "due_minor": int(t.due or 0) if t else 0,
+                    "student_name": nm[0], "admission_no": nm[1]})
+    return {"items": out}
 
 
 @router.get("/invoices/{invoice_id}")

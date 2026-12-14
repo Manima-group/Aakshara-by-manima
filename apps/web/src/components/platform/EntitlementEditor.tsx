@@ -137,7 +137,7 @@ export function EntitlementEditor({ tenantId, edition }: { tenantId: string; edi
       <section aria-labelledby="eh-h">
         <h3 id="eh-h" className="h3">Entitlement history</h3>
         {hist.loading ? <LoadingState /> : hist.error ? <ApiErrorView error={hist.error} /> : !hist.data?.length ? <EmptyState title="No changes recorded" /> : (
-          <div className="table-wrap"><table className="data"><caption className="sr-only">Entitlement history</caption>
+          <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Entitlement history</caption>
             <thead><tr><th scope="col">Version</th><th scope="col">When</th><th scope="col">Reason</th><th scope="col">Changes</th></tr></thead>
             <tbody>{hist.data.map((h) => <tr key={h.version}><td>{h.version}</td><td>{formatDateTime(h.at)}</td><td>{h.reason ?? "—"}</td>
               <td className="small">{Object.entries(h.diff).map(([k, [a, b]]) => <div key={k}><code>{k}</code>: {JSON.stringify(a)} → {JSON.stringify(b)}</div>)}</td></tr>)}</tbody>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { formatDateTime, humanize } from "@/lib/format";
+import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import { MoneyText, StatusBadge } from "./components";
 import { ApiErrorView, EmptyState, LoadingState } from "./states";
 
@@ -35,7 +35,7 @@ function cell(row: Record<string, unknown>, c: TableColumn<Record<string, unknow
   if (c.render) return c.render(row);
   if (v === null || v === undefined || v === "") return "—";
   if (c.kind === "money") return <MoneyText minor={Number(v)} />;
-  if (c.kind === "date") return formatDateTime(String(v));
+  if (c.kind === "date") return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? formatDate(`${String(v)}T00:00:00`) : formatDateTime(String(v));
   if (c.kind === "status") return <StatusBadge status={String(v)} />;
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
@@ -156,7 +156,7 @@ export function DataTable<T extends Record<string, unknown>>({
       {!loading && !!error && <ApiErrorView error={error} onRetry={load} />}
       {!loading && !error && rows.length === 0 && <EmptyState title={emptyTitle ?? "No records yet"} />}
       {!loading && !error && rows.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="data">
             <caption className="sr-only">{caption}</caption>
             <thead>
