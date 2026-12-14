@@ -7,13 +7,12 @@ from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.scope import STAFF_WIDE_ROLES, campus_allowed, get_student, student_scope
-from ..students.models import Student
 from . import rollover as ro
 from .models import AcademicYear, Enrollment, Section, Subject, TeachingAssignment
 from .ops_models import (
@@ -28,8 +27,8 @@ from .ops_models import (
     FacultyBlock,
     LeaveRequest,
     PtmSlot,
-    Room,
     RolloverRun,
+    Room,
     SubstitutionRequest,
     TimetableSlot,
     TimetableVersion,
@@ -407,10 +406,10 @@ class LeaveIn(BaseModel):
     evidence_file_id: uuid.UUID | None = None
 
 
-def _leave_out(l: LeaveRequest) -> dict:
-    return {"id": str(l.id), "student_id": str(l.student_id), "from_date": l.from_date.isoformat(),
-            "to_date": l.to_date.isoformat(), "days": l.days, "status": l.status,
-            "requires_principal": l.requires_principal, "version": l.version}
+def _leave_out(lv: LeaveRequest) -> dict:
+    return {"id": str(lv.id), "student_id": str(lv.student_id), "from_date": lv.from_date.isoformat(),
+            "to_date": lv.to_date.isoformat(), "days": lv.days, "status": lv.status,
+            "requires_principal": lv.requires_principal, "version": lv.version}
 
 
 @router.post("/leave", status_code=201)
@@ -421,14 +420,14 @@ def request_leave(body: LeaveIn, ctx: Ctx = access(FL, "academics.leave.create")
     days = (body.to_date - body.from_date).days + 1
     if days > 60:
         raise Unprocessable("Leave longer than 60 days needs an office request", code="too_long")
-    l = LeaveRequest(tenant_id=ctx.tenant_id, student_id=st.id, from_date=body.from_date, to_date=body.to_date,
+    lv = LeaveRequest(tenant_id=ctx.tenant_id, student_id=st.id, from_date=body.from_date, to_date=body.to_date,
                      days=days, reason=body.reason, evidence_file_id=body.evidence_file_id,
                      requires_principal=days > LEAVE_PRINCIPAL_THRESHOLD_DAYS, status="submitted",
                      created_by=ctx.user_id)
-    ctx.db.add(l)
+    ctx.db.add(lv)
     ctx.db.flush()
-    ctx.audit("leave.requested", "student_leave_request", l.id, after={"days": days})
-    return _leave_out(l)
+    ctx.audit("leave.requested", "student_leave_request", lv.id, after={"days": days})
+    return _leave_out(lv)
 
 
 @router.get("/leave")
@@ -436,7 +435,7 @@ def list_leave(status: str | None = None, ctx: Ctx = access(FL, "academics.leave
     q = select(LeaveRequest).where(LeaveRequest.student_id.in_(student_scope(ctx)))
     if status:
         q = q.where(LeaveRequest.status == status)
-    return [_leave_out(l) for l in ctx.db.scalars(q.order_by(LeaveRequest.created_at.desc()).limit(200))]
+    return [_leave_out(lv) for lv in ctx.db.scalars(q.order_by(LeaveRequest.created_at.desc()).limit(200))]
 
 
 class LeaveDecideIn(DecideIn):
@@ -445,49 +444,49 @@ class LeaveDecideIn(DecideIn):
 
 @router.post("/leave/{leave_id}/decide")
 def decide_leave(leave_id: uuid.UUID, body: LeaveDecideIn, ctx: Ctx = access(FL, "academics.leave.approve")):
-    l = ctx.db.scalar(select(LeaveRequest).where(LeaveRequest.id == leave_id,
+    lv = ctx.db.scalar(select(LeaveRequest).where(LeaveRequest.id == leave_id,
                                                  LeaveRequest.student_id.in_(student_scope(ctx))))
-    if l is None:
+    if lv is None:
         raise NotFound("Leave request not found")
-    if l.version != body.version:
+    if lv.version != body.version:
         raise Conflict("Leave request changed", code="version_conflict")
     roles = set(ctx.principal.roles)
     is_principal = bool(roles & APPROVER_ROLES)
-    if l.status == "submitted":
+    if lv.status == "submitted":
         if not is_principal and "faculty" not in roles:
             raise Forbidden("Only the class teacher or principal can decide", code="not_approver")
-        l.teacher_decision_by = ctx.user_id
+        lv.teacher_decision_by = ctx.user_id
         if not body.approve:
-            l.status = "rejected"
-        elif l.requires_principal and not is_principal:
-            l.status = "teacher_approved"
+            lv.status = "rejected"
+        elif lv.requires_principal and not is_principal:
+            lv.status = "teacher_approved"
         else:
-            l.status = "approved"
-    elif l.status == "teacher_approved":
+            lv.status = "approved"
+    elif lv.status == "teacher_approved":
         if not is_principal:
             raise Forbidden("Principal approval required", code="principal_required")
-        if l.teacher_decision_by == ctx.user_id:
+        if lv.teacher_decision_by == ctx.user_id:
             raise Forbidden("Second approval must be a different person", code="separation_of_duties")
-        l.principal_decision_by = ctx.user_id
-        l.status = "approved" if body.approve else "rejected"
+        lv.principal_decision_by = ctx.user_id
+        lv.status = "approved" if body.approve else "rejected"
     else:
         raise Conflict("Leave request already decided", code="already_decided")
-    l.decision_reason = body.reason
-    l.version += 1
+    lv.decision_reason = body.reason
+    lv.version += 1
     pending = 0
-    if l.status == "approved":
+    if lv.status == "approved":
         # Existing absences in range become *pending corrections* to 'leave' — never silently overwritten.
         recs = ctx.db.scalars(select(AttendanceRecord).join(AttendanceSession,
                                                             AttendanceSession.id == AttendanceRecord.session_id).where(
-            AttendanceRecord.student_id == l.student_id, AttendanceRecord.status == "absent",
-            AttendanceSession.on_date >= l.from_date, AttendanceSession.on_date <= l.to_date))
+            AttendanceRecord.student_id == lv.student_id, AttendanceRecord.status == "absent",
+            AttendanceSession.on_date >= lv.from_date, AttendanceSession.on_date <= lv.to_date))
         for r in recs:
             ctx.db.add(AttendanceCorrection(tenant_id=ctx.tenant_id, record_id=r.id, requested_status="leave",
-                                            reason=f"Approved leave {l.id}", base_version=r.version, status="pending",
+                                            reason=f"Approved leave {lv.id}", base_version=r.version, status="pending",
                                             created_by=ctx.user_id))
             pending += 1
-    ctx.audit("leave.decided", "student_leave_request", l.id, after={"status": l.status}, reason=body.reason)
-    return {**_leave_out(l), "corrections_created": pending}
+    ctx.audit("leave.decided", "student_leave_request", lv.id, after={"status": lv.status}, reason=body.reason)
+    return {**_leave_out(lv), "corrections_created": pending}
 
 
 # ----------------------------------------------------------------------------------------------- diary

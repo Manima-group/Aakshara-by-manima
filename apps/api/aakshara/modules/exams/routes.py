@@ -473,9 +473,9 @@ def paper_get(vid: uuid.UUID, ctx: Ctx = access(FV, "exams.vault.read")):
 
 @router.get("/exams/vault/access-log")
 def vault_log(ctx: Ctx = access(FV, "exams.vault.read")):
-    return [{"user_id": str(l.user_id), "object_type": l.object_type, "object_id": str(l.object_id),
-             "action": l.action, "outcome": l.outcome, "at": l.created_at.isoformat()}
-            for l in ctx.db.scalars(select(VaultAccessLog).order_by(VaultAccessLog.created_at.desc()).limit(500))]
+    return [{"user_id": str(x.user_id), "object_type": x.object_type, "object_id": str(x.object_id),
+             "action": x.action, "outcome": x.outcome, "at": x.created_at.isoformat()}
+            for x in ctx.db.scalars(select(VaultAccessLog).order_by(VaultAccessLog.created_at.desc()).limit(500))]
 
 
 # ----------------------------------------------------------------------------------------------- marks

@@ -58,7 +58,7 @@ def _prechecks(lessons, rooms, days, periods, blocked) -> list[dict]:
             alt = sorted((r for r in rooms if r.kind == kind), key=lambda r: -r.capacity)
             reasons.append({"code": "no_room_capacity", "lesson": ls.label or ls.subject,
                             "detail": f"needs a {kind} for {ls.size} students",
-                            "alternatives": [f"split section", *[f"enlarge {r.id} (cap {r.capacity})" for r in alt[:2]]]
+                            "alternatives": ["split section", *[f"enlarge {r.id} (cap {r.capacity})" for r in alt[:2]]]
                             if alt else [f"add a {kind} room"]})
     for s, n in load.items():
         if n > grid:
