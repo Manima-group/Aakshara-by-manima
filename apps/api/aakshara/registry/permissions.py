@@ -139,6 +139,8 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
     "ai": {"assistant": ("use", "administer")},
     "migration": {"project": ("read", "administer", "approve", "execute")},
     "integration": {"connection": ("read", "administer")},
+    # W2 additions (append-only)
+    "regulatory": {"export": ("read", "generate"), "template": ("read", "administer")},
 }
 
 PERMISSIONS: list[str] = sorted(
@@ -223,6 +225,9 @@ TENANT_ROLES: dict[str, list[str]] = {
                 "career.placement.apply", "career.placement.read", "finance.invoice.read", "documents.receipt.read",
                 "connect.ticket.create", "connect.ticket.read", "studio.form.respond", "exams.revaluation.request"],
 }
+# W2 additions (append-only): regulatory exports for owner/principal; exam controller reads vault logs.
+TENANT_ROLES["institution_owner"].append("regulatory.*")
+TENANT_ROLES["principal"].append("regulatory.export.*")
 PRIVILEGED_TENANT_ROLES = {"institution_owner", "principal", "accountant", "exam_controller", "payroll",
                            "migration_admin", "campus_admin"}
 SELF_SERVICE_ROLES = {"guardian", "student"}
