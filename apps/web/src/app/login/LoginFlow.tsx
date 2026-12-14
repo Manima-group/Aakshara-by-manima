@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import QRCode from "qrcode";
 import { ApiError, api, setCsrf } from "@/lib/api";
 import { Field } from "@/design/components";
@@ -94,11 +95,11 @@ export function LoginFlow() {
 
   return (
     <div className="auth-card">
-      <a href="/" className="brand" style={{ marginBottom: 16 }}>
+      <Link href="/" className="brand" style={{ marginBottom: 16 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icons/aakshara.svg" alt="" width={36} height={36} />
         <span>Aakshara <span className="brand-sub">by Manima</span></span>
-      </a>
+      </Link>
       <h1>{step === "mfa" ? "Verify it’s you" : step === "tenant" ? "Choose institution" : "Sign in"}</h1>
       {error && <div className="error-summary" role="alert">{error}</div>}
 

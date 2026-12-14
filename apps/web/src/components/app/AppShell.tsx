@@ -117,6 +117,8 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           <span className="sr-only">Switch institution</span>
           <select className="select" style={{ minHeight: 36 }} value={me.tenant?.slug} onChange={async (e) => {
             await api("/auth/switch", { body: { tenant_slug: e.target.value } });
+            // Full reload on tenant switch so no state from the previous institution survives in memory.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.assign("/app");
           }}>
             {me.memberships.map((m) => <option key={m.tenant_slug} value={m.tenant_slug}>{m.tenant_name}</option>)}

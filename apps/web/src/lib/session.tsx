@@ -49,6 +49,8 @@ export function SessionProvider({ children, require }: { children: ReactNode; re
   }, [router, require]);
 
   useEffect(() => {
+    // Session bootstrap fetch; state updates happen after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
   }, [refresh]);
 

@@ -13,6 +13,8 @@ export function useApi<T>(path: string | null) {
   useEffect(() => {
     if (!path) return;
     let alive = true;
+    // Reset request state when the path changes (fetch-on-render pattern).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
     api<T>(path)

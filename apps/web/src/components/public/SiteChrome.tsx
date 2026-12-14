@@ -8,7 +8,7 @@ export function SiteHeader() {
   return (
     <header className="site-nav">
       <div className="site-nav-in">
-        <Link href="/" className="brand" aria-label="Aakshara by Manima home">
+        <Link href="/" className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/aakshara.svg" alt="" width={40} height={40} />
           <span>

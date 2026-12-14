@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Aakshara",
+    "slug": "aakshara-by-manima",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "in.manima.aakshara", "supportsTablet": true },
+    "android": { "package": "in.manima.aakshara", "allowBackup": false },
+    "extra": { "apiOrigin": "http://10.0.2.2:8000" },
+    "plugins": ["expo-secure-store"]
+  }
+}

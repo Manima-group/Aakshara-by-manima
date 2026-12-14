@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Inter, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { SwRegister } from "./sw-register";
@@ -15,7 +16,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#10234B", width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // SEC-18: reading the request headers makes every page render per request so Next.js can attach the CSP nonce
+  // (set in src/proxy.ts) to its scripts. Static prerendering would emit scripts the nonce CSP blocks.
+  await headers();
   return (
     <html lang="en" className={`${inter.variable} ${serif.variable}`}>
       <body>

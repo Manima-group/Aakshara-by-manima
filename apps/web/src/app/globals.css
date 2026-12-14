@@ -192,3 +192,12 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
 .filter-bar label { font-weight: 600; font-size: 14px; }
 .filter-bar .select { width: auto; min-width: 180px; }
+
+/* Small phones: keep the public header on one row (brand + links), 44px targets preserved. */
+@media (max-width: 480px) {
+  .site-nav-in { gap: 8px; }
+  .brand { gap: 8px; font-size: 15px; }
+  .brand img { width: 32px; height: 32px; }
+  .site-links { flex-wrap: nowrap; gap: 0; }
+  .site-links a { padding: 10px 8px; font-size: 14px; }
+}

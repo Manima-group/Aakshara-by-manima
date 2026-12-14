@@ -68,11 +68,12 @@ export function DataTable<T extends Record<string, unknown>>({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
 
+  const queryKey = JSON.stringify(query ?? {});
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api<PageShape<T> | T[]>(endpoint, { query: { limit: 25, ...query, q: qApplied || undefined, cursor: cursor ?? undefined, sort } });
+      const res = await api<PageShape<T> | T[]>(endpoint, { query: { limit: 25, ...(JSON.parse(queryKey) as Record<string, string | undefined>), q: qApplied || undefined, cursor: cursor ?? undefined, sort } });
       if (Array.isArray(res)) {
         setRows(res); setTotal(res.length); setNext(null); setScope(undefined);
       } else {
@@ -83,10 +84,13 @@ export function DataTable<T extends Record<string, unknown>>({
     } finally {
       setLoading(false);
     }
+    // reloadKey is an explicit refetch trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endpoint, JSON.stringify(query), qApplied, cursor, sort, reloadKey]);
+  }, [endpoint, queryKey, qApplied, cursor, sort, reloadKey]);
 
   useEffect(() => {
+    // Data fetch on parameter change: loading state is set before the request by design.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
