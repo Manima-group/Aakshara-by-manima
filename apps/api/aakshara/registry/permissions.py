@@ -124,7 +124,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
     "studio": {
         "form": ("read", "author", "publish", "respond"),
         "field": ("read", "administer"),
-        "workflow": ("read", "author", "publish", "decide"),
+        "workflow": ("read", "author", "publish", "decide", "start"),
         "automation": ("read", "author", "publish"),
         "report": ("read", "author", "run", "export"),
         "dashboard": ("read", "author", "publish"),
@@ -135,11 +135,18 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "template": ("read", "administer"),
         "ticket": ("read", "create", "update", "administer"),
         "notice": ("read", "publish"),
+        "preference": ("read", "update"),
     },
     "ai": {"assistant": ("use", "administer")},
     "migration": {"project": ("read", "administer", "approve", "execute")},
     "integration": {"connection": ("read", "administer")},
+    # W2 additions (append-only)
+    "regulatory": {"export": ("read", "generate"), "template": ("read", "administer")},
 }
+
+# W4 additions (People/Campus/Career)
+RESOURCES["people"]["expense"] = ("read", "create", "approve")
+RESOURCES["people"]["appraisal"] = ("read", "administer")
 
 PERMISSIONS: list[str] = sorted(
     f"{d}.{r}.{a}" for d, res in RESOURCES.items() for r, acts in res.items() for a in acts
@@ -223,9 +230,37 @@ TENANT_ROLES: dict[str, list[str]] = {
                 "career.placement.apply", "career.placement.read", "finance.invoice.read", "documents.receipt.read",
                 "connect.ticket.create", "connect.ticket.read", "studio.form.respond", "exams.revaluation.request"],
 }
+# W2 additions (append-only): regulatory exports for owner/principal; exam controller reads vault logs.
+TENANT_ROLES["institution_owner"].append("regulatory.*")
+TENANT_ROLES["principal"].append("regulatory.export.*")
+# W5 (Studio) appended grants
+for _role, _extra in {
+    "faculty": ["studio.workflow.start", "studio.dashboard.read"],
+    "principal": ["studio.workflow.start", "studio.workflow.read"],
+    "campus_admin": ["studio.workflow.start"],
+    "hod": ["studio.workflow.start", "studio.dashboard.read"],
+    "guardian": ["studio.workflow.start"],
+    "student": ["studio.workflow.start"],
+    "accountant": ["studio.dashboard.read"],
+}.items():
+    TENANT_ROLES[_role] = [*TENANT_ROLES[_role], *_extra]
 PRIVILEGED_TENANT_ROLES = {"institution_owner", "principal", "accountant", "exam_controller", "payroll",
                            "migration_admin", "campus_admin"}
 SELF_SERVICE_ROLES = {"guardian", "student"}
+
+# W3 (Learn/Connect/Kokila) append-only grants: self-service notice reading, own notification preferences,
+# parent Kokila FAQ (own child only, enforced in service via core.scope).
+for _r in ("guardian", "student", "faculty"):
+    TENANT_ROLES[_r] += ["connect.notice.read", "connect.preference.read", "connect.preference.update"]
+TENANT_ROLES["guardian"] += ["ai.assistant.use"]
+
+
+# W4 role additions (append-only)
+TENANT_ROLES["faculty"] += ["campus.facility.read", "campus.facility.book", "campus.maintenance.read",
+                            "campus.maintenance.create", "people.expense.create", "campus.library.read"]
+TENANT_ROLES["hr"] += ["people.expense.*", "people.appraisal.*"]
+TENANT_ROLES["student"] += ["campus.library.read", "career.alumni.read", "campus.event.read", "campus.event.register"]
+TENANT_ROLES["guardian"] += ["campus.event.read", "campus.event.register"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:

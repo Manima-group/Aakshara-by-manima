@@ -10,7 +10,14 @@ from sqlalchemy.orm import Session
 from ...core.errors import Conflict, NotFound, Unprocessable
 from ..entitlements.models import PlanVersion, Subscription
 from ..tenancy.models import Tenant
-from .models import PlatformSequence, SaasCreditNote, SaasInvoice, SaasInvoiceLine, SaasLedgerEntry, SaasPayment
+from .models import (
+    PlatformSequence,
+    SaasCreditNote,
+    SaasInvoice,
+    SaasInvoiceLine,
+    SaasLedgerEntry,
+    SaasPayment,
+)
 
 
 def next_number(db: Session, series: str, prefix: str) -> str:

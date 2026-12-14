@@ -1,0 +1,876 @@
+"""Finance API: fees, invoices, collections, refunds, reconciliation, ledger, Flex, Credit (V4-11..V4-14).
+
+Amounts are integer minor units. The server derives every payable amount (SEC-03). Disabled-but-history-protected
+features keep history/refund/reconciliation routes (history=True) while new orders are denied (T-02).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, date, datetime
+
+from fastapi import APIRouter, Query, Response
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select
+
+from ...core import idempotency as idem
+from ...core.access import Ctx, access
+from ...core.errors import Conflict, NotFound, ProviderUnavailable, Unprocessable
+from ...core.scope import get_student, guardian_can_pay, student_scope
+from ...core.text import clean_plain
+from ...security import ratelimit
+from ..students.models import Student
+from . import ops
+from . import service as S
+from .models import (
+    BankStatementLine,
+    CashierShift,
+    Chargeback,
+    Concession,
+    CreditApplication,
+    Disbursement,
+    FeeHead,
+    FeeQuotation,
+    FeeTemplate,
+    FeeTemplateVersion,
+    FiscalPeriod,
+    InstallmentPlan,
+    Invoice,
+    InvoiceLine,
+    Mandate,
+    ManualJournalRequest,
+    Payment,
+    PaymentOrder,
+    Refund,
+)
+from .providers import get_provider
+
+router = APIRouter(prefix="/api/v1/finance", tags=["finance"])
+
+Minor = Field(gt=0, le=10_000_000_000)
+
+
+def _uuid(v) -> uuid.UUID:
+    try:
+        return uuid.UUID(str(v))
+    except ValueError as exc:
+        raise NotFound("Not found") from exc
+
+
+def _get(ctx: Ctx, model, id_):
+    obj = ctx.db.get(model, _uuid(id_))
+    if obj is None:
+        raise NotFound("Not found")
+    return obj
+
+
+def _scoped_student(ctx: Ctx, student_id) -> Student:
+    return get_student(ctx, _uuid(student_id))
+
+
+def _snap(o, *fields) -> dict:
+    return {f: (str(getattr(o, f)) if isinstance(getattr(o, f), (uuid.UUID, date, datetime)) else getattr(o, f)) for f in fields}
+
+
+# ============================================================================== fee configuration
+class FeeHeadIn(BaseModel):
+    code: str = Field(pattern=r"^[A-Z0-9_]{2,30}$")
+    name: str = Field(min_length=2, max_length=120)
+    category: str = Field(default="other", max_length=30)
+    income_account: str = Field(default="4150", pattern=r"^[0-9]{4}$")
+    refundable: bool = False
+    priority: int = Field(default=100, ge=0, le=1000)
+
+
+@router.get("/fee-heads")
+def list_fee_heads(ctx: Ctx = access("finance.fees", "finance.fee.read", history=True)):
+    return [_snap(h, "id", "code", "name", "category", "income_account", "refundable", "priority")
+            for h in ctx.db.scalars(select(FeeHead).order_by(FeeHead.priority, FeeHead.code))]
+
+
+@router.post("/fee-heads", status_code=201)
+def create_fee_head(body: FeeHeadIn, ctx: Ctx = access("finance.fees", "finance.fee.administer")):
+    if ctx.db.scalar(select(FeeHead.id).where(FeeHead.code == body.code)):
+        raise Conflict("Fee head code already exists", code="duplicate")
+    h = FeeHead(tenant_id=ctx.tenant_id, **{**body.model_dump(), "name": clean_plain(body.name)})
+    ctx.db.add(h)
+    ctx.db.flush()
+    ctx.audit("finance.fee_head_created", "fee_head", h.id, after=body.model_dump())
+    return {"id": str(h.id), "code": h.code}
+
+
+class FeeLineIn(BaseModel):
+    fee_head: str = Field(max_length=30)
+    amount_minor: int = Minor
+    description: str | None = Field(default=None, max_length=200)
+    due_date: date | None = None
+
+
+class FeeTemplateIn(BaseModel):
+    code: str = Field(pattern=r"^[A-Z0-9_\-]{2,40}$")
+    name: str = Field(min_length=2, max_length=200)
+    academic_year_id: uuid.UUID
+    grade_id: uuid.UUID | None = None
+    program_id: uuid.UUID | None = None
+    campus_id: uuid.UUID | None = None
+    lines: list[FeeLineIn] = Field(min_length=1, max_length=50)
+
+
+def _lines_json(lines: list[FeeLineIn]) -> list[dict]:
+    return [{"fee_head": ln.fee_head, "amount_minor": ln.amount_minor,
+             "description": clean_plain(ln.description) if ln.description else None,
+             "due_date": ln.due_date.isoformat() if ln.due_date else None} for ln in lines]
+
+
+def _version_out(v: FeeTemplateVersion) -> dict:
+    return {"id": str(v.id), "template_id": str(v.template_id), "version_no": v.version_no, "status": v.status,
+            "currency": v.currency, "lines": v.lines, "total_minor": sum(int(ln["amount_minor"]) for ln in v.lines),
+            "published_at": v.published_at.isoformat() if v.published_at else None}
+
+
+@router.get("/fee-templates")
+def list_fee_templates(ctx: Ctx = access("finance.fees", "finance.fee.read", history=True)):
+    out = []
+    for t in ctx.db.scalars(select(FeeTemplate).order_by(FeeTemplate.code)):
+        vs = ctx.db.scalars(select(FeeTemplateVersion).where(FeeTemplateVersion.template_id == t.id)
+                            .order_by(FeeTemplateVersion.version_no)).all()
+        out.append({"id": str(t.id), "code": t.code, "name": t.name, "academic_year_id": str(t.academic_year_id),
+                    "versions": [_version_out(v) for v in vs]})
+    return out
+
+
+@router.post("/fee-templates", status_code=201)
+def create_fee_template(body: FeeTemplateIn, ctx: Ctx = access("finance.fees", "finance.fee.administer")):
+    t = FeeTemplate(tenant_id=ctx.tenant_id, code=body.code, name=clean_plain(body.name),
+                    academic_year_id=body.academic_year_id, grade_id=body.grade_id, program_id=body.program_id,
+                    campus_id=body.campus_id)
+    ctx.db.add(t)
+    ctx.db.flush()
+    v = FeeTemplateVersion(tenant_id=ctx.tenant_id, template_id=t.id, version_no=1, lines=_lines_json(body.lines))
+    ctx.db.add(v)
+    ctx.db.flush()
+    ctx.audit("finance.fee_template_created", "fee_template", t.id, after={"code": t.code})
+    return {"id": str(t.id), "version": _version_out(v)}
+
+
+class VersionIn(BaseModel):
+    lines: list[FeeLineIn] = Field(min_length=1, max_length=50)
+
+
+@router.post("/fee-templates/{template_id}/versions", status_code=201)
+def new_fee_version(template_id: str, body: VersionIn, ctx: Ctx = access("finance.fees", "finance.fee.administer")):
+    t = _get(ctx, FeeTemplate, template_id)
+    n = (ctx.db.scalar(select(FeeTemplateVersion.version_no).where(FeeTemplateVersion.template_id == t.id)
+                       .order_by(FeeTemplateVersion.version_no.desc())) or 0) + 1
+    v = FeeTemplateVersion(tenant_id=ctx.tenant_id, template_id=t.id, version_no=n, lines=_lines_json(body.lines))
+    ctx.db.add(v)
+    ctx.db.flush()
+    return _version_out(v)
+
+
+@router.post("/fee-template-versions/{version_id}/publish")
+def publish_fee_version(version_id: str, ctx: Ctx = access("finance.fees", "finance.fee.administer")):
+    v = _get(ctx, FeeTemplateVersion, version_id)
+    ops.publish_fee_version(ctx.db, v)
+    ctx.audit("finance.fee_version_published", "fee_template_version", v.id, after={"version_no": v.version_no})
+    return _version_out(v)
+
+
+class AssessIn(BaseModel):
+    student_ids: list[uuid.UUID] | None = Field(default=None, max_length=5000)
+
+
+@router.post("/fee-template-versions/{version_id}/assess")
+def assess(version_id: str, body: AssessIn, ctx: Ctx = access("finance.fees", "finance.invoice.create",
+                                                                rate=ratelimit.EXPENSIVE_TENANT)):
+    v = _get(ctx, FeeTemplateVersion, version_id)
+    stmt = select(Student.id).where(Student.id.in_(student_scope(ctx)), Student.status == "active")
+    if body.student_ids:
+        stmt = stmt.where(Student.id.in_(body.student_ids))
+    res = ops.assess(ctx.db, v, list(ctx.db.scalars(stmt)), ctx.user_id)
+    ctx.audit("finance.assessment_run", "fee_template_version", v.id, after={"created": res["created"]})
+    return res
+
+
+class QuotationIn(BaseModel):
+    template_version_id: uuid.UUID
+    applicant_ref: str = Field(min_length=2, max_length=120)
+    valid_days: int = Field(default=15, ge=1, le=90)
+
+
+def _quote_out(q: FeeQuotation) -> dict:
+    return {"id": str(q.id), "number": q.number, "applicant_ref": q.applicant_ref, "total_minor": q.total_minor,
+            "currency": q.currency, "lines": q.lines, "expires_at": q.expires_at.isoformat(),
+            "accepted": q.accepted_at is not None}
+
+
+@router.post("/quotations", status_code=201)
+def create_quotation(body: QuotationIn, ctx: Ctx = access("finance.fees", "finance.invoice.create")):
+    v = _get(ctx, FeeTemplateVersion, body.template_version_id)
+    return _quote_out(ops.create_quotation(ctx.db, v, clean_plain(body.applicant_ref), body.valid_days, ctx.user_id))
+
+
+@router.post("/quotations/{quotation_id}/accept")
+def accept_quotation(quotation_id: str, ctx: Ctx = access("finance.fees", "finance.invoice.create")):
+    q = _get(ctx, FeeQuotation, quotation_id)
+    inv = ops.accept_quotation(ctx.db, q, ctx.user_id)
+    ctx.audit("finance.quotation_accepted", "fee_quotation", q.id, after={"invoice": inv.number})
+    return ops.invoice_out(ctx.db, inv)
+
+
+# ============================================================================== invoices
+@router.get("/invoices")
+def list_invoices(student_id: uuid.UUID | None = None, status: str | None = Query(default=None, max_length=20),
+                  limit: int = Query(default=100, ge=1, le=500),
+                  ctx: Ctx = access("finance.fees", "finance.invoice.read", history=True)):
+    stmt = select(Invoice).where(Invoice.student_id.in_(student_scope(ctx)))
+    if student_id:
+        stmt = stmt.where(Invoice.student_id == student_id)
+    if status:
+        stmt = stmt.where(Invoice.status == status)
+    rows = ctx.db.scalars(stmt.order_by(Invoice.created_at.desc(), Invoice.id).limit(limit)).all()
+    return {"items": [ops.invoice_out(ctx.db, i, lines=False) for i in rows]}
+
+
+@router.get("/invoices/{invoice_id}")
+def get_invoice(invoice_id: str, ctx: Ctx = access("finance.fees", "finance.invoice.read", history=True)):
+    inv = ctx.db.scalar(select(Invoice).where(Invoice.id == _uuid(invoice_id), Invoice.student_id.in_(student_scope(ctx))))
+    if inv is None:
+        raise NotFound("Invoice not found")
+    return ops.invoice_out(ctx.db, inv)
+
+
+class InvoiceIn(BaseModel):
+    student_id: uuid.UUID
+    lines: list[FeeLineIn] = Field(min_length=1, max_length=50)
+
+
+@router.post("/invoices", status_code=201)
+def create_invoice(body: InvoiceIn, ctx: Ctx = access("finance.fees", "finance.invoice.create")):
+    st = _scoped_student(ctx, body.student_id)
+    lines = [{"fee_head": ln.fee_head, "amount_minor": ln.amount_minor,
+              "description": clean_plain(ln.description) if ln.description else None,
+              "due_date": ln.due_date or date.today()} for ln in body.lines]
+    for ln in lines:
+        if not ctx.db.scalar(select(FeeHead.id).where(FeeHead.code == ln["fee_head"])):
+            raise Unprocessable("Unknown fee head", code="fee_head_unknown", details=ln["fee_head"])
+    inv = S.create_invoice(ctx.db, student_id=st.id, lines=lines, source="manual", campus_id=st.campus_id, actor=ctx.user_id)
+    ctx.audit("finance.invoice_created", "invoice", inv.id, after={"number": inv.number})
+    return ops.invoice_out(ctx.db, inv)
+
+
+@router.get("/students/{student_id}/balance")
+def student_balance(student_id: str, ctx: Ctx = access("finance.fees", "finance.invoice.read", history=True)):
+    st = _scoped_student(ctx, student_id)
+    return S.student_balance(ctx.db, st.id)
+
+
+class ConcessionIn(BaseModel):
+    invoice_line_id: uuid.UUID
+    kind: str = Field(pattern=r"^(scholarship|sibling|staff|merit|waiver|other)$")
+    amount_minor: int = Minor
+    reason: str = Field(min_length=3, max_length=500)
+
+
+def _concession_out(c: Concession) -> dict:
+    return _snap(c, "id", "invoice_line_id", "kind", "amount_minor", "status", "reason", "created_by", "decided_by")
+
+
+@router.post("/concessions", status_code=201)
+def request_concession(body: ConcessionIn, ctx: Ctx = access("finance.fees", "finance.invoice.adjust")):
+    ln = ctx.db.get(InvoiceLine, body.invoice_line_id)
+    if ln is None or ln.student_id is None:
+        raise NotFound("Invoice line not found")
+    _scoped_student(ctx, ln.student_id)
+    c = ops.request_concession(ctx.db, invoice_line_id=ln.id, kind=body.kind, amount_minor=body.amount_minor,
+                               reason=clean_plain(body.reason), actor=ctx.user_id)
+    ctx.audit("finance.concession_requested", "concession", c.id, after={"amount_minor": c.amount_minor})
+    return _concession_out(c)
+
+
+class DecideIn(BaseModel):
+    approve: bool
+
+
+@router.post("/concessions/{concession_id}/decide")
+def decide_concession(concession_id: str, body: DecideIn, ctx: Ctx = access("finance.fees", "finance.invoice.approve")):
+    c = _get(ctx, Concession, concession_id)
+    ops.decide_concession(ctx.db, c, approve=body.approve, actor=ctx.user_id)
+    ctx.audit("finance.concession_decided", "concession", c.id, after={"status": c.status})
+    return _concession_out(c)
+
+
+class LateFeeIn(BaseModel):
+    as_of: date
+    flat_minor: int = Field(gt=0, le=10_000_000)
+    grace_days: int = Field(default=7, ge=0, le=180)
+
+
+@router.post("/late-fees/apply")
+def apply_late_fees(body: LateFeeIn, ctx: Ctx = access("finance.fees", "finance.invoice.create",
+                                                        rate=ratelimit.EXPENSIVE_TENANT)):
+    res = ops.apply_late_fees(ctx.db, as_of=body.as_of, flat_minor=body.flat_minor, grace_days=body.grace_days,
+                              actor=ctx.user_id)
+    ctx.audit("finance.late_fees_applied", "invoice", None, after={"count": len(res["created"])})
+    return res
+
+
+# ============================================================================== guardian / self-service
+@router.get("/guardian/fee-summary")
+def guardian_fee_summary(ctx: Ctx = access("finance.fees", "finance.invoice.read", history=True)):
+    out = []
+    for st in ctx.db.scalars(select(Student).where(Student.id.in_(student_scope(ctx))).order_by(Student.admission_no)):
+        lines = S.open_lines(ctx.db, st.id, "INR", lock=False)
+        out.append({"student_id": str(st.id), "name": st.full_name, "admission_no": st.admission_no,
+                    "balance": S.student_balance(ctx.db, st.id), "can_pay": guardian_can_pay(ctx, st.id),
+                    "open_lines": [{"id": str(ln.id), "fee_head": ln.fee_head, "description": ln.description,
+                                    "collectible_minor": ln.collectible_minor,
+                                    "due_date": ln.due_date.isoformat() if ln.due_date else None} for ln in lines]})
+    return {"students": out}
+
+
+# ============================================================================== online orders (Aakshara Pay)
+class OrderIn(BaseModel):
+    student_id: uuid.UUID
+    invoice_line_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
+    installment_id: uuid.UUID | None = None
+    channel: str = Field(default="link", pattern=r"^(link|qr)$")
+    # deliberately no amount field: the server derives the payable amount (SEC-03)
+
+
+@router.post("/orders", status_code=201)
+def create_order(body: OrderIn, ctx: Ctx = access("finance.pay", "finance.order.create", live_provider=True)):
+    key = idem.key_from(ctx, required=True)
+    payload = body.model_dump(mode="json")
+    prior = idem.lookup(ctx, "finance.order", key, payload)
+    if prior is not None:
+        return prior
+    st = _scoped_student(ctx, body.student_id)
+    if "guardian" in ctx.principal.roles and not guardian_can_pay(ctx, st.id) and not ctx.principal.has_role(
+            "accountant", "cashier", "institution_owner", "principal"):
+        raise NotFound("Student not found")
+    if body.channel == "qr":
+        ctx.require_feature("finance.qr", live_provider=True)
+    if body.installment_id:
+        ctx.require_feature("finance.flex")
+    order = ops.create_order(ctx.db, student_id=st.id, invoice_line_ids=body.invoice_line_ids, channel=body.channel,
+                             actor=ctx.user_id, installment_id=body.installment_id)
+    out = ops.order_out(order)
+    idem.store(ctx, "finance.order", key, payload, out, 201)
+    ctx.audit("finance.order_created", "payment_order", order.id, after={"amount_minor": order.amount_minor})
+    return out
+
+
+def _order_for(ctx: Ctx, order_id) -> PaymentOrder:
+    o = ctx.db.scalar(select(PaymentOrder).where(PaymentOrder.id == _uuid(order_id),
+                                                 PaymentOrder.student_id.in_(student_scope(ctx))))
+    if o is None:
+        raise NotFound("Order not found")
+    return o
+
+
+@router.get("/orders/{order_id}")
+def get_order(order_id: str, ctx: Ctx = access("finance.pay", "finance.payment.read", history=True)):
+    return ops.order_out(_order_for(ctx, order_id))
+
+
+class SandboxCompleteIn(BaseModel):
+    outcome: str = Field(default="captured", pattern=r"^(captured|failed)$")
+
+
+@router.post("/orders/{order_id}/sandbox-complete")
+def sandbox_complete(order_id: str, body: SandboxCompleteIn,
+                     ctx: Ctx = access("finance.pay", "finance.order.create", live_provider=True)):
+    """SANDBOX checkout simulator: emits a correctly signed provider event through the normal webhook path."""
+    o = _order_for(ctx, order_id)
+    if o.provider != "sandbox":
+        raise Conflict("Only sandbox orders can be simulated", code="not_sandbox")
+    raw, headers = ops.sandbox_event(ctx.db, o, outcome=body.outcome)
+    tid = ctx.tenant_id
+    res = ops.ingest_provider_event(ctx.db, "sandbox", o.provider_account, raw, {k.lower(): v for k, v in headers.items()})
+    ops.apply_context(ctx.db, tenant_id=tid, user_id=ctx.user_id, campus_ids=ctx.principal.campus_ids)
+    return {"event": res, "label": "SANDBOX - no real money moves"}
+
+
+# ============================================================================== payments / counter
+def _payment_out(p: Payment) -> dict:
+    return {**_snap(p, "id", "student_id", "mode", "status", "amount_minor", "unallocated_minor", "refunded_minor",
+                    "currency", "provider", "provider_payment_id", "reference", "tender_group", "order_id"),
+            "captured_at": p.captured_at.isoformat() if p.captured_at else None}
+
+
+@router.get("/payments")
+def list_payments(student_id: uuid.UUID | None = None, status: str | None = Query(default=None, max_length=30),
+                  limit: int = Query(default=100, ge=1, le=500),
+                  ctx: Ctx = access("finance.ledger", "finance.payment.read", history=True)):
+    stmt = select(Payment).where(Payment.student_id.in_(student_scope(ctx)))
+    if student_id:
+        stmt = stmt.where(Payment.student_id == student_id)
+    if status:
+        stmt = stmt.where(Payment.status == status)
+    return {"items": [_payment_out(p) for p in ctx.db.scalars(stmt.order_by(Payment.created_at.desc()).limit(limit))]}
+
+
+class TenderIn(BaseModel):
+    mode: str = Field(pattern=r"^(cash|cheque|transfer)$")
+    amount_minor: int = Minor
+    reference: str | None = Field(default=None, max_length=120)
+
+    @field_validator("reference")
+    @classmethod
+    def _clean(cls, v):
+        return clean_plain(v) if v else v
+
+
+class AllocIn(BaseModel):
+    invoice_line_id: uuid.UUID
+    amount_minor: int = Minor
+
+
+class CollectIn(BaseModel):
+    student_id: uuid.UUID
+    tenders: list[TenderIn] = Field(min_length=1, max_length=5)
+    allocations: list[AllocIn] | None = Field(default=None, max_length=50)
+
+
+@router.post("/collections", status_code=201)
+def collect(body: CollectIn, ctx: Ctx = access("finance.offline", "finance.payment.collect")):
+    key = idem.key_from(ctx, required=True)
+    payload = body.model_dump(mode="json")
+    prior = idem.lookup(ctx, "finance.collect", key, payload)
+    if prior is not None:
+        return prior
+    st = _scoped_student(ctx, body.student_id)
+    for t in body.tenders:
+        if t.mode in ("cheque", "transfer") and not t.reference:
+            raise Unprocessable("Cheque/transfer reference is required", code="reference_required")
+    res = {"payments": ops.collect(ctx.db, student_id=st.id, tenders=[t.model_dump() for t in body.tenders],
+                                   allocations=[a.model_dump(mode="json") for a in body.allocations] if body.allocations else None,
+                                   actor=ctx.user_id)}
+    idem.store(ctx, "finance.collect", key, payload, res, 201)
+    ctx.audit("finance.collection_recorded", "student", st.id,
+              after={"total_minor": sum(t.amount_minor for t in body.tenders), "tenders": len(body.tenders)})
+    return res
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@router.post("/payments/{payment_id}/clear-cheque")
+def clear_cheque(payment_id: str, ctx: Ctx = access("finance.offline", "finance.payment.approve", history=True)):
+    pay = _get(ctx, Payment, payment_id)
+    res = ops.clear_cheque(ctx.db, pay)
+    ctx.audit("finance.cheque_cleared", "payment", pay.id)
+    return res
+
+
+@router.post("/payments/{payment_id}/bounce-cheque")
+def bounce_cheque(payment_id: str, body: ReasonIn, ctx: Ctx = access("finance.offline", "finance.payment.reverse",
+                                                                      history=True)):
+    pay = _get(ctx, Payment, payment_id)
+    res = ops.bounce_cheque(ctx.db, pay, clean_plain(body.reason))
+    ctx.audit("finance.cheque_bounced", "payment", pay.id, reason=body.reason)
+    return res
+
+
+class ShiftOpenIn(BaseModel):
+    counter: str = Field(default="MAIN", max_length=40)
+    opening_float_minor: int = Field(default=0, ge=0, le=100_000_000)
+
+
+def _shift_out(s: CashierShift) -> dict:
+    return _snap(s, "id", "counter", "user_id", "opening_float_minor", "expected_cash_minor", "counted_cash_minor",
+                 "variance_minor", "status", "approved_by", "note")
+
+
+@router.post("/shifts", status_code=201)
+def open_shift(body: ShiftOpenIn, ctx: Ctx = access("finance.offline", "finance.cashier.operate")):
+    if ctx.db.scalar(select(CashierShift.id).where(CashierShift.user_id == ctx.user_id, CashierShift.status == "open")):
+        raise Conflict("You already have an open shift", code="shift_open")
+    s = CashierShift(tenant_id=ctx.tenant_id, counter=clean_plain(body.counter), user_id=ctx.user_id,
+                     opening_float_minor=body.opening_float_minor)
+    ctx.db.add(s)
+    ctx.db.flush()
+    ctx.audit("finance.shift_opened", "cashier_shift", s.id)
+    return _shift_out(s)
+
+
+@router.get("/shifts")
+def list_shifts(ctx: Ctx = access("finance.offline", "finance.cashier.read", history=True)):
+    stmt = select(CashierShift).order_by(CashierShift.created_at.desc()).limit(100)
+    if not ctx.principal.has("finance.cashier.approve"):
+        stmt = stmt.where(CashierShift.user_id == ctx.user_id)
+    return [_shift_out(s) for s in ctx.db.scalars(stmt)]
+
+
+class ShiftCloseIn(BaseModel):
+    counted_cash_minor: int = Field(ge=0, le=1_000_000_000)
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/shifts/{shift_id}/close")
+def close_shift(shift_id: str, body: ShiftCloseIn, ctx: Ctx = access("finance.offline", "finance.cashier.operate",
+                                                                      history=True)):
+    s = _get(ctx, CashierShift, shift_id)
+    if s.user_id != ctx.user_id:
+        raise NotFound("Shift not found")
+    ops.close_shift(ctx.db, s, body.counted_cash_minor, clean_plain(body.note) if body.note else None)
+    ctx.audit("finance.shift_closed", "cashier_shift", s.id, after={"variance_minor": s.variance_minor})
+    return _shift_out(s)
+
+
+@router.post("/shifts/{shift_id}/approve")
+def approve_shift(shift_id: str, ctx: Ctx = access("finance.offline", "finance.cashier.approve", history=True)):
+    s = _get(ctx, CashierShift, shift_id)
+    ops.approve_shift(ctx.db, s, ctx.user_id)
+    ctx.audit("finance.shift_approved", "cashier_shift", s.id, after={"variance_minor": s.variance_minor})
+    return _shift_out(s)
+
+
+# ============================================================================== refunds / chargebacks
+class RefundIn(BaseModel):
+    payment_id: uuid.UUID
+    amount_minor: int = Minor
+    reason: str = Field(min_length=3, max_length=500)
+    source: str = Field(default="line", pattern=r"^(line|advance)$")
+    invoice_line_id: uuid.UUID | None = None
+
+
+@router.get("/refunds")
+def list_refunds(ctx: Ctx = access("finance.refund", "finance.refund.read", history=True)):
+    return [ops.refund_out(r) for r in ctx.db.scalars(select(Refund).order_by(Refund.created_at.desc()).limit(200))]
+
+
+@router.post("/refunds", status_code=201)
+def request_refund(body: RefundIn, ctx: Ctx = access("finance.refund", "finance.refund.request", history=True)):
+    pay = _get(ctx, Payment, body.payment_id)
+    if pay.student_id:
+        _scoped_student(ctx, pay.student_id)
+    r = ops.request_refund(ctx.db, payment_id=pay.id, amount_minor=body.amount_minor, reason=clean_plain(body.reason),
+                           source=body.source, invoice_line_id=body.invoice_line_id, actor=ctx.user_id)
+    ctx.audit("finance.refund_requested", "refund", r.id, after={"amount_minor": r.amount_minor})
+    return ops.refund_out(r)
+
+
+class RefundApproveIn(BaseModel):
+    version: int = Field(ge=1)
+
+
+@router.post("/refunds/{refund_id}/approve")
+def approve_refund(refund_id: str, body: RefundApproveIn,
+                   ctx: Ctx = access("finance.refund", "finance.refund.approve", history=True)):
+    r = ops.approve_refund(ctx.db, _get(ctx, Refund, refund_id), approver=ctx.user_id, version=body.version)
+    ctx.audit("finance.refund_approved", "refund", r.id, after={"status": r.status})
+    return ops.refund_out(r)
+
+
+class RefundConfirmIn(BaseModel):
+    failed: bool = False
+
+
+@router.post("/refunds/{refund_id}/confirm")
+def confirm_refund(refund_id: str, body: RefundConfirmIn,
+                   ctx: Ctx = access("finance.refund", "finance.refund.approve", history=True)):
+    r = ops.finalize_refund(ctx.db, _get(ctx, Refund, refund_id), failed=body.failed)
+    ctx.audit("finance.refund_confirmed", "refund", r.id, after={"status": r.status})
+    return ops.refund_out(r)
+
+
+class ChargebackIn(BaseModel):
+    amount_minor: int = Minor
+    provider_ref: str | None = Field(default=None, max_length=120)
+
+
+@router.post("/payments/{payment_id}/chargebacks", status_code=201)
+def open_chargeback(payment_id: str, body: ChargebackIn,
+                    ctx: Ctx = access("finance.refund", "finance.payment.reverse", history=True)):
+    pay = _get(ctx, Payment, payment_id)
+    if body.amount_minor > pay.amount_minor - pay.refunded_minor:
+        raise Unprocessable("Chargeback exceeds payment", code="chargeback_exceeds_payment")
+    cb = ops.chargeback(ctx.db, pay, amount_minor=body.amount_minor, provider_ref=body.provider_ref)
+    ctx.audit("finance.chargeback_opened", "chargeback", cb.id)
+    return _snap(cb, "id", "payment_id", "amount_minor", "status")
+
+
+class ChargebackResolveIn(BaseModel):
+    outcome: str = Field(pattern=r"^(won|lost)$")
+
+
+@router.post("/chargebacks/{chargeback_id}/resolve")
+def resolve_chargeback(chargeback_id: str, body: ChargebackResolveIn,
+                       ctx: Ctx = access("finance.refund", "finance.payment.reverse", history=True)):
+    cb = ops.resolve_chargeback(ctx.db, _get(ctx, Chargeback, chargeback_id), body.outcome)
+    ctx.audit("finance.chargeback_resolved", "chargeback", cb.id, after={"status": cb.status})
+    return _snap(cb, "id", "payment_id", "amount_minor", "status")
+
+
+# ============================================================================== reconciliation
+class SettlementPaymentIn(BaseModel):
+    provider_payment_id: str = Field(max_length=120)
+    amount_minor: int = Minor
+
+
+class SettlementIn(BaseModel):
+    settlement_ref: str = Field(max_length=120)
+    provider: str = Field(default="sandbox", max_length=30)
+    provider_account: str = Field(max_length=80)
+    gross_minor: int = Field(ge=0)
+    fee_minor: int = Field(default=0, ge=0)
+    tax_minor: int = Field(default=0, ge=0)
+    settled_on: date
+    payments: list[SettlementPaymentIn] = Field(default_factory=list, max_length=5000)
+
+
+class SettlementImportIn(BaseModel):
+    items: list[SettlementIn] = Field(min_length=1, max_length=200)
+
+
+@router.post("/settlements/import")
+def import_settlements(body: SettlementImportIn, ctx: Ctx = access("finance.reconcile", "finance.reconcile.administer",
+                                                                    history=True, rate=ratelimit.EXPENSIVE_TENANT)):
+    items = [{**it.model_dump(mode="json"), "net_minor": it.gross_minor - it.fee_minor - it.tax_minor} for it in body.items]
+    res = ops.import_settlements(ctx.db, items)
+    ctx.audit("finance.settlements_imported", "settlement", None, after={"imported": len(res["imported"]),
+                                                                         "duplicates": len(res["duplicates"])})
+    return res
+
+
+@router.get("/reconciliation/variance")
+def variance(ctx: Ctx = access("finance.reconcile", "finance.reconcile.read", history=True)):
+    return ops.variance_report(ctx.db)
+
+
+class BankLineIn(BaseModel):
+    bank_ref: str = Field(max_length=120)
+    amount_minor: int = Minor
+    currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
+    value_date: date
+    narration: str | None = Field(default=None, max_length=300)
+
+
+class BankImportIn(BaseModel):
+    items: list[BankLineIn] = Field(min_length=1, max_length=2000)
+
+
+@router.post("/bank-lines/import")
+def import_bank_lines(body: BankImportIn, ctx: Ctx = access("finance.reconcile", "finance.reconcile.administer",
+                                                             history=True)):
+    res = ops.import_bank_lines(ctx.db, [{**i.model_dump(mode="json"), "narration": clean_plain(i.narration or "")}
+                                         for i in body.items])
+    ctx.audit("finance.bank_lines_imported", "bank_statement_line", None, after={"imported": len(res["imported"])})
+    return res
+
+
+class BankMatchIn(BaseModel):
+    student_id: uuid.UUID
+    allocations: list[AllocIn] | None = None
+
+
+@router.post("/bank-lines/{line_id}/match")
+def match_bank_line(line_id: str, body: BankMatchIn, ctx: Ctx = access("finance.reconcile", "finance.reconcile.administer",
+                                                                        history=True)):
+    b = ctx.db.get(BankStatementLine, _uuid(line_id), with_for_update=True)
+    if b is None:
+        raise NotFound("Bank line not found")
+    st = _scoped_student(ctx, body.student_id)
+    res = ops.match_bank_line(ctx.db, b, st.id, [a.model_dump(mode="json") for a in body.allocations]
+                              if body.allocations else None, ctx.user_id)
+    ctx.audit("finance.bank_line_matched", "bank_statement_line", b.id, after=res)
+    return res
+
+
+# ============================================================================== ledger / periods / exports
+@router.get("/ledger/trial-balance")
+def trial_balance(period: str | None = Query(default=None, max_length=20),
+                  ctx: Ctx = access("finance.ledger", "finance.ledger.read", history=True)):
+    return ops.trial_balance(ctx.db, period)
+
+
+class JournalLineIn(BaseModel):
+    account: str = Field(pattern=r"^[0-9]{4}$")
+    debit_minor: int = Field(default=0, ge=0)
+    credit_minor: int = Field(default=0, ge=0)
+
+
+class ManualJournalIn(BaseModel):
+    memo: str = Field(min_length=3, max_length=300)
+    lines: list[JournalLineIn] = Field(min_length=2, max_length=50)
+
+
+@router.post("/ledger/journal-requests", status_code=201)
+def request_journal(body: ManualJournalIn, ctx: Ctx = access("finance.accounts", "finance.ledger.post")):
+    lines = [ln.model_dump() for ln in body.lines]
+    if any((ln["debit_minor"] > 0) == (ln["credit_minor"] > 0) for ln in lines):
+        raise Unprocessable("Each line must be a debit or a credit", code="invalid_lines")
+    if sum(ln["debit_minor"] for ln in lines) != sum(ln["credit_minor"] for ln in lines):
+        raise Unprocessable("Journal does not balance", code="unbalanced_journal")
+    m = ManualJournalRequest(tenant_id=ctx.tenant_id, memo=clean_plain(body.memo), lines=lines, created_by=ctx.user_id)
+    ctx.db.add(m)
+    ctx.db.flush()
+    ctx.audit("finance.journal_requested", "manual_journal_request", m.id)
+    return _snap(m, "id", "memo", "lines", "status")
+
+
+@router.post("/ledger/journal-requests/{request_id}/approve")
+def approve_journal(request_id: str, ctx: Ctx = access("finance.accounts", "finance.ledger.approve")):
+    m = _get(ctx, ManualJournalRequest, request_id)
+    if m.status != "requested":
+        raise Conflict("Journal request already decided", code="invalid_state")
+    if m.created_by == ctx.user_id:
+        raise Conflict("Maker cannot approve their own journal", code="self_approval")
+    j = S.post_journal(ctx.db, ref=f"mj:{m.id}", lines=[(ln["account"], ln["debit_minor"], ln["credit_minor"]) for ln in m.lines],
+                       memo=m.memo, source_type="manual", source_id=m.id)
+    m.status, m.decided_by, m.journal_id = "posted", ctx.user_id, j.id
+    ctx.audit("finance.journal_posted", "journal", j.id)
+    return _snap(m, "id", "memo", "status", "journal_id")
+
+
+@router.get("/ledger/export/tally")
+def tally_export(period: str | None = Query(default=None, max_length=20),
+                 ctx: Ctx = access("finance.accounts", "finance.ledger.export", history=True,
+                                   rate=ratelimit.EXPENSIVE_TENANT)):
+    data = ops.tally_csv(ctx.db, period)
+    ctx.audit("finance.tally_exported", "journal", None, after={"period": period})
+    return Response(content=data, media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="tally-{period or "all"}.csv"'})
+
+
+def _period_out(p: FiscalPeriod) -> dict:
+    return _snap(p, "id", "code", "start_date", "end_date", "status", "reopen_until", "checklist")
+
+
+@router.get("/periods")
+def list_periods(ctx: Ctx = access("finance.ledger", "finance.close.read", history=True)):
+    return [_period_out(p) for p in ctx.db.scalars(select(FiscalPeriod).order_by(FiscalPeriod.start_date))]
+
+
+class CloseIn(BaseModel):
+    lock: bool = False
+
+
+@router.post("/periods/{period_id}/close")
+def close_period(period_id: str, body: CloseIn, ctx: Ctx = access("finance.ledger", "finance.close.administer",
+                                                                   history=True)):
+    p = ops.close_period(ctx.db, _get(ctx, FiscalPeriod, period_id), ctx.user_id, lock=body.lock)
+    ctx.audit("finance.period_closed", "fiscal_period", p.id, after={"status": p.status, "checklist": p.checklist})
+    return _period_out(p)
+
+
+class ReopenIn(BaseModel):
+    until: date
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@router.post("/periods/{period_id}/reopen")
+def reopen_period(period_id: str, body: ReopenIn, ctx: Ctx = access("finance.ledger", "finance.close.reopen",
+                                                                     history=True)):
+    p = _get(ctx, FiscalPeriod, period_id)
+    if p.status == "locked":
+        raise Conflict("Locked periods cannot be reopened", code="period_locked")
+    ops.reopen_period(ctx.db, p, ctx.user_id, body.until)
+    ctx.audit("finance.period_reopened", "fiscal_period", p.id, reason=body.reason)
+    return _period_out(p)
+
+
+# ============================================================================== Flex / AutoPay / Credit
+class PlanIn(BaseModel):
+    invoice_id: uuid.UUID
+    deposit_minor: int = Field(ge=0)
+    count: int = Field(ge=1, le=24)
+    first_due: date
+
+
+@router.post("/flex/plans", status_code=201)
+def create_plan(body: PlanIn, ctx: Ctx = access("finance.flex", "finance.flex.administer")):
+    inv = ctx.db.scalar(select(Invoice).where(Invoice.id == body.invoice_id, Invoice.student_id.in_(student_scope(ctx))))
+    if inv is None:
+        raise NotFound("Invoice not found")
+    plan = ops.create_plan(ctx.db, invoice=inv, deposit_minor=body.deposit_minor, count=body.count,
+                           first_due=body.first_due, actor=ctx.user_id)
+    ctx.audit("finance.flex_plan_created", "installment_plan", plan.id, after={"total_minor": plan.total_minor})
+    return ops.plan_out(ctx.db, plan)
+
+
+@router.get("/flex/plans/{plan_id}")
+def get_plan(plan_id: str, ctx: Ctx = access("finance.flex", "finance.invoice.read", history=True)):
+    plan = ctx.db.scalar(select(InstallmentPlan).where(InstallmentPlan.id == _uuid(plan_id),
+                                                       InstallmentPlan.student_id.in_(student_scope(ctx))))
+    if plan is None:
+        raise NotFound("Plan not found")
+    return ops.plan_out(ctx.db, plan)
+
+
+class MandateIn(BaseModel):
+    kind: str = Field(pattern=r"^(upi_autopay|enach)$")
+    max_amount_minor: int = Minor
+
+
+@router.post("/flex/plans/{plan_id}/mandates", status_code=201)
+def register_mandate(plan_id: str, body: MandateIn,
+                     ctx: Ctx = access("finance.autopay", "finance.flex.administer", live_provider=True)):
+    plan = _get(ctx, InstallmentPlan, plan_id)
+    acct = ops.active_account(ctx.db)
+    if acct.mode != "sandbox" or acct.provider != "sandbox":
+        raise ProviderUnavailable("Mandates are available only through the sandbox adapter until a live provider is approved",
+                                  code="provider_not_ready")
+    res = get_provider("sandbox").register_mandate(max_amount_minor=body.max_amount_minor, kind=body.kind)
+    m = Mandate(tenant_id=ctx.tenant_id, plan_id=plan.id, provider="sandbox", kind=body.kind,
+                max_amount_minor=body.max_amount_minor, status=res["status"], provider_mandate_id=res["provider_mandate_id"])
+    ctx.db.add(m)
+    ctx.db.flush()
+    ctx.audit("finance.mandate_registered", "mandate", m.id)
+    return {**_snap(m, "id", "plan_id", "kind", "max_amount_minor", "status", "provider_mandate_id"),
+            "label": "SANDBOX - no real debit"}
+
+
+def _require_live_lender(ctx: Ctx) -> None:
+    eff = ctx.feature("finance.credit")
+    if eff is None or not eff.enabled or eff.provider_state != "live":
+        raise ProviderUnavailable("Aakshara Credit needs an approved live lending partner", code="provider_not_ready")
+
+
+class CreditIn(BaseModel):
+    student_id: uuid.UUID
+    lender: str = Field(max_length=60)
+    amount_minor: int = Minor
+
+
+@router.post("/credit/applications", status_code=201)
+def credit_apply(body: CreditIn, ctx: Ctx = access("finance.credit", "finance.credit.administer", live_provider=True)):
+    _require_live_lender(ctx)
+    st = _scoped_student(ctx, body.student_id)
+    a = CreditApplication(tenant_id=ctx.tenant_id, student_id=st.id, lender=clean_plain(body.lender),
+                          amount_minor=body.amount_minor)
+    ctx.db.add(a)
+    ctx.db.flush()
+    ctx.audit("finance.credit_applied", "credit_application", a.id)
+    return _snap(a, "id", "student_id", "lender", "amount_minor", "status")
+
+
+class DisbursementIn(BaseModel):
+    amount_minor: int = Minor
+    reference: str = Field(max_length=120)
+    verified: bool = False
+
+
+@router.post("/credit/applications/{application_id}/disbursements", status_code=201)
+def credit_disburse(application_id: str, body: DisbursementIn,
+                    ctx: Ctx = access("finance.credit", "finance.credit.administer", live_provider=True)):
+    _require_live_lender(ctx)
+    a = _get(ctx, CreditApplication, application_id)
+    d = Disbursement(tenant_id=ctx.tenant_id, application_id=a.id, amount_minor=body.amount_minor,
+                     reference=clean_plain(body.reference), verified=body.verified)
+    ctx.db.add(d)
+    ctx.db.flush()
+    if not body.verified:
+        return {**_snap(d, "id", "amount_minor", "verified"), "note": "Recorded; posts only after funds are verified"}
+    st = ctx.db.get(Student, a.student_id)
+    pay = Payment(tenant_id=ctx.tenant_id, student_id=st.id, campus_id=st.campus_id, mode="lender", status="captured",
+                  amount_minor=d.amount_minor, currency="INR", reference=d.reference, captured_at=datetime.now(UTC),
+                  created_by=ctx.user_id)
+    ctx.db.add(pay)
+    ctx.db.flush()
+    posted = S.post_payment(ctx.db, pay, None)
+    d.payment_id = pay.id
+    ctx.audit("finance.disbursement_posted", "disbursement", d.id)
+    return {**_snap(d, "id", "amount_minor", "verified", "payment_id"), "receipt": posted.receipt.number}
