@@ -13,15 +13,21 @@ from .core import errors
 from .core.access import route_policy
 from .security.headers import SecurityHeadersMiddleware
 
-ROUTER_MODULES = [
-    "aakshara.modules.public.routes",
-    "aakshara.modules.identity.routes",
-    "aakshara.modules.platform.routes",
-    "aakshara.modules.tenancy.routes",
-    "aakshara.modules.students.routes",
-    "aakshara.modules.academics.routes",
-]
-OPTIONAL_ROUTER_MODULES: list[str] = []
+def discover_router_modules() -> list[str]:
+    """Every aakshara/modules/<name>/routes*.py exposing `router` is mounted (sorted, deterministic)."""
+    import pkgutil
+    from pathlib import Path
+
+    base = Path(__file__).parent / "modules"
+    out = []
+    for pkg in sorted(p.name for p in base.iterdir() if p.is_dir() and (p / "__init__.py").exists()):
+        for m in sorted(pkgutil.iter_modules([str(base / pkg)]), key=lambda x: x.name):
+            if m.name == "routes" or m.name.startswith("routes_"):
+                out.append(f"aakshara.modules.{pkg}.{m.name}")
+    return out
+
+
+ROUTER_MODULES = discover_router_modules()
 
 
 def assert_route_policies(app: FastAPI) -> list[str]:
@@ -64,13 +70,19 @@ def create_app() -> FastAPI:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=s.trusted_hosts)
     app.add_middleware(errors.RequestIdMiddleware)
 
-    for modname in ROUTER_MODULES + OPTIONAL_ROUTER_MODULES:
+    for modname in ROUTER_MODULES:
         mod = importlib.import_module(modname)
         if hasattr(mod, "health_router"):
             app.include_router(mod.health_router)
         app.include_router(mod.router)
     # import outbox handlers / probes
     importlib.import_module("aakshara.workers.handlers")
+    for modname in [m.rsplit(".", 1)[0] + ".handlers" for m in ROUTER_MODULES]:
+        try:
+            importlib.import_module(modname)  # optional per-module outbox handlers / obligation probes
+        except ModuleNotFoundError as exc:
+            if exc.name != modname:
+                raise
 
     missing = assert_route_policies(app)
     if missing:

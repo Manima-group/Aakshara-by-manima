@@ -6,13 +6,20 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+# Order matters: students/academics first, then modules that reference them.
 SEEDERS = [
     "aakshara.modules.students.seed",
-    "aakshara.modules.academics.seed",
+    "aakshara.modules.admissions.seed",
+    "aakshara.modules.exams.seed",
     "aakshara.modules.finance.seed",
+    "aakshara.modules.documents.seed",
     "aakshara.modules.lms.seed",
+    "aakshara.modules.communications.seed",
+    "aakshara.modules.people.seed",
     "aakshara.modules.campus.seed",
     "aakshara.modules.career.seed",
+    "aakshara.modules.studios.seed",
+    "aakshara.modules.migration.seed",
 ]
 
 

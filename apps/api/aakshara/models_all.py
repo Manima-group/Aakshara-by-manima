@@ -20,6 +20,7 @@ MODEL_MODULES = [
     "aakshara.modules.studios.models",
     "aakshara.modules.migration.models",
     "aakshara.modules.communications.models",
+    "aakshara.modules.ai.models",
 ]
 import importlib  # noqa: E402
 
