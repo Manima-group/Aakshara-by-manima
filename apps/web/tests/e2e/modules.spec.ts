@@ -37,6 +37,7 @@ async function sweep(page: Page, tenant: string) {
 test("school-a owner can open every entitled module without API errors", async ({ page }) => {
   const m = await sweep(page, "school-a");
   expect(m).toContain("/app/transport");
+  expect(m).toContain("/app/inbox");
 });
 
 test("college-c owner can open every entitled module without API errors", async ({ page }) => {

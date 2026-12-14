@@ -16,7 +16,8 @@ export function availability(route: ModuleRoute, caps: Capabilities | null, edit
     const first = feats.find(({ f }) => f) ?? feats[0];
     return { ok: false, reason: "feature", detail: first?.f ? `${first.f.name}: ${first.f.state.replace(/_/g, " ")} (${first.f.reason})` : "Not enabled" };
   }
-  const perm = route.permissions.some((p) => caps.permissions.includes(p));
+  // An empty permission list means "any staff member" (the API applies role/assignee filtering itself).
+  const perm = route.permissions.length === 0 || route.permissions.some((p) => caps.permissions.includes(p));
   if (!perm) return { ok: false, reason: "permission", detail: "Your role does not include this workspace" };
   return { ok: true };
 }

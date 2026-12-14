@@ -63,6 +63,7 @@ def dispatch_tenant(tenant_id: uuid.UUID | None, limit: int = 100) -> int:
             try:
                 if fn is None:
                     raise RuntimeError(f"no handler for {ev.topic}")
+                db.info["outbox_key"] = ev.dedupe_key  # lets bridge handlers stay idempotent per event
                 with db.begin_nested():
                     fn(db, tenant_id, ev.payload)
                 ev.status = "done"

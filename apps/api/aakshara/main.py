@@ -13,6 +13,7 @@ from .core import errors
 from .core.access import route_policy
 from .security.headers import SecurityHeadersMiddleware
 
+
 def discover_router_modules() -> list[str]:
     """Every aakshara/modules/<name>/routes*.py exposing `router` is mounted (sorted, deterministic)."""
     import pkgutil
@@ -53,6 +54,19 @@ def assert_route_policies(app: FastAPI) -> list[str]:
     return missing
 
 
+def load_handlers() -> None:
+    """Import outbox handlers and obligation probes (API process and Celery worker both need them)."""
+    for modname in ROUTER_MODULES:
+        importlib.import_module(modname)  # some modules register handlers next to their routes
+    importlib.import_module("aakshara.workers.handlers")
+    for modname in [m.rsplit(".", 1)[0] + ".handlers" for m in ROUTER_MODULES]:
+        try:
+            importlib.import_module(modname)  # optional per-module outbox handlers / obligation probes
+        except ModuleNotFoundError as exc:
+            if exc.name != modname:
+                raise
+
+
 def create_app() -> FastAPI:
     s = get_settings()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -85,14 +99,7 @@ def create_app() -> FastAPI:
         if hasattr(mod, "health_router"):
             app.include_router(mod.health_router)
         app.include_router(mod.router)
-    # import outbox handlers / probes
-    importlib.import_module("aakshara.workers.handlers")
-    for modname in [m.rsplit(".", 1)[0] + ".handlers" for m in ROUTER_MODULES]:
-        try:
-            importlib.import_module(modname)  # optional per-module outbox handlers / obligation probes
-        except ModuleNotFoundError as exc:
-            if exc.name != modname:
-                raise
+    load_handlers()
 
     missing = assert_route_policies(app)
     if missing:

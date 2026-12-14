@@ -24,6 +24,7 @@ const c = (key: string, label: string, kind?: Column["kind"]): Column => ({ key,
 
 export const MODULE_ROUTES: ModuleRoute[] = [
   // Core (wired screens)
+  { slug: "inbox", label: "Inbox", group: "Overview", features: ["core.tenancy"], permissions: [] },
   { slug: "students", label: "Students", group: "Students", features: ["student.master"], permissions: ["students.student.read"] },
   { slug: "academics", label: "Academic structure", group: "Academics", features: ["academics.structure"], permissions: ["academics.structure.read"] },
   { slug: "members", label: "Staff & roles", group: "Settings", features: ["core.rbac"], permissions: ["tenancy.member.read"] },

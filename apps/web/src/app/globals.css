@@ -201,3 +201,10 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
   .site-links { flex-wrap: nowrap; gap: 0; }
   .site-links a { padding: 10px 8px; font-size: 14px; }
 }
+
+/* Inbox */
+.card-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.card-list > li + li { margin-top: 16px; }
+.row-between { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.row-gap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.stack-sm > * + * { margin-top: 6px; }

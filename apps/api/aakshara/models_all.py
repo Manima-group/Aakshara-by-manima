@@ -22,6 +22,7 @@ MODEL_MODULES = [
     "aakshara.modules.communications.models",
     "aakshara.modules.ai.models",
     "aakshara.modules.academics.ops_models",
+    "aakshara.modules.inbox.models",
 ]
 import importlib  # noqa: E402
 
