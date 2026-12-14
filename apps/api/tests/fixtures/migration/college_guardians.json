@@ -1,0 +1,6 @@
+[
+  {"reg_no": "CS-2025-001", "guardians": [{"name": "Srinivas Murthy", "relation": "father", "phone": "9849012345"}]},
+  {"reg_no": "CS-2025-002", "guardians": [{"name": "Kalyani Devi", "relation": "mother", "phone": "+91 70000 12345"},
+                                          {"name": "Raghu Ram", "relation": "father"}]},
+  {"reg_no": "BC-2025-010", "guardians": [{"name": "Farida Begum", "relation": "mother", "phone": "8019901234"}]}
+]

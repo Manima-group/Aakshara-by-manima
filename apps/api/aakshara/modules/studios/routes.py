@@ -622,7 +622,7 @@ def clean_blocks(ctx: Ctx, blocks: list) -> list:
         t = b.get("type") if isinstance(b, dict) else None
         if t not in BLOCK_TYPES:
             raise Unprocessable("Block type not allowed", code="block_invalid")
-        s = lambda k, n=300: clean_plain(str(b.get(k) or ""))[:n]  # noqa: E731
+        s = lambda k, n=300, b=b: clean_plain(str(b.get(k) or ""))[:n]  # noqa: E731
         if t == "hero":
             out.append({"type": t, "title": s("title", 160), "subtitle": s("subtitle"), "cta_label": s("cta_label", 40),
                         "cta_href": _clean_href(b.get("cta_href"))})

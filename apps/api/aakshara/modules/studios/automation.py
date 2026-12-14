@@ -41,8 +41,9 @@ def validate_rule(trigger: str, condition: str | None, actions: list) -> None:
 def _record(db, tenant_id, rule, key, status, depth, detail=None) -> bool:
     res = db.execute(insert(AutomationRun).values(id=uuid.uuid4(), tenant_id=tenant_id, rule_id=rule.id, dedupe_key=key,
                                                  status=status, depth=depth, detail=detail or {})
-                     .on_conflict_do_nothing(index_elements=["tenant_id", "rule_id", "dedupe_key"]))
-    return res.rowcount == 1
+                     .on_conflict_do_nothing(index_elements=["tenant_id", "rule_id", "dedupe_key"])
+                     .returning(AutomationRun.id))
+    return res.scalar() is not None  # rowcount is unreliable here (-1); RETURNING tells us if we inserted
 
 
 def dispatch_event(db: Session, tenant_id: uuid.UUID, topic: str, event_key: str, payload: dict, depth: int = 0) -> list[dict]:
