@@ -24,7 +24,7 @@ def verify_captcha(token: str | None, remote_ip: str | None) -> bool:
     if not token or len(token) > 4096:
         return False
     if s.captcha_provider == "sandbox":
-        return token == "sandbox-pass"
+        return token == "sandbox-pass"  # noqa: S105 - sandbox provider; refused in staging/production by config
     if not s.captcha_secret:
         return False
     try:

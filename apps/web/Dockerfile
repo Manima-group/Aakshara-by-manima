@@ -22,8 +22,15 @@ RUN --mount=type=secret,id=extra_ca \
     npm run build
 
 FROM ${NODE_IMAGE} AS runtime
+# OS_UPGRADE=false only for offline/air-gapped builds; release builds keep the default.
+ARG OS_UPGRADE=true
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
+# OS security updates; npm/corepack are build-time only, so they are removed from the runtime image.
+RUN --mount=type=secret,id=extra_ca \
+    if [ -f /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
+    if [ "$OS_UPGRADE" = "true" ]; then apk upgrade --no-cache; fi; \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 RUN addgroup -S -g 10001 aakshara && adduser -S -u 10001 -G aakshara aakshara
 COPY --from=build --chown=aakshara:aakshara /app/.next/standalone ./
 COPY --from=build --chown=aakshara:aakshara /app/.next/static ./.next/static

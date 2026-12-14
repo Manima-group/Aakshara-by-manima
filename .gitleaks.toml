@@ -1,0 +1,19 @@
+# Extends the default ruleset. Allowlisted values are SYNTHETIC demo/test fixtures documented in README
+# (demo password, public RFC 6238 example TOTP secret, local-dev DB role passwords). No real secret may be added here.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic demo and test fixtures"
+regexes = [
+  '''Demo@Aakshara2026''',
+  '''JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP''',
+  '''dev-only-change-me-0123456789abcdef''',
+  '''change-me[a-z0-9-]*''',
+]
+paths = [
+  '''docs/openapi/openapi\.json''',
+  '''apps/web/src/lib/api-types\.ts''',
+  '''(.*/)?package-lock\.json''',
+  '''apps/api/uv\.lock''',
+]

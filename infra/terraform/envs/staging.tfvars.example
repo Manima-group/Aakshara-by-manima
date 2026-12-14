@@ -1,0 +1,6 @@
+environment        = "staging"
+vpc_id             = "vpc-xxxxxxxx"
+private_subnet_ids = ["subnet-aaaa", "subnet-bbbb"]
+public_subnet_ids  = ["subnet-cccc", "subnet-dddd"]
+certificate_arn    = "arn:aws:acm:ap-south-1:000000000000:certificate/placeholder"
+public_origin      = "https://staging.aakshara.example"

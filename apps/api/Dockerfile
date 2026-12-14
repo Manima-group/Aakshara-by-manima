@@ -21,8 +21,17 @@ RUN --mount=type=secret,id=extra_ca \
     uv sync --frozen --no-dev
 
 FROM ${PYTHON_IMAGE} AS runtime
+# OS_UPGRADE=false only for offline/air-gapped builds; release builds keep the default.
+ARG OS_UPGRADE=true
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH" \
     AAKSHARA_STORAGE_LOCAL_DIR=/var/lib/aakshara/storage
+# Security updates for the base OS; drop pip/ensurepip (vendored copies trip scanners and are unused at runtime).
+RUN --mount=type=secret,id=extra_ca \
+    set -eu; APT_OPTS=""; \
+    if [ -f /run/secrets/extra_ca ]; then APT_OPTS="-o Acquire::https::CAInfo=/run/secrets/extra_ca"; \
+      sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources; fi; \
+    if [ "$OS_UPGRADE" = "true" ]; then apt-get $APT_OPTS update && apt-get $APT_OPTS -y upgrade && rm -rf /var/lib/apt/lists/*; fi; \
+    rm -rf /usr/local/lib/python3*/site-packages/pip* /usr/local/lib/python3*/ensurepip /usr/local/bin/pip*
 RUN groupadd --system --gid 10001 aakshara && useradd --system --uid 10001 --gid aakshara --home /app aakshara \
     && mkdir -p /var/lib/aakshara/storage && chown -R aakshara:aakshara /var/lib/aakshara
 WORKDIR /app

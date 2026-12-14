@@ -11,7 +11,6 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 
 from ...core.access import Ctx, platform_access
-from ...core.audit import record
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.models import AuditEvent
 from ...core.tenant_switch import as_tenant

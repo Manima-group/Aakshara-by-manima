@@ -1,0 +1,191 @@
+name: ci
+
+on:
+  push:
+    branches: [develop/aakshara-v4, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_FROZEN: "1"
+
+jobs:
+  api:
+    name: API — lint, migrations, tests, route-policy gate, OpenAPI drift
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      PGPASSWORD: postgres
+      AAKSHARA_TEST_ADMIN_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - name: Database roles (non-owner runtime role, NOBYPASSRLS)
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f ../../infra/db/00-roles.sql
+      - name: Lint
+        run: uv run ruff check .
+      - name: Migration round trip (upgrade, drift check, downgrade to base, upgrade)
+        env:
+          AAKSHARA_ENV: test
+          AAKSHARA_DATABASE_OWNER_URL: postgresql+psycopg://aakshara_owner:aakshara_owner@localhost:5432/aakshara
+          AAKSHARA_DATABASE_URL: postgresql+psycopg://aakshara_app:aakshara_app@localhost:5432/aakshara
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+      - name: SEC-02 route policy gate
+        run: uv run pytest -o addopts="" -q tests/security/test_sec02_route_policy.py
+      - name: Test suite (unit, integration, security)
+        run: uv run pytest -o addopts="" -q -p no:warnings --junitxml=../../test-results/api-junit.xml --cov=aakshara --cov-report=xml:../../test-results/api-coverage.xml
+      - name: OpenAPI document is current
+        run: uv run python scripts/export_openapi.py --check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-test-results
+          path: test-results/
+
+  web:
+    name: Web — lint, typecheck, generated client, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Typed client matches docs/openapi/openapi.json
+        run: npm run gen:api && git diff --exit-code -- src/lib/api-types.ts
+      - run: npm run build
+
+  mobile:
+    name: Mobile — typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+
+  e2e:
+    name: End-to-end (Playwright + axe) against seeded API
+    runs-on: ubuntu-latest
+    needs: [api, web]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      PGPASSWORD: postgres
+      AAKSHARA_ENV: development
+      AAKSHARA_CORS_ORIGINS: '["http://localhost:3006"]'
+      API_ORIGIN: http://localhost:8006
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f infra/db/00-roles.sql
+      - name: Migrate, seed, start API
+        working-directory: apps/api
+        run: |
+          uv sync --frozen
+          uv run alembic upgrade head
+          uv run python -m aakshara.seed
+          nohup uv run uvicorn aakshara.main:app --port 8006 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8006/health/ready && break; sleep 1; done
+      - name: Build and start web
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+          nohup npx next start -p 3006 > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:3006/ > /dev/null && break; sleep 1; done
+      - name: Playwright
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - if: failure()
+        run: tail -n 200 /tmp/api.log /tmp/web.log
+
+  compose:
+    name: Docker Compose smoke (build, migrate, seed, health)
+    runs-on: ubuntu-latest
+    needs: [api]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Throwaway .env from the placeholder template
+        run: |
+          cp .env.example .env
+          sed -i "s/^AAKSHARA_SECRET_KEY=.*/AAKSHARA_SECRET_KEY=$(openssl rand -hex 32)/" .env
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - run: |
+          curl -sf localhost:8000/health/ready
+          curl -sf localhost:3000/ > /dev/null
+          docker compose exec -T postgres psql -U postgres -d aakshara -tAc \
+            "select bool_and(not rolbypassrls and not rolsuper) from pg_roles where rolname in ('aakshara_app','aakshara_owner')" | grep -q t
+      - if: always()
+        run: docker compose logs --no-color | tail -n 300
+
+  terraform:
+    name: Terraform fmt + validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate

@@ -1,9 +1,9 @@
 """Alembic environment. Migrations run as the OWNER role (never the runtime role)."""
-from alembic import context
 from sqlalchemy import create_engine
 
 from aakshara.config import get_settings
 from aakshara.models_all import Base  # noqa: F401  (imports every model)
+from alembic import context
 
 target_metadata = Base.metadata
 

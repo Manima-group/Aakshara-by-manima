@@ -9,7 +9,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...seed import DEMO_PASSWORD, ensure_user
-from ..academics.models import AcademicYear, Department, Enrollment, Grade, Program, Section, Subject, TeachingAssignment
+from ..academics.models import (
+    AcademicYear,
+    Department,
+    Enrollment,
+    Grade,
+    Program,
+    Section,
+    Subject,
+    TeachingAssignment,
+)
 from ..tenancy.models import Campus, Membership
 from .models import AuthorizedPickup, Guardian, GuardianStudent, Student
 
@@ -24,7 +33,7 @@ def _ensure_member(db, tenant_id, user, role):
 
 
 def seed(db: Session, tenants: dict[str, uuid.UUID]) -> None:
-    rnd = random.Random(42)
+    rnd = random.Random(42)  # noqa: S311 - deterministic synthetic seed data, not security-relevant
     for slug, tid in tenants.items():
         if db.scalar(select(AcademicYear).where(AcademicYear.tenant_id == tid)):
             continue

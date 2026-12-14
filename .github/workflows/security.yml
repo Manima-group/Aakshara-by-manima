@@ -1,0 +1,83 @@
+name: security
+
+# SEC-15: dependency, container, secret and IaC scanning, plus SBOMs. Runs on every push/PR and weekly.
+on:
+  push:
+    branches: [develop/aakshara-v4, main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Dependency audit (pip-audit, npm audit) and Bandit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: pip-audit (production lock)
+        working-directory: apps/api
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt
+          uvx pip-audit -r /tmp/requirements.txt --strict
+      - name: Bandit (medium+ severity)
+        working-directory: apps/api
+        run: uvx bandit -r aakshara -ll -q
+      - name: npm audit (web)
+        working-directory: apps/web
+        run: npm ci --ignore-scripts && npm audit --omit=dev --audit-level=moderate
+      - name: npm audit (mobile)
+        working-directory: apps/mobile
+        run: npm ci --ignore-scripts && npm audit --omit=dev --audit-level=moderate
+
+  secrets:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git /repo --config /repo/.gitleaks.toml --redact --verbose
+
+  images:
+    name: Container scan (Trivy) and SBOM (Syft)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t aakshara-${{ matrix.app }}:ci apps/${{ matrix.app }}
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: aakshara-${{ matrix.app }}:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: anchore/sbom-action@v0
+        with:
+          image: aakshara-${{ matrix.app }}:ci
+          format: spdx-json
+          artifact-name: sbom-${{ matrix.app }}.spdx.json
+
+  iac:
+    name: IaC and Dockerfile misconfiguration scan (Trivy config)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"

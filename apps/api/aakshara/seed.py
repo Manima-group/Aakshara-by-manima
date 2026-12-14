@@ -6,7 +6,6 @@ Usage: python -m aakshara.seed [--reset]
 from __future__ import annotations
 
 import sys
-import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
@@ -29,7 +28,7 @@ from .modules.tenancy.models import Campus, Membership, Tenant
 from .registry.features import FEATURES
 from .security.passwords import hash_password
 
-DEMO_PASSWORD = "Demo@Aakshara2026"  # synthetic demo only; documented in README
+DEMO_PASSWORD = "Demo@Aakshara2026"  # noqa: S105 - synthetic demo only; seeding refuses production
 # Fixed TOTP secrets for demo privileged accounts so reviewers can generate codes (synthetic only).
 DEMO_TOTP = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 

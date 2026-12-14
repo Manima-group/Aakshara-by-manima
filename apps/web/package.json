@@ -8,8 +8,9 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "gen:api": "openapi-typescript ${API_ORIGIN:-http://localhost:8000}/openapi.json -o src/lib/api-types.ts",
-    "test:e2e": "playwright test"
+    "gen:api": "openapi-typescript ../../docs/openapi/openapi.json -o src/lib/api-types.ts",
+    "test:e2e": "playwright test",
+    "gen:api:live": "openapi-typescript ${API_ORIGIN:-http://localhost:8000}/openapi.json -o src/lib/api-types.ts"
   },
   "dependencies": {
     "next": "^16.5.1",

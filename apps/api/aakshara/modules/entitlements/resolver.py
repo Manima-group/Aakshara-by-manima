@@ -116,7 +116,8 @@ def resolve(db: Session, tenant_id: uuid.UUID, campus_id: uuid.UUID | None = Non
         prov = readiness.get(f.provider, "not_configured") if f.provider else None
 
         def mk(state: str, reason: str) -> Effective:
-            return Effective(key, state, reason, pf is not None, ov_mode, quota, prov, scheduled)
+            # called only within this loop iteration, so the late binding is intended
+            return Effective(key, state, reason, pf is not None, ov_mode, quota, prov, scheduled)  # noqa: B023
 
         if f.core:
             out[key] = mk(ENABLED, "core_protected")

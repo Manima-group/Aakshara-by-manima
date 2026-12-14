@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     trusted_hosts: list[str] = ["*"]
 
     storage_backend: Literal["local", "s3"] = "local"
-    storage_local_dir: str = "/tmp/aakshara-storage"
+    storage_local_dir: str = "/tmp/aakshara-storage"  # noqa: S108  # nosec B108 - dev default; containers use /var/lib/aakshara/storage
     s3_endpoint_url: str | None = None
     s3_bucket: str = "aakshara-private"
     s3_access_key: str | None = None
