@@ -30,9 +30,19 @@ def discover_router_modules() -> list[str]:
 ROUTER_MODULES = discover_router_modules()
 
 
+def iter_routes(routes):
+    """Flatten routes, descending into included routers (FastAPI wraps them in _IncludedRouter)."""
+    for r in routes:
+        inner = getattr(r, "original_router", None)
+        if inner is not None:
+            yield from iter_routes(inner.routes)
+        else:
+            yield r
+
+
 def assert_route_policies(app: FastAPI) -> list[str]:
     missing = []
-    for r in app.routes:
+    for r in iter_routes(app.routes):
         path = getattr(r, "path", "")
         if path in ("/openapi.json",) or path.startswith(("/docs", "/redoc")):
             continue

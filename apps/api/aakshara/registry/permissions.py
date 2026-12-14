@@ -144,6 +144,10 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
     "regulatory": {"export": ("read", "generate"), "template": ("read", "administer")},
 }
 
+# W4 additions (People/Campus/Career)
+RESOURCES["people"]["expense"] = ("read", "create", "approve")
+RESOURCES["people"]["appraisal"] = ("read", "administer")
+
 PERMISSIONS: list[str] = sorted(
     f"{d}.{r}.{a}" for d, res in RESOURCES.items() for r, acts in res.items() for a in acts
 )
@@ -238,6 +242,14 @@ SELF_SERVICE_ROLES = {"guardian", "student"}
 for _r in ("guardian", "student", "faculty"):
     TENANT_ROLES[_r] += ["connect.notice.read", "connect.preference.read", "connect.preference.update"]
 TENANT_ROLES["guardian"] += ["ai.assistant.use"]
+
+
+# W4 role additions (append-only)
+TENANT_ROLES["faculty"] += ["campus.facility.read", "campus.facility.book", "campus.maintenance.read",
+                            "campus.maintenance.create", "people.expense.create", "campus.library.read"]
+TENANT_ROLES["hr"] += ["people.expense.*", "people.appraisal.*"]
+TENANT_ROLES["student"] += ["campus.library.read", "career.alumni.read", "campus.event.read", "campus.event.register"]
+TENANT_ROLES["guardian"] += ["campus.event.read", "campus.event.register"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:

@@ -1,0 +1,486 @@
+"""Campus operations: transport, gate/visitors, medical, library, hostel/mess, canteen/inventory,
+procurement, facilities/maintenance, events/sports/lost-and-found (V4-15, V4-16, V4-17)."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import JSON, Boolean, Date, ForeignKey, Index, String, Text, UniqueConstraint, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from ...db import TenantModel
+
+# ---------------- Transport ----------------
+
+
+class Vehicle(TenantModel):
+    __tablename__ = "vehicle"
+    registration_no: Mapped[str] = mapped_column(String(20))
+    capacity: Mapped[int]
+    fitness_valid_until: Mapped[date | None] = mapped_column(Date)
+    insurance_valid_until: Mapped[date | None] = mapped_column(Date)
+    gps_device_ref: Mapped[str | None] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    __table_args__ = (UniqueConstraint("tenant_id", "registration_no"),)
+
+
+class Driver(TenantModel):
+    __tablename__ = "driver"
+    full_name: Mapped[str] = mapped_column(String(200))
+    licence_last4: Mapped[str | None] = mapped_column(String(4))
+    licence_valid_until: Mapped[date | None] = mapped_column(Date)
+    phone: Mapped[str | None] = mapped_column(String(32))
+
+
+class TransportRoute(TenantModel):
+    __tablename__ = "transport_route"
+    campus_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("campus.id"))
+    code: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(200))
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("vehicle.id"))
+    driver_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("driver.id"))
+    attendant_name: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    __table_args__ = (UniqueConstraint("tenant_id", "code"),)
+
+
+class TransportStop(TenantModel):
+    __tablename__ = "transport_stop"
+    route_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transport_route.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    sequence: Mapped[int]
+    pickup_time: Mapped[str | None] = mapped_column(String(5))
+
+
+class TransportAllocation(TenantModel):
+    __tablename__ = "transport_allocation"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    route_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transport_route.id"), index=True)
+    stop_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transport_stop.id"))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    ended_at: Mapped[datetime | None]
+    __table_args__ = (Index("uq_transport_alloc_active", "tenant_id", "student_id", unique=True,
+                            postgresql_where=text("active")),)
+
+
+class Trip(TenantModel):
+    __tablename__ = "transport_trip"
+    route_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transport_route.id"))
+    day: Mapped[date] = mapped_column(Date)
+    direction: Mapped[str] = mapped_column(String(10))  # pickup|drop
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("vehicle.id"))
+    driver_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("driver.id"))
+    status: Mapped[str] = mapped_column(String(20), default="scheduled")  # scheduled|running|completed|exception
+    exception_note: Mapped[str | None] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("tenant_id", "route_id", "day", "direction"),)
+
+
+class BoardingEvent(TenantModel):
+    """Append-only; dedupe by device/client event id."""
+
+    __tablename__ = "boarding_event"
+    trip_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transport_trip.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    kind: Mapped[str] = mapped_column(String(10))  # board|alight
+    event_ref: Mapped[str] = mapped_column(String(80))
+    occurred_at: Mapped[datetime]
+    __table_args__ = (UniqueConstraint("tenant_id", "event_ref"),)
+
+
+class GpsPing(TenantModel):
+    __tablename__ = "gps_ping"
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vehicle.id"), index=True)
+    lat_e6: Mapped[int]  # integer microdegrees
+    lng_e6: Mapped[int]
+    recorded_at: Mapped[datetime]
+    source: Mapped[str] = mapped_column(String(20), default="sandbox")
+
+
+# ---------------- Gate / visitors ----------------
+
+
+class VisitorPass(TenantModel):
+    __tablename__ = "visitor_pass"
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    visitor_name: Mapped[str] = mapped_column(String(200))
+    purpose: Mapped[str] = mapped_column(String(200))
+    host_name: Mapped[str | None] = mapped_column(String(200))
+    id_evidence_last4: Mapped[str | None] = mapped_column(String(4))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    valid_from: Mapped[datetime]
+    valid_to: Mapped[datetime]
+    status: Mapped[str] = mapped_column(String(20), default="approved")  # approved|checked_in|checked_out|revoked
+    checked_in_at: Mapped[datetime | None]
+    checked_out_at: Mapped[datetime | None]
+
+
+class GateLog(TenantModel):
+    """Append-only gate audit trail."""
+
+    __tablename__ = "gate_log"
+    kind: Mapped[str] = mapped_column(String(30))  # pickup_verify|visitor_in|visitor_out|gate_pass
+    subject_id: Mapped[uuid.UUID | None]
+    outcome: Mapped[str] = mapped_column(String(20))  # allowed|denied|escalated
+    reason: Mapped[str | None] = mapped_column(String(200))
+    operator_user_id: Mapped[uuid.UUID | None]
+
+
+# ---------------- Medical / counselling (restricted) ----------------
+
+
+class ClinicVisit(TenantModel):
+    __tablename__ = "clinic_visit"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    complaint: Mapped[str] = mapped_column(Text)
+    first_aid: Mapped[str | None] = mapped_column(Text)
+    referral: Mapped[str | None] = mapped_column(Text)
+    guardian_notified: Mapped[bool] = mapped_column(Boolean, default=False)
+    follow_up_on: Mapped[date | None] = mapped_column(Date)
+
+
+class Allergy(TenantModel):
+    __tablename__ = "student_allergy"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    allergen: Mapped[str] = mapped_column(String(120))
+    severity: Mapped[str] = mapped_column(String(20))
+
+
+class MedicationAuthorization(TenantModel):
+    __tablename__ = "medication_authorization"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    medication: Mapped[str] = mapped_column(String(200))
+    dosage: Mapped[str] = mapped_column(String(200))
+    consent_by: Mapped[str] = mapped_column(String(200))
+    consent_evidence_file_id: Mapped[uuid.UUID | None]
+    valid_to: Mapped[date] = mapped_column(Date)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CounsellingNote(TenantModel):
+    __tablename__ = "counselling_note"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    counsellor_user_id: Mapped[uuid.UUID]
+    note: Mapped[str] = mapped_column(Text)
+    follow_up_on: Mapped[date | None] = mapped_column(Date)
+
+
+# ---------------- Library ----------------
+
+
+class Book(TenantModel):
+    __tablename__ = "library_book"
+    isbn: Mapped[str | None] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(300))
+    author: Mapped[str | None] = mapped_column(String(200))
+    publisher: Mapped[str | None] = mapped_column(String(200))
+    subject: Mapped[str | None] = mapped_column(String(100))
+
+
+class BookCopy(TenantModel):
+    __tablename__ = "library_copy"
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("library_book.id"), index=True)
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    barcode: Mapped[str] = mapped_column(String(40))
+    shelf: Mapped[str | None] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(20), default="available")  # available|loaned|reserved|lost|damaged|withdrawn
+    __table_args__ = (UniqueConstraint("tenant_id", "barcode"),)
+
+
+class Loan(TenantModel):
+    __tablename__ = "library_loan"
+    copy_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("library_copy.id"))
+    borrower_type: Mapped[str] = mapped_column(String(10))  # student|employee
+    borrower_id: Mapped[uuid.UUID]
+    issued_at: Mapped[datetime]
+    due_on: Mapped[date] = mapped_column(Date)
+    renewals: Mapped[int] = mapped_column(default=0)
+    returned_at: Mapped[datetime | None]
+    fine_minor: Mapped[int] = mapped_column(default=0)
+    fine_waived: Mapped[bool] = mapped_column(Boolean, default=False)
+    __table_args__ = (Index("uq_library_loan_open", "tenant_id", "copy_id", unique=True,
+                            postgresql_where=text("returned_at IS NULL")),
+                      Index("ix_library_loan_borrower", "tenant_id", "borrower_type", "borrower_id"))
+
+
+class LibraryReservation(TenantModel):
+    __tablename__ = "library_reservation"
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("library_book.id"))
+    borrower_type: Mapped[str] = mapped_column(String(10))
+    borrower_id: Mapped[uuid.UUID]
+    status: Mapped[str] = mapped_column(String(20), default="waiting")  # waiting|fulfilled|cancelled
+
+
+# ---------------- Hostel / mess ----------------
+
+
+class HostelRoom(TenantModel):
+    __tablename__ = "hostel_room"
+    building: Mapped[str] = mapped_column(String(60))
+    code: Mapped[str] = mapped_column(String(20))
+    gender_policy: Mapped[str] = mapped_column(String(10), default="any")  # any|female|male
+    accessible: Mapped[bool] = mapped_column(Boolean, default=False)
+    __table_args__ = (UniqueConstraint("tenant_id", "building", "code"),)
+
+
+class HostelBed(TenantModel):
+    __tablename__ = "hostel_bed"
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("hostel_room.id"), index=True)
+    code: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(20), default="available")  # available|occupied|maintenance
+    __table_args__ = (UniqueConstraint("tenant_id", "room_id", "code"),)
+
+
+class BedAllocation(TenantModel):
+    __tablename__ = "hostel_allocation"
+    bed_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("hostel_bed.id"))
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    start_date: Mapped[date] = mapped_column(Date)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    checkout_at: Mapped[datetime | None]
+    deposit_minor: Mapped[int] = mapped_column(default=0)
+    damage_charges_minor: Mapped[int] = mapped_column(default=0)
+    __table_args__ = (
+        Index("uq_hostel_bed_active", "tenant_id", "bed_id", unique=True, postgresql_where=text("active")),
+        Index("uq_hostel_student_active", "tenant_id", "student_id", unique=True, postgresql_where=text("active")),
+    )
+
+
+class HostelNightAttendance(TenantModel):
+    __tablename__ = "hostel_night_attendance"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    day: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20))  # present|absent|on_leave
+    __table_args__ = (UniqueConstraint("tenant_id", "student_id", "day"),)
+
+
+class HostelLeave(TenantModel):
+    __tablename__ = "hostel_leave"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    from_date: Mapped[date] = mapped_column(Date)
+    to_date: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+
+
+class MessPlan(TenantModel):
+    __tablename__ = "mess_plan"
+    name: Mapped[str] = mapped_column(String(120))
+    monthly_fee_minor: Mapped[int]
+    meals: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class MessSubscription(TenantModel):
+    __tablename__ = "mess_subscription"
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("mess_plan.id"))
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    __table_args__ = (Index("uq_mess_sub_active", "tenant_id", "student_id", unique=True, postgresql_where=text("active")),)
+
+
+# ---------------- Inventory / canteen / stores ----------------
+
+
+class InventoryItem(TenantModel):
+    __tablename__ = "inventory_item"
+    code: Mapped[str] = mapped_column(String(30))
+    name: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(20))  # canteen|uniform|stationery|consumable|asset
+    unit: Mapped[str] = mapped_column(String(10), default="pc")
+    price_minor: Mapped[int] = mapped_column(default=0)
+    stock_qty: Mapped[int] = mapped_column(default=0)
+    reorder_level: Mapped[int] = mapped_column(default=0)
+    allow_negative: Mapped[bool] = mapped_column(Boolean, default=False)
+    allergens: Mapped[list] = mapped_column(JSON, default=list)
+    serial_tracked: Mapped[bool] = mapped_column(Boolean, default=False)
+    __table_args__ = (UniqueConstraint("tenant_id", "code"),)
+
+
+class StockMovement(TenantModel):
+    """Append-only stock ledger; reversals are new movements."""
+
+    __tablename__ = "stock_movement"
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("inventory_item.id"), index=True)
+    qty: Mapped[int]
+    kind: Mapped[str] = mapped_column(String(20))  # receipt|issue|sale|return|adjustment|transfer|reversal
+    ref_type: Mapped[str | None] = mapped_column(String(30))
+    ref_id: Mapped[uuid.UUID | None]
+    reason: Mapped[str | None] = mapped_column(String(200))
+
+
+class PosOrder(TenantModel):
+    __tablename__ = "pos_order"
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    lines: Mapped[list] = mapped_column(JSON)
+    total_minor: Mapped[int]
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    payment_mode: Mapped[str] = mapped_column(String(20))  # cash|institution_account|online
+    status: Mapped[str] = mapped_column(String(20))  # paid|pending|cancelled|refunded
+    student_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("student.id"))
+    idempotency_key: Mapped[str] = mapped_column(String(120))
+    __table_args__ = (UniqueConstraint("tenant_id", "idempotency_key"),)
+
+
+class Vendor(TenantModel):
+    __tablename__ = "vendor"
+    name: Mapped[str] = mapped_column(String(200))
+    gstin: Mapped[str | None] = mapped_column(String(20))
+    bank_account_last4: Mapped[str | None] = mapped_column(String(4))
+    status: Mapped[str] = mapped_column(String(20), default="active")
+
+
+class PurchaseRequest(TenantModel):
+    __tablename__ = "purchase_request"
+    title: Mapped[str] = mapped_column(String(200))
+    lines: Mapped[list] = mapped_column(JSON)  # [{item_id, qty, est_unit_minor}]
+    estimate_minor: Mapped[int]
+    status: Mapped[str] = mapped_column(String(20), default="submitted")  # submitted|approved|rejected|ordered
+    approved_by: Mapped[uuid.UUID | None]
+
+
+class Quotation(TenantModel):
+    __tablename__ = "purchase_quotation"
+    request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("purchase_request.id"), index=True)
+    vendor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vendor.id"))
+    amount_minor: Mapped[int]
+    lines: Mapped[list] = mapped_column(JSON)  # [{item_id, qty, unit_minor}]
+
+
+class PurchaseOrder(TenantModel):
+    __tablename__ = "purchase_order"
+    number: Mapped[str] = mapped_column(String(30))
+    request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("purchase_request.id"))
+    quotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("purchase_quotation.id"))
+    vendor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vendor.id"))
+    lines: Mapped[list] = mapped_column(JSON)
+    amount_minor: Mapped[int]
+    status: Mapped[str] = mapped_column(String(20), default="issued")  # issued|received|billed|closed
+    __table_args__ = (UniqueConstraint("tenant_id", "number"), UniqueConstraint("tenant_id", "request_id"))
+
+
+class GoodsReceipt(TenantModel):
+    __tablename__ = "goods_receipt"
+    po_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("purchase_order.id"), index=True)
+    lines: Mapped[list] = mapped_column(JSON)  # [{item_id, qty}]
+    received_by: Mapped[uuid.UUID | None]
+
+
+class SupplierBill(TenantModel):
+    __tablename__ = "supplier_bill"
+    po_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("purchase_order.id"), index=True)
+    bill_no: Mapped[str] = mapped_column(String(40))
+    amount_minor: Mapped[int]
+    match_status: Mapped[str] = mapped_column(String(20))  # matched|mismatch
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|approved|on_hold
+    approved_by: Mapped[uuid.UUID | None]
+    __table_args__ = (UniqueConstraint("tenant_id", "po_id", "bill_no"),)
+
+
+# ---------------- Facilities / maintenance ----------------
+
+
+class FacilityResource(TenantModel):
+    __tablename__ = "facility_resource"
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(30))  # classroom|auditorium|lab|field|equipment
+    capacity: Mapped[int] = mapped_column(default=0)
+    buffer_minutes: Mapped[int] = mapped_column(default=0)
+    requires_approval: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class FacilityBooking(TenantModel):
+    """Exclusion constraint (in migration) forbids overlapping confirmed bookings per resource."""
+
+    __tablename__ = "facility_booking"
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("facility_resource.id"), index=True)
+    starts_at: Mapped[datetime]
+    ends_at: Mapped[datetime]
+    purpose: Mapped[str] = mapped_column(String(200))
+    attendees: Mapped[int] = mapped_column(default=0)
+    status: Mapped[str] = mapped_column(String(20), default="confirmed")  # requested|confirmed|cancelled
+    series_id: Mapped[uuid.UUID | None]
+
+
+class MaintenanceTicket(TenantModel):
+    __tablename__ = "maintenance_ticket"
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(String(200))
+    priority: Mapped[str] = mapped_column(String(5), default="p3")  # p1..p4
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open|assigned|in_progress|resolved|closed
+    assigned_to: Mapped[uuid.UUID | None]
+    sla_due_at: Mapped[datetime]
+    escalated: Mapped[bool] = mapped_column(Boolean, default=False)
+    safety_incident: Mapped[bool] = mapped_column(Boolean, default=False)
+    resolved_at: Mapped[datetime | None]
+
+
+# ---------------- Events, sports, lost & found ----------------
+
+
+class CampusEvent(TenantModel):
+    __tablename__ = "campus_event"
+    title: Mapped[str] = mapped_column(String(200))
+    starts_at: Mapped[datetime]
+    capacity: Mapped[int]
+    fee_minor: Mapped[int] = mapped_column(default=0)
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open|closed|cancelled|completed
+    requires_permission: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class EventRegistration(TenantModel):
+    __tablename__ = "event_registration"
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("campus_event.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    status: Mapped[str] = mapped_column(String(20), default="registered")  # registered|cancelled|refund_requested
+    paid_minor: Mapped[int] = mapped_column(default=0)
+    __table_args__ = (UniqueConstraint("tenant_id", "event_id", "student_id"),)
+
+
+class Club(TenantModel):
+    __tablename__ = "club"
+    kind: Mapped[str] = mapped_column(String(20))  # house|club|team
+    name: Mapped[str] = mapped_column(String(120))
+    coach_user_id: Mapped[uuid.UUID | None]
+    points: Mapped[int] = mapped_column(default=0)
+    __table_args__ = (UniqueConstraint("tenant_id", "kind", "name"),)
+
+
+class ClubMember(TenantModel):
+    __tablename__ = "club_member"
+    club_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("club.id"))
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    role: Mapped[str] = mapped_column(String(30), default="member")
+    __table_args__ = (UniqueConstraint("tenant_id", "club_id", "student_id"),)
+
+
+class LostItem(TenantModel):
+    __tablename__ = "lost_item"
+    description: Mapped[str] = mapped_column(String(300))
+    location: Mapped[str] = mapped_column(String(200))
+    photo_file_id: Mapped[uuid.UUID | None]
+    hidden_marks: Mapped[str | None] = mapped_column(String(300))  # used to verify claims; never listed publicly
+    status: Mapped[str] = mapped_column(String(20), default="found")  # found|claimed|verified|collected|disposed
+    claimant_name: Mapped[str | None] = mapped_column(String(200))
+    claim_details: Mapped[str | None] = mapped_column(Text)
+    verified_by: Mapped[uuid.UUID | None]
+    collected_at: Mapped[datetime | None]
+
+
+# ---------------- Actor stamping ----------------
+# Campus rows are created without an explicit created_by; maker-checker rules (procurement approval,
+# bill approval, hostel leave, booking cancellation) depend on it, so stamp it from the request context.
+from sqlalchemy import event as _event  # noqa: E402
+from sqlalchemy.orm import Session as _Session  # noqa: E402
+
+
+@_event.listens_for(_Session, "before_flush")
+def _stamp_campus_created_by(session, _flush_ctx, _instances):
+    uid = session.info.get("user_id")
+    if uid is None:
+        return
+    for obj in session.new:
+        if type(obj).__module__ == __name__ and getattr(obj, "created_by", None) is None:
+            obj.created_by = uid
