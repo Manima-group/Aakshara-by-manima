@@ -431,3 +431,51 @@ def test_t02_disable_pay_blocks_new_orders_keeps_callbacks_and_refunds(login, ow
     finally:
         change("inherit")
     assert isinstance(datetime.now(), datetime)
+
+
+# ------------------------------------------------------------------------------------------ T-05
+def test_t05_partial_refund_before_settlement_balances_and_single_receipt(login, owner_db):
+    """T-05: partial refund while settlement lags: balances stay correct, no duplicate receipt, journals balance."""
+    sid = _student(owner_db, "school-a", 11)
+    tid = _tid(owner_db, "school-a")
+    a = login(ACC)
+    inv = _invoice(a, sid, 5_000_000)
+    line_id = inv["lines"][0]["id"]
+    o = a.post("/api/v1/finance/orders", json={"student_id": sid, "invoice_line_ids": [line_id]},
+               headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+    assert o["amount_minor"] == 5_000_000
+    assert a.post(f"/api/v1/finance/orders/{o['id']}/sandbox-complete", json={}).status_code == 200
+    _dispatch(tid)
+    pay = _q(owner_db, "SELECT p.id, p.provider_payment_id FROM payment p JOIN payment_allocation al ON al.payment_id = p.id "
+                       "WHERE al.invoice_line_id = :l", l=line_id).first()
+    assert pay is not None
+    receipts = lambda: _q(owner_db, "SELECT count(*) FROM receipt WHERE payment_id = :p", p=pay.id).scalar()  # noqa: E731
+    assert receipts() == 1
+
+    # partial refund (maker-checker) before the provider settlement arrives
+    rf = a.post("/api/v1/finance/refunds", json={"payment_id": str(pay.id), "invoice_line_id": line_id,
+                                                  "amount_minor": 2_000_000, "reason": "Partial withdrawal"}).json()
+    done = login("principal@school-a.example").post(f"/api/v1/finance/refunds/{rf['id']}/approve",
+                                                    json={"version": rf["version"]}).json()
+    assert done["status"] == "succeeded"
+    ln = next(x for x in a.get(f"/api/v1/finance/invoices/{inv['id']}").json()["lines"] if x["id"] == line_id)
+    # paid is net of refunds; a refunded portion is not re-billed to the guardian (no phantom dues), so
+    # amount = net paid + refunded + concession + collectible
+    assert (ln["paid_minor"], ln["refunded_minor"], ln["collectible_minor"]) == (3_000_000, 2_000_000, 0)
+    assert ln["amount_minor"] == ln["paid_minor"] + ln["refunded_minor"] + ln["concession_minor"] + ln["collectible_minor"]
+    assert receipts() == 1  # a refund issues an acknowledgement, never a second fee receipt
+
+    # settlement lands later (gross of the original capture, provider fee deducted), imported twice
+    item = {"settlement_ref": f"SET-T05-{pay.id.hex[:8]}", "provider_account": "sandbox-school-a",
+            "gross_minor": 5_000_000, "fee_minor": 1_000, "tax_minor": 180, "settled_on": "2026-12-20",
+            "payments": [{"provider_payment_id": pay.provider_payment_id, "amount_minor": 5_000_000}]}
+    assert a.post("/api/v1/finance/settlements/import", json={"items": [item]}).json()["imported"] == [item["settlement_ref"]]
+    assert a.post("/api/v1/finance/settlements/import", json={"items": [item]}).json()["duplicates"] == [item["settlement_ref"]]
+    var = a.get("/api/v1/finance/reconciliation/variance").json()
+    assert next(s for s in var["settlements"] if s["settlement_ref"] == item["settlement_ref"])["variance_minor"] == 0
+    assert receipts() == 1
+    # every journal in the tenant still balances
+    unbalanced = _q(owner_db, "SELECT count(*) FROM (SELECT j.id FROM journal j JOIN journal_line l ON l.journal_id = j.id "
+                              "WHERE j.tenant_id = :t GROUP BY j.id HAVING sum(l.debit_minor) <> sum(l.credit_minor)) x",
+                    t=tid).scalar()
+    assert unbalanced == 0

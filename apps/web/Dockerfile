@@ -6,7 +6,7 @@ FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=secret,id=extra_ca \
-    if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    if grep -qs "BEGIN CERTIFICATE" /run/secrets/extra_ca; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
     npm ci --no-audit --no-fund
 
 FROM ${NODE_IMAGE} AS build
@@ -18,7 +18,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # next/font downloads the Google fonts at build time and self-hosts them (no runtime calls to Google).
 RUN --mount=type=secret,id=extra_ca \
-    if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    if grep -qs "BEGIN CERTIFICATE" /run/secrets/extra_ca; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
     npm run build
 
 FROM ${NODE_IMAGE} AS runtime
@@ -28,7 +28,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
 # OS security updates; npm/corepack are build-time only, so they are removed from the runtime image.
 RUN --mount=type=secret,id=extra_ca \
-    if [ -f /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
+    if grep -qs "BEGIN CERTIFICATE" /run/secrets/extra_ca; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
     if [ "$OS_UPGRADE" = "true" ]; then apk upgrade --no-cache; fi; \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 RUN addgroup -S -g 10001 aakshara && adduser -S -u 10001 -G aakshara aakshara

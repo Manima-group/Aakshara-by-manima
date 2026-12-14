@@ -7,17 +7,17 @@ FROM ${PYTHON_IMAGE} AS build
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 RUN --mount=type=secret,id=extra_ca \
-    if [ -f /run/secrets/extra_ca ]; then export PIP_CERT=/run/secrets/extra_ca; fi; \
+    if grep -qs "BEGIN CERTIFICATE" /run/secrets/extra_ca; then export PIP_CERT=/run/secrets/extra_ca; fi; \
     pip install --no-cache-dir "uv==0.11.32"
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=secret,id=extra_ca \
-    if [ -f /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca UV_NATIVE_TLS=1; fi; \
+    if grep -qs "BEGIN CERTIFICATE" /run/secrets/extra_ca; then export SSL_CERT_FILE=/run/secrets/extra_ca UV_NATIVE_TLS=1; fi; \
     uv sync --frozen --no-dev --no-install-project
 COPY aakshara ./aakshara
 COPY alembic ./alembic
 COPY alembic.ini ./
 RUN --mount=type=secret,id=extra_ca \
-    if [ -f /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca UV_NATIVE_TLS=1; fi; \
+    if grep -qs "BEGIN CERTIFICATE" /run/secrets/extra_ca; then export SSL_CERT_FILE=/run/secrets/extra_ca UV_NATIVE_TLS=1; fi; \
     uv sync --frozen --no-dev
 
 FROM ${PYTHON_IMAGE} AS runtime
@@ -28,9 +28,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH" \
 # Security updates for the base OS; drop pip/ensurepip (vendored copies trip scanners and are unused at runtime).
 RUN --mount=type=secret,id=extra_ca \
     set -eu; APT_OPTS=""; \
-    if [ -f /run/secrets/extra_ca ]; then APT_OPTS="-o Acquire::https::CAInfo=/run/secrets/extra_ca"; \
+    if grep -qs "BEGIN CERTIFICATE" /run/secrets/extra_ca; then install -m 0644 /run/secrets/extra_ca /tmp/extra_ca.pem; \
+      APT_OPTS="-o Acquire::https::CAInfo=/tmp/extra_ca.pem"; \
       sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources; fi; \
     if [ "$OS_UPGRADE" = "true" ]; then apt-get $APT_OPTS update && apt-get $APT_OPTS -y upgrade && rm -rf /var/lib/apt/lists/*; fi; \
+    rm -f /tmp/extra_ca.pem; \
     rm -rf /usr/local/lib/python3*/site-packages/pip* /usr/local/lib/python3*/ensurepip /usr/local/bin/pip*
 RUN groupadd --system --gid 10001 aakshara && useradd --system --uid 10001 --gid aakshara --home /app aakshara \
     && mkdir -p /var/lib/aakshara/storage && chown -R aakshara:aakshara /var/lib/aakshara
