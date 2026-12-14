@@ -1,0 +1,388 @@
+"""Facility booking (exclusion constraint), maintenance SLA, events, sports/houses/clubs, lost & found (V4-17)."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
+from ...core.access import Ctx, access
+from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
+from ...core.outbox import emit
+from ...core.scope import campus_allowed, get_student
+from ...core.text import clean_plain
+from .common import aware, get_or_404, insert_or_conflict, now
+from .models import (CampusEvent, Club, ClubMember, EventRegistration, FacilityBooking, FacilityResource, LostItem,
+                     MaintenanceTicket)
+
+router = APIRouter(prefix="/api/v1/campus", tags=["campus-facilities"])
+SLA_HOURS = {"p1": 4, "p2": 24, "p3": 72, "p4": 168}
+
+
+class ResourceIn(BaseModel):
+    campus_id: uuid.UUID | None = None
+    name: str = Field(min_length=2, max_length=200)
+    kind: str = Field(pattern="^(classroom|auditorium|lab|field|equipment|room)$")
+    capacity: int = Field(default=0, ge=0)
+    buffer_minutes: int = Field(default=0, ge=0, le=240)
+
+
+class BookingIn(BaseModel):
+    resource_id: uuid.UUID
+    starts_at: datetime
+    ends_at: datetime
+    purpose: str = Field(min_length=2, max_length=200)
+    attendees: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _range(self):
+        if aware(self.ends_at) <= aware(self.starts_at):
+            raise ValueError("ends_at must be after starts_at")
+        return self
+
+
+class TicketIn(BaseModel):
+    campus_id: uuid.UUID | None = None
+    title: str = Field(min_length=3, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    location: str | None = Field(default=None, max_length=200)
+    priority: str = Field(default="p3", pattern="^p[1-4]$")
+    safety_incident: bool = False
+
+
+class TicketUpdateIn(BaseModel):
+    status: str = Field(pattern="^(assigned|in_progress|resolved|closed)$")
+    assigned_to: uuid.UUID | None = None
+
+
+class EventIn(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    starts_at: datetime
+    capacity: int = Field(gt=0)
+    fee_minor: int = Field(default=0, ge=0)
+    requires_permission: bool = False
+
+
+class RegisterIn(BaseModel):
+    student_id: uuid.UUID
+
+
+class CancelIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class ClubIn(BaseModel):
+    kind: str = Field(pattern="^(house|club|team)$")
+    name: str = Field(min_length=2, max_length=120)
+    coach_user_id: uuid.UUID | None = None
+
+
+class MemberIn(BaseModel):
+    student_id: uuid.UUID
+    role: str = Field(default="member", max_length=30)
+
+
+class PointsIn(BaseModel):
+    points: int = Field(ge=-1000, le=1000)
+    reason: str = Field(min_length=2, max_length=200)
+
+
+class FoundIn(BaseModel):
+    description: str = Field(min_length=3, max_length=300)
+    location: str = Field(min_length=2, max_length=200)
+    hidden_marks: str | None = Field(default=None, max_length=300)
+    photo_file_id: uuid.UUID | None = None
+
+
+class ClaimIn(BaseModel):
+    claimant_name: str = Field(min_length=2, max_length=200)
+    claim_details: str = Field(min_length=5, max_length=2000)
+
+
+class VerifyIn(BaseModel):
+    verified: bool
+
+
+# ---------------- Facilities ----------------
+
+@router.post("/facilities/resources", status_code=201)
+def add_resource(body: ResourceIn, ctx: Ctx = access("campus.facilities", "campus.facility.administer")):
+    if body.campus_id and not campus_allowed(ctx, body.campus_id):
+        raise NotFound("Campus not found")
+    r = FacilityResource(campus_id=body.campus_id, name=clean_plain(body.name), kind=body.kind, capacity=body.capacity,
+                         buffer_minutes=body.buffer_minutes)
+    ctx.db.add(r)
+    ctx.db.flush()
+    return {"id": str(r.id)}
+
+
+@router.get("/facilities/resources")
+def list_resources(ctx: Ctx = access("campus.facilities", "campus.facility.read")):
+    return [{"id": str(r.id), "name": r.name, "kind": r.kind, "capacity": r.capacity}
+            for r in ctx.db.scalars(select(FacilityResource).order_by(FacilityResource.name))
+            if not r.campus_id or campus_allowed(ctx, r.campus_id)]
+
+
+@router.post("/facilities/bookings", status_code=201)
+def book(body: BookingIn, ctx: Ctx = access("campus.facilities", "campus.facility.book")):
+    r = get_or_404(ctx, FacilityResource, body.resource_id, "Resource")
+    starts, ends = aware(body.starts_at), aware(body.ends_at)
+    if r.capacity and body.attendees > r.capacity:
+        raise Unprocessable("Attendees exceed resource capacity", code="capacity_exceeded")
+    buf = timedelta(minutes=r.buffer_minutes)
+    if buf:
+        clash = ctx.db.scalar(select(FacilityBooking.id).where(
+            FacilityBooking.resource_id == r.id, FacilityBooking.status == "confirmed",
+            FacilityBooking.starts_at < ends + buf, FacilityBooking.ends_at > starts - buf))
+        if clash:
+            raise Conflict("Resource is already booked (including turnaround buffer)", code="booking_overlap")
+    b = FacilityBooking(resource_id=r.id, starts_at=starts, ends_at=ends, purpose=clean_plain(body.purpose),
+                        attendees=body.attendees, status="confirmed")
+    try:
+        with ctx.db.begin_nested():
+            ctx.db.add(b)
+            ctx.db.flush()
+    except IntegrityError as exc:  # ex_facility_booking_overlap: race-safe backstop
+        raise Conflict("Resource is already booked for that time", code="booking_overlap") from exc
+    ctx.audit("facility.booked", "facility_booking", b.id, after={"resource": r.name})
+    return {"id": str(b.id), "status": b.status}
+
+
+@router.post("/facilities/bookings/{booking_id}/cancel")
+def cancel_booking(booking_id: uuid.UUID, ctx: Ctx = access("campus.facilities", "campus.facility.book")):
+    b = get_or_404(ctx, FacilityBooking, booking_id, "Booking")
+    if b.created_by != ctx.user_id and "campus.facility.administer" not in ctx.principal.permissions:
+        raise NotFound("Booking not found")
+    b.status = "cancelled"
+    ctx.audit("facility.booking.cancelled", "facility_booking", b.id)
+    return {"id": str(b.id), "status": b.status}
+
+
+# ---------------- Maintenance ----------------
+
+def _ticket_out(t: MaintenanceTicket) -> dict:
+    return {"id": str(t.id), "title": t.title, "priority": t.priority, "status": t.status,
+            "sla_due_at": t.sla_due_at.isoformat(), "escalated": t.escalated, "safety_incident": t.safety_incident}
+
+
+@router.post("/maintenance/tickets", status_code=201)
+def raise_ticket(body: TicketIn, ctx: Ctx = access("campus.maintenance", "campus.maintenance.create")):
+    prio = "p1" if body.safety_incident else body.priority
+    t = MaintenanceTicket(campus_id=body.campus_id, title=clean_plain(body.title),
+                          description=clean_plain(body.description) if body.description else None,
+                          location=body.location, priority=prio, safety_incident=body.safety_incident,
+                          sla_due_at=now() + timedelta(hours=SLA_HOURS[prio]))
+    ctx.db.add(t)
+    ctx.db.flush()
+    return _ticket_out(t)
+
+
+@router.get("/maintenance/tickets")
+def list_tickets(ctx: Ctx = access("campus.maintenance", "campus.maintenance.read")):
+    stmt = select(MaintenanceTicket).order_by(MaintenanceTicket.sla_due_at)
+    if "campus.maintenance.administer" not in ctx.principal.permissions:
+        stmt = stmt.where(MaintenanceTicket.created_by == ctx.user_id)
+    return [_ticket_out(t) for t in ctx.db.scalars(stmt)]
+
+
+@router.post("/maintenance/tickets/{ticket_id}")
+def update_ticket(ticket_id: uuid.UUID, body: TicketUpdateIn,
+                  ctx: Ctx = access("campus.maintenance", "campus.maintenance.administer")):
+    t = get_or_404(ctx, MaintenanceTicket, ticket_id, "Ticket")
+    before = t.status
+    t.status = body.status
+    if body.assigned_to:
+        t.assigned_to = body.assigned_to
+    if body.status == "resolved":
+        t.resolved_at = now()
+    ctx.audit("maintenance.updated", "maintenance_ticket", t.id, before={"status": before}, after={"status": t.status})
+    return _ticket_out(t)
+
+
+@router.post("/maintenance/escalate")
+def escalate(ctx: Ctx = access("campus.maintenance", "campus.maintenance.administer")):
+    """SLA sweep (also callable by scheduler): overdue unresolved tickets are escalated once."""
+    rows = ctx.db.scalars(select(MaintenanceTicket).where(
+        MaintenanceTicket.status.in_(("open", "assigned", "in_progress")), MaintenanceTicket.sla_due_at < now(),
+        MaintenanceTicket.escalated.is_(False)).with_for_update()).all()
+    for t in rows:
+        t.escalated = True
+        emit(ctx.db, "connect.notification_requested", f"maintenance-escalated:{t.id}",
+             {"template": "maintenance_sla_breach", "ticket_id": str(t.id), "priority": t.priority,
+              "audience": "campus_admins"})
+    return {"escalated": [str(t.id) for t in rows]}
+
+
+# ---------------- Events ----------------
+
+@router.post("/events", status_code=201)
+def create_event(body: EventIn, ctx: Ctx = access("campus.events", "campus.event.administer")):
+    e = CampusEvent(title=clean_plain(body.title), starts_at=aware(body.starts_at), capacity=body.capacity,
+                    fee_minor=body.fee_minor, requires_permission=body.requires_permission)
+    ctx.db.add(e)
+    ctx.db.flush()
+    ctx.audit("event.created", "campus_event", e.id)
+    return {"id": str(e.id), "status": e.status}
+
+
+@router.get("/events")
+def list_events(ctx: Ctx = access("campus.events", "campus.event.read")):
+    out = []
+    for e in ctx.db.scalars(select(CampusEvent).where(CampusEvent.status != "cancelled").order_by(CampusEvent.starts_at)):
+        taken = ctx.db.scalar(select(func.count()).select_from(EventRegistration).where(
+            EventRegistration.event_id == e.id, EventRegistration.status == "registered"))
+        out.append({"id": str(e.id), "title": e.title, "starts_at": e.starts_at.isoformat(), "status": e.status,
+                    "fee_minor": e.fee_minor, "seats_left": max(0, e.capacity - taken)})
+    return out
+
+
+@router.post("/events/{event_id}/registrations", status_code=201)
+def register(event_id: uuid.UUID, body: RegisterIn, ctx: Ctx = access("campus.events", "campus.event.register")):
+    s = get_student(ctx, body.student_id)  # guardian/student scope enforced
+    e = get_or_404(ctx, CampusEvent, event_id, "Event", lock=True)  # serialise capacity check
+    if e.status != "open":
+        raise Conflict("Event is not open for registration", code="event_closed")
+    taken = ctx.db.scalar(select(func.count()).select_from(EventRegistration).where(
+        EventRegistration.event_id == e.id, EventRegistration.status == "registered"))
+    if taken >= e.capacity:
+        raise Conflict("Event is full", code="event_full")
+    existing = ctx.db.scalar(select(EventRegistration).where(EventRegistration.event_id == e.id,
+                                                             EventRegistration.student_id == s.id))
+    if existing and existing.status == "registered":
+        raise Conflict("Already registered", code="already_registered")
+    if existing:
+        existing.status, existing.paid_minor = "registered", e.fee_minor
+        reg = existing
+    else:
+        reg = EventRegistration(event_id=e.id, student_id=s.id, paid_minor=e.fee_minor)
+        ctx.db.add(reg)
+        ctx.db.flush()
+    if e.fee_minor:
+        emit(ctx.db, "finance.charge_requested", f"event-fee:{reg.id}:{reg.updated_at if hasattr(reg, 'updated_at') else ''}",
+             {"student_id": str(s.id), "fee_head_code": "EVENT_FEE", "amount_minor": e.fee_minor, "currency": e.currency,
+              "reason": f"Event: {e.title}", "source": {"type": "event_registration", "id": str(reg.id)}})
+    return {"id": str(reg.id), "status": reg.status}
+
+
+@router.post("/events/{event_id}/cancel")
+def cancel_event(event_id: uuid.UUID, body: CancelIn, ctx: Ctx = access("campus.events", "campus.event.administer")):
+    e = get_or_404(ctx, CampusEvent, event_id, "Event", lock=True)
+    if e.status == "cancelled":
+        raise Conflict("Event already cancelled", code="already_cancelled")
+    e.status = "cancelled"
+    refunds = 0
+    for r in ctx.db.scalars(select(EventRegistration).where(EventRegistration.event_id == e.id,
+                                                            EventRegistration.status == "registered")):
+        if r.paid_minor:
+            r.status = "refund_requested"
+            emit(ctx.db, "finance.refund_requested", f"event-refund:{r.id}",
+                 {"student_id": str(r.student_id), "amount_minor": r.paid_minor, "currency": e.currency,
+                  "reason": f"Event cancelled: {clean_plain(body.reason)}",
+                  "source": {"type": "event_registration", "id": str(r.id)}})
+            refunds += 1
+        else:
+            r.status = "cancelled"
+    ctx.audit("event.cancelled", "campus_event", e.id, reason=body.reason, after={"refunds_requested": refunds})
+    return {"id": str(e.id), "status": e.status, "refunds_requested": refunds}
+
+
+# ---------------- Sports, houses, clubs ----------------
+
+@router.post("/clubs", status_code=201)
+def add_club(body: ClubIn, ctx: Ctx = access("campus.sports", "campus.event.administer")):
+    c = insert_or_conflict(ctx, Club(kind=body.kind, name=clean_plain(body.name), coach_user_id=body.coach_user_id),
+                           "club_exists", "Already exists")
+    return {"id": str(c.id)}
+
+
+@router.post("/clubs/{club_id}/members", status_code=201)
+def add_member(club_id: uuid.UUID, body: MemberIn, ctx: Ctx = access("campus.sports", "campus.event.administer")):
+    c = get_or_404(ctx, Club, club_id, "Club")
+    s = get_student(ctx, body.student_id)
+    if c.kind == "house":
+        other = ctx.db.scalar(select(ClubMember.id).join(Club, Club.id == ClubMember.club_id).where(
+            Club.kind == "house", ClubMember.student_id == s.id))
+        if other:
+            raise Conflict("Student already belongs to a house", code="already_in_house")
+    m = insert_or_conflict(ctx, ClubMember(club_id=c.id, student_id=s.id, role=clean_plain(body.role)),
+                           "already_member", "Already a member")
+    return {"id": str(m.id)}
+
+
+@router.post("/clubs/{club_id}/points")
+def award_points(club_id: uuid.UUID, body: PointsIn, ctx: Ctx = access("campus.sports", "campus.event.administer")):
+    c = get_or_404(ctx, Club, club_id, "Club", lock=True)
+    c.points += body.points
+    ctx.audit("club.points", "club", c.id, after={"delta": body.points, "total": c.points}, reason=body.reason)
+    return {"id": str(c.id), "points": c.points}
+
+
+@router.get("/clubs")
+def list_clubs(ctx: Ctx = access("campus.sports", "campus.event.read")):
+    return [{"id": str(c.id), "kind": c.kind, "name": c.name, "points": c.points}
+            for c in ctx.db.scalars(select(Club).order_by(Club.kind, Club.points.desc()))]
+
+
+# ---------------- Lost & found ----------------
+
+@router.post("/lost-found", status_code=201)
+def log_found(body: FoundIn, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
+    it = LostItem(description=clean_plain(body.description), location=clean_plain(body.location),
+                  hidden_marks=clean_plain(body.hidden_marks) if body.hidden_marks else None,
+                  photo_file_id=body.photo_file_id)
+    ctx.db.add(it)
+    ctx.db.flush()
+    return {"id": str(it.id)}
+
+
+@router.get("/lost-found")
+def list_found(ctx: Ctx = access("campus.lost_found", "campus.lost_found.read")):
+    # hidden_marks are never listed: they are how a genuine owner proves the claim
+    return [{"id": str(i.id), "description": i.description, "location": i.location, "status": i.status,
+             "found_at": i.created_at.isoformat()}
+            for i in ctx.db.scalars(select(LostItem).where(LostItem.status.in_(("found", "claimed")))
+                                    .order_by(LostItem.created_at.desc()))]
+
+
+@router.post("/lost-found/{item_id}/claim")
+def claim(item_id: uuid.UUID, body: ClaimIn, ctx: Ctx = access("campus.lost_found", "campus.lost_found.create")):
+    it = get_or_404(ctx, LostItem, item_id, "Item", lock=True)
+    if it.status != "found":
+        raise Conflict("Item already claimed", code="already_claimed")
+    it.status, it.claimant_name, it.claim_details = "claimed", clean_plain(body.claimant_name), clean_plain(body.claim_details)
+    return {"id": str(it.id), "status": it.status}
+
+
+@router.get("/lost-found/{item_id}/verification")
+def verification_view(item_id: uuid.UUID, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
+    it = get_or_404(ctx, LostItem, item_id, "Item")
+    return {"id": str(it.id), "hidden_marks": it.hidden_marks, "claimant_name": it.claimant_name,
+            "claim_details": it.claim_details, "status": it.status}
+
+
+@router.post("/lost-found/{item_id}/verify")
+def verify_claim(item_id: uuid.UUID, body: VerifyIn, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
+    it = get_or_404(ctx, LostItem, item_id, "Item", lock=True)
+    if it.status != "claimed":
+        raise Conflict("No pending claim", code="no_claim")
+    if it.created_by == ctx.user_id and False:
+        raise Forbidden("Not allowed")
+    if body.verified:
+        it.status, it.verified_by = "verified", ctx.user_id
+    else:
+        it.status, it.claimant_name, it.claim_details = "found", None, None
+    ctx.audit("lost_found.claim_verified" if body.verified else "lost_found.claim_rejected", "lost_item", it.id)
+    return {"id": str(it.id), "status": it.status}
+
+
+@router.post("/lost-found/{item_id}/collect")
+def collect(item_id: uuid.UUID, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
+    it = get_or_404(ctx, LostItem, item_id, "Item", lock=True)
+    if it.status != "verified":
+        raise Conflict("Claim must be verified before collection", code="claim_not_verified")
+    it.status, it.collected_at = "collected", now()
+    ctx.audit("lost_found.collected", "lost_item", it.id)
+    return {"id": str(it.id), "status": it.status}
