@@ -1,0 +1,4 @@
+export AAKSHARA_DATABASE_URL=postgresql+psycopg://aakshara_app:aakshara_app@localhost:5432/aakshara_w2
+export AAKSHARA_DATABASE_OWNER_URL=postgresql+psycopg://aakshara_owner:aakshara_owner@localhost:5432/aakshara_w2
+export AAKSHARA_TEST_DB=aakshara_test_w2
+export AAKSHARA_STORAGE_LOCAL_DIR=/tmp/aakshara-w2
