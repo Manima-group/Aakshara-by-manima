@@ -1,0 +1,7 @@
+[20:09:41] no aakshara-api:previous image; tagging current as the rollback target for the rehearsal
+[20:09:41] A1 deploy rollback target previous
+[20:09:56]     api image aakshara-api:previous, ready={"status":"ready"}
+[20:09:56] A2 roll forward to local
+[20:10:12] B1 schema rollback rehearsal on a restored copy (never on the live database)
+[20:10:29]     revision head=[0010 (head)] after downgrade=[0009] after re-upgrade=[0010 (head)]
+[20:10:30] PASS rollback

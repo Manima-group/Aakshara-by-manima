@@ -1,0 +1,7 @@
+[20:10:36] 1/4 baseline password-reset events pending/done/dead = 0/1/0
+[20:10:36] 2/4 stop redis and worker
+[20:10:39]     forgot-password during outage -> HTTP 202; /health/live -> 200
+[20:10:39]     outbox pending/done/dead = 1/1/0 (work retained, not lost)
+[20:10:39] 3/4 restore redis, worker, scheduler
+[20:10:50] 4/4 after recovery pending/done/dead = 0/2/0
+[20:10:50] PASS queue_failure (no loss, no duplicates, no new dead letters)

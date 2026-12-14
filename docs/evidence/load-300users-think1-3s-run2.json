@@ -1,0 +1,81 @@
+{
+  "users": 300,
+  "seconds": 64.1,
+  "think_s": [
+    1.0,
+    3.0
+  ],
+  "operations": {
+    "admissions.leads": {
+      "count": 949,
+      "status": {
+        "200": 948,
+        "599": 1
+      },
+      "p50_ms": 174.2,
+      "p95_ms": 1707.2,
+      "p99_ms": 3149.1
+    },
+    "connect.notice.create": {
+      "count": 138,
+      "status": {
+        "201": 138
+      },
+      "p50_ms": 234.6,
+      "p95_ms": 1920.6,
+      "p99_ms": 2964.6
+    },
+    "connect.notices": {
+      "count": 1394,
+      "status": {
+        "200": 1394
+      },
+      "p50_ms": 212.0,
+      "p95_ms": 1723.0,
+      "p99_ms": 3081.3
+    },
+    "finance.invoices": {
+      "count": 1394,
+      "status": {
+        "200": 1393,
+        "599": 1
+      },
+      "p50_ms": 220.1,
+      "p95_ms": 1819.5,
+      "p99_ms": 3019.3
+    },
+    "me.capabilities": {
+      "count": 2202,
+      "status": {
+        "200": 2202
+      },
+      "p50_ms": 186.3,
+      "p95_ms": 1540.6,
+      "p99_ms": 3101.9
+    },
+    "students.get": {
+      "count": 527,
+      "status": {
+        "200": 527
+      },
+      "p50_ms": 224.8,
+      "p95_ms": 1791.8,
+      "p99_ms": 3312.2
+    },
+    "students.search": {
+      "count": 694,
+      "status": {
+        "200": 694
+      },
+      "p50_ms": 460.9,
+      "p95_ms": 2036.1,
+      "p99_ms": 3202.4
+    }
+  },
+  "total_requests": 7298,
+  "throughput_rps": 113.8,
+  "server_errors": 2,
+  "rate_limited": 0,
+  "p95_target_met": false,
+  "mode": "one session per user (minted)"
+}

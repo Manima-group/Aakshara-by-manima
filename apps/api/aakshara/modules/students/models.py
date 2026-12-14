@@ -33,6 +33,9 @@ class Student(TenantModel):
         # at most one student created from an application (duplicate conversion guard, V4-06)
         Index("uq_student_source_application", "tenant_id", "source_application_id", unique=True,
               postgresql_where=text("source_application_id IS NOT NULL")),
+        # trigram search indexes (migration 0011; pg_trgm)
+        *(Index(f"ix_student_{c}_trgm", c, postgresql_using="gin", postgresql_ops={c: "gin_trgm_ops"})
+          for c in ("first_name", "last_name", "admission_no")),
         Index("ix_student_scope", "tenant_id", "campus_id", "status"),
     )
 

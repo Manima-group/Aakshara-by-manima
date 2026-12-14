@@ -28,7 +28,7 @@ type Props<T> = {
   initialSearch?: string;
 };
 
-type PageShape<T> = { items: T[]; next_cursor: string | null; total: number; scope?: string };
+type PageShape<T> = { items: T[]; next_cursor: string | null; total: number; total_capped?: boolean; scope?: string };
 
 function cell(row: Record<string, unknown>, c: TableColumn<Record<string, unknown>>): ReactNode {
   const v = row[c.key];
@@ -57,6 +57,7 @@ export function DataTable<T extends Record<string, unknown>>({
 }: Props<T>) {
   const [rows, setRows] = useState<T[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  const [capped, setCapped] = useState(false);
   const [scope, setScope] = useState<string | undefined>();
   const [cursor, setCursor] = useState<string | null>(null);
   const [stack, setStack] = useState<(string | null)[]>([]);
@@ -77,7 +78,7 @@ export function DataTable<T extends Record<string, unknown>>({
       if (Array.isArray(res)) {
         setRows(res); setTotal(res.length); setNext(null); setScope(undefined);
       } else if (res && Array.isArray((res as PageShape<T>).items)) {
-        setRows(res.items); setTotal(res.total ?? res.items.length); setNext(res.next_cursor ?? null); setScope(res.scope);
+        setRows(res.items); setTotal(res.total ?? res.items.length); setCapped(!!res.total_capped); setNext(res.next_cursor ?? null); setScope(res.scope);
       } else {
         // Non-paged envelopes (e.g. {"version": 3, "slots": [...]}) — render the first array property.
         const arr = Object.values((res ?? {}) as Record<string, unknown>).find(Array.isArray) as T[] | undefined;
@@ -146,7 +147,7 @@ export function DataTable<T extends Record<string, unknown>>({
         </details>
         <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!rows.length}>Export page (CSV)</button>
         <span className="meta" aria-live="polite">
-          {total !== null ? `${total} record${total === 1 ? "" : "s"}` : ""}
+          {total !== null ? `${total.toLocaleString("en-IN")}${capped ? "+" : ""} record${total === 1 && !capped ? "" : "s"}` : ""}
           {qApplied ? ` · filter "${qApplied}"` : ""}
           {scope ? ` · ${scope}` : ""}
         </span>

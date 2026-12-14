@@ -21,6 +21,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "audit": ("read", "export"),
         "provider": ("read", "administer"),
         "release": ("read", "administer"),
+        "queue": ("read", "administer"),
     },
     "tenancy": {
         "campus": ("read", "create", "update"),
@@ -156,7 +157,8 @@ PERMISSION_SET = frozenset(PERMISSIONS)
 PLATFORM_ROLES: dict[str, list[str]] = {
     "platform_owner": ["platform.*", "audit.event.read"],
     "platform_operator": ["platform.tenant.read", "platform.feature.read", "platform.feature.administer",
-                          "platform.plan.read", "platform.provider.read", "platform.audit.read"],
+                          "platform.plan.read", "platform.provider.read", "platform.audit.read",
+                          "platform.queue.read", "platform.queue.administer"],
     "platform_billing": ["platform.billing.*", "platform.plan.read", "platform.tenant.read", "platform.crm.*"],
     "platform_support": ["platform.support.*", "platform.tenant.read"],
     "platform_migration": ["platform.migration.*", "platform.tenant.read"],

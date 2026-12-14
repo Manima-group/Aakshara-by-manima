@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     # Owner role: used only by Alembic migrations and seed scripts.
     database_owner_url: str = "postgresql+psycopg://aakshara_owner:aakshara_owner@localhost:5432/aakshara"
     redis_url: str = "redis://localhost:6379/0"
+    # Per-process pool. Size so that (api workers x (pool+overflow)) + workers stays below Postgres max_connections.
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    db_pool_timeout_s: int = 10  # fail fast with 503 instead of queueing requests for 30 s
     secret_key: str = Field(default="dev-only-change-me-0123456789abcdef", min_length=32)
     session_ttl_minutes: int = 480
     privileged_session_ttl_minutes: int = 60

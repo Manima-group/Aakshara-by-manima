@@ -54,7 +54,7 @@ def list_students(q: str | None = Query(default=None, max_length=80), status: st
                     allowed={"admission_no": Student.admission_no, "first_name": Student.first_name,
                              "created_at": Student.created_at}, tiebreak=Student.id)
     return {"items": [student_out(ctx, r[0]) for r in page["rows"]], "next_cursor": page["next_cursor"],
-            "total": page["total"], "scope": "authorised records only"}
+            "total": page["total"], "total_capped": page["total_capped"], "scope": "authorised records only"}
 
 
 @router.get("/mine")

@@ -18,3 +18,4 @@ playwright-report/
 *.tsbuildinfo
 .expo/
 !.env.example
+dump.rdb

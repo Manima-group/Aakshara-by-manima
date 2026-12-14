@@ -1,0 +1,13 @@
+[20:09:14] 1/5 backup: pg_dump (custom format) + role definitions (no passwords) + storage volume
+[20:09:15]     1.1M dump, 56K storage; checksums written
+[20:09:15] 2/5 restore into scratch database aakshara_restore_check
+NOTICE:  database "aakshara_restore_check" does not exist, skipping
+[20:09:18]     checksums verified
+[20:09:18] 3/5 compare schema shape (tables/RLS-enabled/policies/revision) and per-table row counts
+[20:09:18]     source  272/255/255/0010
+[20:09:18]     restore 272/255/255/0010
+[20:09:18]     272 tables match row-for-row
+[20:09:18] 4/5 RLS still enforced in the restored copy for the runtime role
+[20:09:19]     SET nocontext=0 BEGIN school_a_ctx=32,foreign=0 COMMIT
+[20:09:19] 5/5 cleanup scratch database (KEEP_RESTORE=1 to keep)
+[20:09:19] PASS backup_restore (/tmp/aak-backups/20261214T200914Z)

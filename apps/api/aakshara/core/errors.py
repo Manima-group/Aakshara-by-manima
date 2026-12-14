@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import TimeoutError as SATimeoutError
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from ..security.ratelimit import RateLimited
@@ -115,6 +116,12 @@ def install(app: FastAPI) -> None:
     async def _op(request: Request, exc: OperationalError):
         log.error("db_operational_error request_id=%s", _rid(request))
         return JSONResponse(_body(request, "service_unavailable", "Temporarily unavailable"), status_code=503)
+
+    @app.exception_handler(SATimeoutError)
+    async def _pool_busy(request: Request, exc: SATimeoutError):
+        log.warning("db_pool_exhausted request_id=%s", _rid(request))
+        return JSONResponse(_body(request, "service_busy", "The service is busy, please retry shortly"), status_code=503,
+                            headers={"Retry-After": "2"})
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception):

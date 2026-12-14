@@ -499,3 +499,47 @@ def platform_health(ctx: Ctx = platform_access("platform.tenant.read")):
 def _forbid_self(ctx: Ctx, uid):
     if uid == ctx.user_id:
         raise Forbidden("Self-approval is not permitted", code="self_approval_forbidden")
+
+
+# ---------------------------------------------------------------- queue operations (T-12: queue failure recovery)
+@router.get("/outbox/dead")
+def dead_letters(ctx: Ctx = platform_access("platform.queue.read")):
+    """Dead-lettered events across tenants: ids, topic, attempts and error class only (never payloads)."""
+    from sqlalchemy import text as sql_text
+
+    rows = ctx.db.execute(sql_text("SELECT * FROM outbox_dead_summary(200)")).mappings().all()
+    return {"items": [{**dict(r), "id": str(r["id"]), "tenant_id": str(r["tenant_id"]) if r["tenant_id"] else None,
+                       "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]}
+
+
+class ReplayIn(BaseModel):
+    tenant_id: uuid.UUID | None = None
+    reason: str = Field(min_length=5, max_length=500)
+
+
+@router.post("/outbox/{event_id}/replay")
+def replay_dead_letter(event_id: uuid.UUID, body: ReplayIn, ctx: Ctx = platform_access("platform.queue.administer")):
+    """Re-queue one dead event under its own tenant's RLS context; handlers are idempotent, so replay is safe."""
+    from ...core.models import OutboxEvent
+    from ...core.outbox import replay_dead
+
+    def _do() -> str | None:
+        ev = ctx.db.get(OutboxEvent, event_id)
+        if ev is None:
+            return None
+        before = ev.status
+        replay_dead(ctx.db, event_id)
+        return before
+
+    if body.tenant_id is not None:
+        with as_tenant(ctx.db, body.tenant_id):
+            before = _do()
+    else:
+        before = _do()
+    if before is None:
+        raise NotFound("Event not found")
+    if before != "dead":
+        raise Conflict("Only dead-lettered events can be replayed", code="not_dead")
+    ctx.audit("platform.outbox.replay", "outbox_event", event_id, reason=body.reason,
+              after={"tenant_id": str(body.tenant_id) if body.tenant_id else None})
+    return {"id": str(event_id), "status": "pending"}

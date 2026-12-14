@@ -70,7 +70,8 @@ def short_str(n: int = 120):
 @lru_cache
 def get_engine() -> Engine:
     s = get_settings()
-    eng = create_engine(s.database_url, pool_pre_ping=True, pool_size=10, max_overflow=20)
+    eng = create_engine(s.database_url, pool_pre_ping=True, pool_size=s.db_pool_size, max_overflow=s.db_max_overflow,
+                        pool_timeout=s.db_pool_timeout_s)
 
     @event.listens_for(eng, "checkout")
     def _reset_on_checkout(dbapi_conn, conn_record, conn_proxy):  # pragma: no cover - defensive

@@ -78,7 +78,9 @@ services:
 
   api:
     <<: *api-image
-    environment: *api-env
+    environment:
+      <<: *api-env
+      API_WORKERS: ${API_WORKERS:-2}
     ports: ["${API_PORT:-8000}:8000"]
     volumes: [storage:/var/lib/aakshara/storage]
     depends_on:

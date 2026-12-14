@@ -5799,6 +5799,33 @@
         "title": "ReplaceIn",
         "type": "object"
       },
+      "ReplayIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ReplayIn",
+        "type": "object"
+      },
       "ReportDefIn": {
         "properties": {
           "key": {
@@ -29094,6 +29121,78 @@
           }
         },
         "summary": "Platform Health",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/outbox/dead": {
+      "get": {
+        "description": "Dead-lettered events across tenants: ids, topic, attempts and error class only (never payloads).",
+        "operationId": "dead_letters_api_v1_platform_outbox_dead_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dead Letters",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/outbox/{event_id}/replay": {
+      "post": {
+        "description": "Re-queue one dead event under its own tenant's RLS context; handlers are idempotent, so replay is safe.",
+        "operationId": "replay_dead_letter_api_v1_platform_outbox__event_id__replay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replay Dead Letter",
         "tags": [
           "platform"
         ]

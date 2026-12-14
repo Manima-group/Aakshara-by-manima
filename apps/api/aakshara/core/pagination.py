@@ -22,6 +22,9 @@ def _enc(n: int) -> str:
     return base64.urlsafe_b64encode(str(n).encode()).decode().rstrip("=")
 
 
+TOTAL_CAP = 10_000
+
+
 def paginate(db: Session, stmt: Select, *, cursor: str | None, limit: int, sort: str | None,
              allowed: dict, default: str, tiebreak) -> dict:
     limit = max(1, min(limit, 200))
@@ -31,7 +34,9 @@ def paginate(db: Session, stmt: Select, *, cursor: str | None, limit: int, sort:
     if col is None:
         raise Unprocessable("Sort field not allowed", code="sort_not_allowed", details={"allowed": sorted(allowed)})
     off = _dec(cursor)
-    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery()))
-    rows = db.execute(stmt.order_by(col.desc() if desc else col.asc(), tiebreak).offset(off).limit(limit)).all()
-    nxt = _enc(off + limit) if off + limit < total else None
-    return {"rows": rows, "next_cursor": nxt, "total": total}
+    # Bounded count: exact up to TOTAL_CAP, then reported as "TOTAL_CAP+" (avoids a full scan per page on big tenants).
+    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).limit(TOTAL_CAP + 1).subquery()))
+    capped = total > TOTAL_CAP
+    rows = db.execute(stmt.order_by(col.desc() if desc else col.asc(), tiebreak).offset(off).limit(limit + 1)).all()
+    nxt = _enc(off + limit) if len(rows) > limit else None
+    return {"rows": rows[:limit], "next_cursor": nxt, "total": min(total, TOTAL_CAP), "total_capped": capped}
