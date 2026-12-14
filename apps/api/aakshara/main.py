@@ -18,6 +18,8 @@ ROUTER_MODULES = [
     "aakshara.modules.identity.routes",
     "aakshara.modules.platform.routes",
     "aakshara.modules.tenancy.routes",
+    "aakshara.modules.students.routes",
+    "aakshara.modules.academics.routes",
 ]
 OPTIONAL_ROUTER_MODULES: list[str] = []
 

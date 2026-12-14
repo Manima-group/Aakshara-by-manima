@@ -1,0 +1,397 @@
+"""Academic structure: years, terms, grades/programs, sections, subjects, enrollments, teaching assignments."""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, date, datetime, timedelta
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+
+from ...core.access import Ctx, access
+from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
+from ...core.scope import campus_allowed, get_student
+from .models import (
+    AcademicYear,
+    CourseRegistration,
+    CreditTransfer,
+    Department,
+    Enrollment,
+    Grade,
+    Program,
+    Section,
+    Subject,
+    TeachingAssignment,
+    Term,
+)
+
+router = APIRouter(prefix="/api/v1/academics", tags=["academics"])
+F = "academics.structure"
+
+
+def year_or_404(ctx: Ctx, yid: uuid.UUID) -> AcademicYear:
+    y = ctx.db.get(AcademicYear, yid)
+    if y is None:
+        raise NotFound("Academic year not found")
+    return y
+
+
+def assert_year_editable(y: AcademicYear) -> None:
+    """Locked/archived years reject edits unless an approved, time-bound reopen is active (V4-07)."""
+    if y.status in ("locked", "archived"):
+        if not (y.reopen_until and y.reopen_until >= date.today()):
+            raise Conflict("Academic year is locked", code="year_locked")
+
+
+@router.get("/years")
+def years(ctx: Ctx = access(F, "academics.structure.read")):
+    return [{"id": str(y.id), "code": y.code, "start_date": y.start_date.isoformat(), "end_date": y.end_date.isoformat(),
+             "status": y.status} for y in ctx.db.scalars(select(AcademicYear).order_by(AcademicYear.start_date))]
+
+
+class YearIn(BaseModel):
+    code: str = Field(pattern=r"^\d{4}-\d{2}$")
+    start_date: date
+    end_date: date
+
+
+@router.post("/years", status_code=201)
+def create_year(body: YearIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    if body.end_date <= body.start_date:
+        raise Unprocessable("End date must be after start date", code="invalid_dates")
+    y = AcademicYear(tenant_id=ctx.tenant_id, code=body.code, start_date=body.start_date, end_date=body.end_date, status="draft")
+    ctx.db.add(y)
+    ctx.db.flush()
+    ctx.audit("academic_year.created", "academic_year", y.id, after=body.model_dump(mode="json"))
+    return {"id": str(y.id)}
+
+
+class YearStatusIn(BaseModel):
+    status: str = Field(pattern=r"^(active|closing|locked|archived)$")
+    reason: str = Field(min_length=5, max_length=500)
+
+
+TRANSITIONS = {"draft": {"active"}, "active": {"closing"}, "closing": {"locked", "active"}, "locked": {"archived"}}
+
+
+@router.post("/years/{year_id}/status")
+def year_status(year_id: uuid.UUID, body: YearStatusIn, ctx: Ctx = access(F, "academics.year.administer")):
+    y = year_or_404(ctx, year_id)
+    if body.status not in TRANSITIONS.get(y.status, set()):
+        raise Conflict(f"Cannot move year from {y.status} to {body.status}", code="invalid_transition")
+    before = y.status
+    y.status = body.status
+    if body.status == "locked":
+        y.reopen_until, y.reopen_reason = None, None
+    ctx.audit("academic_year.status", "academic_year", y.id, before={"status": before}, after={"status": y.status},
+              reason=body.reason)
+    return {"status": y.status}
+
+
+class ReopenIn(BaseModel):
+    days: int = Field(ge=1, le=14)
+    reason: str = Field(min_length=10, max_length=1000)
+    approver_user_id: uuid.UUID
+
+
+@router.post("/years/{year_id}/reopen")
+def reopen_year(year_id: uuid.UUID, body: ReopenIn, ctx: Ctx = access(F, "academics.year.reopen")):
+    """Scoped, reasoned, time-bound, second-approved, audited reopen."""
+    y = year_or_404(ctx, year_id)
+    if y.status != "locked":
+        raise Conflict("Only locked years can be reopened", code="not_locked")
+    if body.approver_user_id == ctx.user_id:
+        raise Forbidden("Second approver must be a different person", code="self_approval_forbidden")
+    from ..tenancy.models import Membership
+
+    m = ctx.db.scalar(select(Membership).where(Membership.user_id == body.approver_user_id))
+    if m is None or not ({"institution_owner", "principal"} & set(m.roles)):
+        raise Forbidden("Approver lacks authority", code="approver_invalid")
+    y.reopen_until = date.today() + timedelta(days=body.days)
+    y.reopen_reason = body.reason
+    ctx.audit("academic_year.reopened", "academic_year", y.id, after={"until": y.reopen_until.isoformat(),
+              "approver": str(body.approver_user_id)}, reason=body.reason)
+    return {"reopen_until": y.reopen_until.isoformat()}
+
+
+class TermIn(BaseModel):
+    academic_year_id: uuid.UUID
+    name: str = Field(max_length=40)
+    start_date: date
+    end_date: date
+
+
+@router.post("/terms", status_code=201)
+def create_term(body: TermIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    y = year_or_404(ctx, body.academic_year_id)
+    assert_year_editable(y)
+    t = Term(tenant_id=ctx.tenant_id, **body.model_dump())
+    ctx.db.add(t)
+    ctx.db.flush()
+    return {"id": str(t.id)}
+
+
+@router.get("/structure")
+def structure(ctx: Ctx = access(F, "academics.structure.read")):
+    return {
+        "edition": ctx.principal.edition,
+        "grades": [{"id": str(g.id), "code": g.code, "name": g.name, "ordinal": g.ordinal, "board": g.board}
+                   for g in ctx.db.scalars(select(Grade).order_by(Grade.ordinal))],
+        "departments": [{"id": str(d.id), "code": d.code, "name": d.name} for d in ctx.db.scalars(select(Department).order_by(Department.code))],
+        "programs": [{"id": str(p.id), "code": p.code, "name": p.name, "department_id": str(p.department_id),
+                      "semesters": p.semesters, "credits_required": p.credits_required, "scheme_version": p.scheme_version}
+                     for p in ctx.db.scalars(select(Program).order_by(Program.code))],
+        "subjects": [{"id": str(s.id), "code": s.code, "name": s.name, "credits": s.credits, "kind": s.kind,
+                      "grade_id": str(s.grade_id) if s.grade_id else None, "program_id": str(s.program_id) if s.program_id else None,
+                      "semester": s.semester, "prerequisites": s.prerequisites}
+                     for s in ctx.db.scalars(select(Subject).order_by(Subject.code))],
+    }
+
+
+class GradeIn(BaseModel):
+    code: str = Field(pattern=r"^[A-Za-z0-9-]{1,20}$")
+    name: str = Field(max_length=60)
+    ordinal: int = Field(ge=0, le=20)
+    board: str | None = Field(default=None, pattern=r"^(CBSE|ICSE|STATE|IB|OTHER)$")
+
+
+@router.post("/grades", status_code=201)
+def create_grade(body: GradeIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    g = Grade(tenant_id=ctx.tenant_id, **body.model_dump())
+    ctx.db.add(g)
+    ctx.db.flush()
+    return {"id": str(g.id)}
+
+
+class DeptIn(BaseModel):
+    code: str = Field(pattern=r"^[A-Za-z0-9-]{1,20}$")
+    name: str = Field(max_length=200)
+
+
+@router.post("/departments", status_code=201)
+def create_department(body: DeptIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    d = Department(tenant_id=ctx.tenant_id, **body.model_dump())
+    ctx.db.add(d)
+    ctx.db.flush()
+    return {"id": str(d.id)}
+
+
+class ProgramIn(BaseModel):
+    department_id: uuid.UUID
+    code: str = Field(pattern=r"^[A-Za-z0-9-]{1,20}$")
+    name: str = Field(max_length=200)
+    degree: str = Field(max_length=40)
+    semesters: int = Field(ge=1, le=12)
+    credits_required: int = Field(ge=0, le=400)
+
+
+@router.post("/programs", status_code=201)
+def create_program(body: ProgramIn, ctx: Ctx = access("academics.credits", "academics.structure.administer")):
+    p = Program(tenant_id=ctx.tenant_id, **body.model_dump())
+    ctx.db.add(p)
+    ctx.db.flush()
+    return {"id": str(p.id)}
+
+
+class SubjectIn(BaseModel):
+    code: str = Field(pattern=r"^[A-Za-z0-9-]{1,20}$")
+    name: str = Field(max_length=200)
+    grade_id: uuid.UUID | None = None
+    program_id: uuid.UUID | None = None
+    semester: int | None = Field(default=None, ge=1, le=12)
+    credits: int = Field(default=0, ge=0, le=40)
+    kind: str = Field(default="theory", pattern=r"^(theory|practical|elective)$")
+    elective_capacity: int | None = Field(default=None, ge=1)
+    prerequisites: list[str] = []
+
+
+@router.post("/subjects", status_code=201)
+def create_subject(body: SubjectIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    if (body.grade_id is None) == (body.program_id is None):
+        raise Unprocessable("Provide exactly one of grade_id or program_id", code="grade_xor_program")
+    s = Subject(tenant_id=ctx.tenant_id, **body.model_dump())
+    ctx.db.add(s)
+    ctx.db.flush()
+    return {"id": str(s.id)}
+
+
+@router.get("/sections")
+def sections(academic_year_id: uuid.UUID | None = None, ctx: Ctx = access(F, "academics.structure.read")):
+    stmt = select(Section).order_by(Section.name)
+    if academic_year_id:
+        stmt = stmt.where(Section.academic_year_id == academic_year_id)
+    p = ctx.principal
+    out = []
+    for s in ctx.db.scalars(stmt):
+        if not campus_allowed(ctx, s.campus_id):
+            continue
+        count = ctx.db.scalar(select(func.count()).select_from(Enrollment).where(Enrollment.section_id == s.id,
+                                                                                 Enrollment.status == "active"))
+        out.append({"id": str(s.id), "name": s.name, "academic_year_id": str(s.academic_year_id), "campus_id": str(s.campus_id),
+                    "grade_id": str(s.grade_id) if s.grade_id else None, "program_id": str(s.program_id) if s.program_id else None,
+                    "semester": s.semester, "capacity": s.capacity, "enrolled": count,
+                    "class_teacher": s.class_teacher_user_id == p.user_id})
+    return out
+
+
+class SectionIn(BaseModel):
+    academic_year_id: uuid.UUID
+    campus_id: uuid.UUID
+    grade_id: uuid.UUID | None = None
+    program_id: uuid.UUID | None = None
+    semester: int | None = None
+    name: str = Field(max_length=40)
+    capacity: int = Field(default=40, ge=1, le=500)
+    class_teacher_user_id: uuid.UUID | None = None
+
+
+@router.post("/sections", status_code=201)
+def create_section(body: SectionIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    assert_year_editable(year_or_404(ctx, body.academic_year_id))
+    if not campus_allowed(ctx, body.campus_id):
+        raise Forbidden("Campus not in your scope", code="campus_not_allowed")
+    s = Section(tenant_id=ctx.tenant_id, **body.model_dump())
+    ctx.db.add(s)
+    ctx.db.flush()
+    return {"id": str(s.id)}
+
+
+class EnrollIn(BaseModel):
+    student_id: uuid.UUID
+    section_id: uuid.UUID
+    roll_no: str | None = Field(default=None, max_length=20)
+
+
+@router.post("/enrollments", status_code=201)
+def enroll(body: EnrollIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    st = get_student(ctx, body.student_id)
+    sec = ctx.db.get(Section, body.section_id, with_for_update=True)
+    if sec is None:
+        raise NotFound("Section not found")
+    assert_year_editable(year_or_404(ctx, sec.academic_year_id))
+    n = ctx.db.scalar(select(func.count()).select_from(Enrollment).where(Enrollment.section_id == sec.id, Enrollment.status == "active"))
+    if n >= sec.capacity:
+        raise Conflict("Section is at capacity", code="capacity_full")
+    e = Enrollment(tenant_id=ctx.tenant_id, student_id=st.id, academic_year_id=sec.academic_year_id, section_id=sec.id,
+                   roll_no=body.roll_no)
+    ctx.db.add(e)
+    ctx.db.flush()
+    ctx.audit("enrollment.created", "enrollment", e.id, after={"student_id": str(st.id), "section_id": str(sec.id)})
+    return {"id": str(e.id)}
+
+
+class TAIn(BaseModel):
+    academic_year_id: uuid.UUID
+    user_id: uuid.UUID
+    section_id: uuid.UUID
+    subject_id: uuid.UUID
+    periods_per_week: int = Field(default=4, ge=1, le=20)
+
+
+@router.post("/teaching-assignments", status_code=201)
+def assign_teacher(body: TAIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    ta = TeachingAssignment(tenant_id=ctx.tenant_id, **body.model_dump())
+    ctx.db.add(ta)
+    ctx.db.flush()
+    return {"id": str(ta.id)}
+
+
+@router.get("/teaching-assignments/mine")
+def my_assignments(ctx: Ctx = access(F, "academics.timetable.read")):
+    rows = ctx.db.execute(select(TeachingAssignment, Section, Subject).join(Section, Section.id == TeachingAssignment.section_id)
+                          .join(Subject, Subject.id == TeachingAssignment.subject_id)
+                          .where(TeachingAssignment.user_id == ctx.user_id))
+    return [{"id": str(t.id), "section_id": str(s.id), "section": s.name, "subject_id": str(sub.id), "subject": sub.name,
+             "subject_code": sub.code} for t, s, sub in rows]
+
+
+# ---- College course registration (V4-18) ----
+
+class RegIn(BaseModel):
+    student_id: uuid.UUID
+    subject_id: uuid.UUID
+    academic_year_id: uuid.UUID
+    semester: int = Field(ge=1, le=12)
+
+
+@router.post("/course-registrations", status_code=201)
+def register_course(body: RegIn, ctx: Ctx = access("academics.credits", "academics.credits.administer")):
+    st = get_student(ctx, body.student_id)
+    sub = ctx.db.get(Subject, body.subject_id, with_for_update=True)  # lock for capacity check
+    if sub is None:
+        raise NotFound("Subject not found")
+    # prerequisites: each prerequisite code must be completed (or approved transfer credit)
+    for code in sub.prerequisites or []:
+        pre = ctx.db.scalar(select(Subject).where(Subject.code == code))
+        done = pre and ctx.db.scalar(select(CourseRegistration.id).where(
+            CourseRegistration.student_id == st.id, CourseRegistration.subject_id == pre.id,
+            CourseRegistration.status == "completed"))
+        transfer = pre and ctx.db.scalar(select(CreditTransfer.id).where(
+            CreditTransfer.student_id == st.id, CreditTransfer.equivalent_subject_id == pre.id, CreditTransfer.status == "approved"))
+        if not (done or transfer):
+            raise Conflict(f"Prerequisite {code} not satisfied", code="prerequisite_missing")
+    if sub.elective_capacity is not None:
+        n = ctx.db.scalar(select(func.count()).select_from(CourseRegistration).where(
+            CourseRegistration.subject_id == sub.id, CourseRegistration.academic_year_id == body.academic_year_id,
+            CourseRegistration.status == "registered"))
+        if n >= sub.elective_capacity:
+            raise Conflict("Course is full", code="capacity_full")
+    attempt = (ctx.db.scalar(select(func.max(CourseRegistration.attempt)).where(
+        CourseRegistration.student_id == st.id, CourseRegistration.subject_id == sub.id)) or 0) + 1
+    r = CourseRegistration(tenant_id=ctx.tenant_id, student_id=st.id, subject_id=sub.id,
+                           academic_year_id=body.academic_year_id, semester=body.semester, attempt=attempt)
+    ctx.db.add(r)
+    ctx.db.flush()
+    ctx.audit("course.registered", "course_registration", r.id, after=body.model_dump(mode="json"))
+    return {"id": str(r.id), "attempt": attempt}
+
+
+@router.post("/course-registrations/{reg_id}/drop")
+def drop_course(reg_id: uuid.UUID, ctx: Ctx = access("academics.credits", "academics.credits.administer")):
+    r = ctx.db.get(CourseRegistration, reg_id)
+    if r is None:
+        raise NotFound("Registration not found")
+    get_student(ctx, r.student_id)
+    if r.status != "registered":
+        raise Conflict("Only registered courses can be dropped", code="invalid_transition")
+    r.status = "dropped"
+    ctx.audit("course.dropped", "course_registration", r.id)
+    return {"status": "dropped"}
+
+
+class TransferIn(BaseModel):
+    student_id: uuid.UUID
+    source_institution: str = Field(max_length=200)
+    source_course: str = Field(max_length=200)
+    equivalent_subject_id: uuid.UUID | None = None
+    credits: int = Field(ge=1, le=40)
+
+
+@router.post("/credit-transfers", status_code=201)
+def request_transfer(body: TransferIn, ctx: Ctx = access("academics.credits", "academics.credits.administer")):
+    st = get_student(ctx, body.student_id)
+    ct = CreditTransfer(tenant_id=ctx.tenant_id, student_id=st.id, source_institution=body.source_institution,
+                        source_course=body.source_course, equivalent_subject_id=body.equivalent_subject_id, credits=body.credits, created_by=ctx.user_id)
+    ctx.db.add(ct)
+    ctx.db.flush()
+    return {"id": str(ct.id), "status": "requested"}
+
+
+class DecideIn(BaseModel):
+    approve: bool
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@router.post("/credit-transfers/{ct_id}/decide")
+def decide_transfer(ct_id: uuid.UUID, body: DecideIn, ctx: Ctx = access("academics.credits", "academics.credits.approve")):
+    ct = ctx.db.get(CreditTransfer, ct_id)
+    if ct is None or ct.status != "requested":
+        raise NotFound("Pending transfer not found")
+    if ct.created_by == ctx.user_id:
+        raise Forbidden("Requester cannot approve", code="self_approval_forbidden")
+    ct.status, ct.decided_by = ("approved" if body.approve else "rejected"), ctx.user_id
+    ctx.audit("credit_transfer.decided", "credit_transfer", ct.id, after={"status": ct.status}, reason=body.reason)
+    return {"status": ct.status}
+
+
+_ = (datetime, UTC)
