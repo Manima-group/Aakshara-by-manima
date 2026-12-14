@@ -104,3 +104,13 @@ def test_expense_self_approval_blocked(login):
     assert c.status_code == 201
     r = hr.post(f"/api/v1/people/expenses/{c.json()['id']}/decide", json={"approve": True, "reason": "self"})
     assert r.status_code == 403 and r.json()["error"]["code"] == "self_approval_forbidden"
+
+
+def test_payroll_run_list_headers_only_and_permissioned(login):
+    p = login("payroll@college-c.example")
+    r = p.get("/api/v1/people/payroll-runs")
+    assert r.status_code == 200
+    for run in r.json():
+        assert "lines" not in run and {"period", "status", "net_minor"} <= run.keys()
+    assert login("teacher@college-c.example").get("/api/v1/people/payroll-runs").status_code == 403
+    # people.payroll is history-protected: a tenant without it keeps read access to past runs (V4 history rule)

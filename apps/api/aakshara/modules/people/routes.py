@@ -527,6 +527,12 @@ def _run(ctx: Ctx, run_id: uuid.UUID, lock: bool = False) -> PayrollRun:
     return r
 
 
+@router.get("/payroll-runs")
+def list_runs(ctx: Ctx = access("people.payroll", "people.payroll.read", history=True)):
+    """Run headers only (totals and status); per-employee lines stay behind the single-run read, which is access-logged."""
+    return [run_out(r) for r in ctx.db.scalars(select(PayrollRun).order_by(PayrollRun.period.desc()).limit(60))]
+
+
 @router.get("/payroll-runs/{run_id}")
 def get_run(run_id: uuid.UUID, ctx: Ctx = access("people.payroll", "people.payroll.read", history=True)):
     r = _run(ctx, run_id)

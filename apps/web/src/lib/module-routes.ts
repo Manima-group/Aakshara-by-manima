@@ -16,6 +16,8 @@ export type ModuleRoute = {
   description?: string;
   workspace?: boolean;
   edition?: "school" | "college";
+  /** A required filter chosen from another list before the endpoint is called (e.g. attendance per section). */
+  picker?: { param: string; label: string; source: string; optionLabel: string };
 };
 
 const c = (key: string, label: string, kind?: Column["kind"]): Column => ({ key, label, kind });
@@ -33,11 +35,11 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "admissions", label: "Admissions pipeline", group: "Admissions", features: ["admissions.crm"], permissions: ["admissions.lead.read", "admissions.application.read"], workspace: true,
     endpoint: "/admissions/applications", columns: [c("application_no", "Application"), c("applicant_name", "Applicant"), c("status", "Status", "status"), c("created_at", "Received", "date")] },
   { slug: "attendance", label: "Attendance", group: "Academics", features: ["academics.attendance"], permissions: ["academics.attendance.read"], workspace: true,
-    endpoint: "/academics/attendance/sessions", columns: [c("date", "Date", "date"), c("section", "Section"), c("present", "Present"), c("absent", "Absent"), c("status", "Status", "status")] },
+    endpoint: "/academics/attendance/sessions", picker: { param: "section_id", label: "Section", source: "/academics/sections", optionLabel: "name" }, columns: [c("date", "Date", "date"), c("section", "Section"), c("present", "Present"), c("absent", "Absent"), c("status", "Status", "status")] },
   { slug: "timetable", label: "Timetable", group: "Academics", features: ["academics.timetable"], permissions: ["academics.timetable.read"], workspace: true,
     endpoint: "/academics/timetable/mine", columns: [c("day", "Day"), c("period", "Period"), c("subject", "Subject"), c("room", "Room")] },
   { slug: "rollover", label: "Year rollover", group: "Academics", features: ["academics.rollover"], permissions: ["academics.rollover.read"], workspace: true,
-    endpoint: "/academics/rollover/runs", columns: [c("id", "Run"), c("status", "Status", "status"), c("created_at", "Created", "date")] },
+    description: "Rollover runs are previewed and committed per academic year; open a run from Academic structure." },
   { slug: "exams", label: "Examinations", group: "Exams", features: ["academics.exams"], permissions: ["exams.exam.read", "exams.marks.read", "exams.result.read"], workspace: true,
     endpoint: "/exams/sessions", columns: [c("name", "Exam"), c("status", "Status", "status"), c("start_date", "Starts", "date")] },
   { slug: "lms", label: "Aakshara Learn", group: "Learning", features: ["lms.core"], permissions: ["lms.course.read"], workspace: true,
@@ -61,7 +63,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "hr", label: "People & HR", group: "People", features: ["people.hr"], permissions: ["people.employee.read"], workspace: true,
     endpoint: "/people/employees", columns: [c("employee_no", "Employee"), c("full_name", "Name"), c("designation", "Designation"), c("status", "Status", "status")] },
   { slug: "payroll", label: "Payroll", group: "People", features: ["people.payroll"], permissions: ["people.payroll.read"], workspace: true,
-    endpoint: "/people/me/payslips", columns: [c("period", "Period"), c("net_minor", "Net", "money"), c("status", "Status", "status")] },
+    endpoint: "/people/payroll-runs", columns: [c("period", "Period"), c("gross_minor", "Gross", "money"), c("net_minor", "Net", "money"), c("status", "Status", "status")] },
   { slug: "transport", label: "Transport", group: "Campus", features: ["campus.transport"], permissions: ["campus.transport.read"], workspace: true,
     endpoint: "/campus/transport/routes", columns: [c("code", "Route"), c("name", "Name"), c("capacity", "Capacity"), c("status", "Status", "status")] },
   { slug: "gate", label: "Gate & visitors", group: "Campus", features: ["campus.gate"], permissions: ["campus.gate.read"], workspace: true,
@@ -87,7 +89,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "reports", label: "Reports", group: "Studios", features: ["studio.reports"], permissions: ["studio.report.read"], workspace: true,
     endpoint: "/reports/definitions", columns: [c("name", "Report"), c("dataset", "Dataset"), c("version", "Version")] },
   { slug: "migration", label: "Migration Centre", group: "Migration", features: ["migration.core"], permissions: ["migration.project.read"], workspace: true,
-    endpoint: "/migrations/projects", columns: [c("name", "Project"), c("status", "Status", "status"), c("created_at", "Created", "date")] },
+    endpoint: "/migration/projects", columns: [c("name", "Project"), c("status", "Status", "status"), c("created_at", "Created", "date")] },
   { slug: "connect", label: "Notices & messages", group: "Connect", features: ["connect.email", "connect.sms", "connect.whatsapp", "connect.helpdesk"], permissions: ["connect.notice.read", "connect.message.read"], workspace: true,
     endpoint: "/connect/notices", columns: [c("title", "Notice"), c("status", "Status", "status"), c("publish_at", "Publish", "date")] },
   { slug: "helpdesk", label: "Helpdesk", group: "Connect", features: ["connect.helpdesk"], permissions: ["connect.ticket.read"], workspace: true,

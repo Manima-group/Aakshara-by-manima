@@ -76,8 +76,12 @@ export function DataTable<T extends Record<string, unknown>>({
       const res = await api<PageShape<T> | T[]>(endpoint, { query: { limit: 25, ...(JSON.parse(queryKey) as Record<string, string | undefined>), q: qApplied || undefined, cursor: cursor ?? undefined, sort } });
       if (Array.isArray(res)) {
         setRows(res); setTotal(res.length); setNext(null); setScope(undefined);
+      } else if (res && Array.isArray((res as PageShape<T>).items)) {
+        setRows(res.items); setTotal(res.total ?? res.items.length); setNext(res.next_cursor ?? null); setScope(res.scope);
       } else {
-        setRows(res.items); setTotal(res.total); setNext(res.next_cursor); setScope(res.scope);
+        // Non-paged envelopes (e.g. {"version": 3, "slots": [...]}) — render the first array property.
+        const arr = Object.values((res ?? {}) as Record<string, unknown>).find(Array.isArray) as T[] | undefined;
+        setRows(arr ?? []); setTotal(arr?.length ?? 0); setNext(null); setScope(undefined);
       }
     } catch (e) {
       setError(e);
