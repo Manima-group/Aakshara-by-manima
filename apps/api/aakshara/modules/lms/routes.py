@@ -70,7 +70,7 @@ def list_courses(ctx: Ctx = access(CORE, "lms.course.read")):
         if svc.is_teacher(ctx, c):
             out.append({**course_out(c), "role": "teacher"})
         elif c.status == "published" and p.roles and set(p.roles) & {"student", "guardian"} and ctx.db.scalar(
-                select(LmsEnrollment.id).where(LmsEnrollment.course_id == c.id, LmsEnrollment.status == "active",
+                select(LmsEnrollment.id).where(LmsEnrollment.course_id == c.id, LmsEnrollment.status.in_(svc.ENROLLED_STATES),
                                                LmsEnrollment.student_id.in_(student_scope(ctx)))):
             out.append({**course_out(c), "role": "learner"})
     return out
@@ -344,8 +344,8 @@ def _apply_progress(ctx: Ctx, c: LmsCourse, st: Student, body: ProgressIn, kind:
         res = ctx.db.execute(insert(LmsProgressEvent).values(
             id=uuid.uuid4(), tenant_id=ctx.tenant_id, course_id=c.id, student_id=st.id, lesson_key=le.lesson_key,
             kind=kind, position_s=body.position_s, op_id=body.op_id, created_at=svc.now()
-        ).on_conflict_do_nothing())
-        if res.rowcount == 0:
+        ).on_conflict_do_nothing().returning(LmsProgressEvent.id))
+        if res.first() is None:
             return {"duplicate": True}
     else:
         ctx.db.add(LmsProgressEvent(tenant_id=ctx.tenant_id, course_id=c.id, student_id=st.id, lesson_key=le.lesson_key,
@@ -961,8 +961,9 @@ def grade_sync(course_id: uuid.UUID, ctx: Ctx = access("lms.grade_sync", "lms.gr
         key = f"{c.id}:{sid}:{fp}"
         res = ctx.db.execute(insert(LmsGradeSync).values(
             id=uuid.uuid4(), tenant_id=ctx.tenant_id, course_id=c.id, student_id=sid, sync_key=key, percentage_x100=pct,
-            status="queued", created_at=svc.now()).on_conflict_do_nothing(index_elements=["tenant_id", "sync_key"]))
-        if res.rowcount:
+            status="queued", created_at=svc.now()).on_conflict_do_nothing(index_elements=["tenant_id", "sync_key"])
+            .returning(LmsGradeSync.id))
+        if res.first() is not None:
             created += 1
             emit(ctx.db, "lms.grade_sync", key, {"course_id": str(c.id), "subject_id": str(c.subject_id) if c.subject_id else None,
                                                  "student_id": str(sid), "percentage_x100": pct,

@@ -14,7 +14,8 @@ from ..academics.models import Enrollment, TeachingAssignment
 from ..students.models import Student
 from .models import LmsCourse, LmsEnrollment, LmsQuestion
 
-COURSE_ADMIN_ROLES = {"lms_coordinator", "institution_owner", "principal", "hod"}
+COURSE_ADMIN_ROLES = {"lms_coordinator", "institution_owner", "principal", "hod", "exam_controller"}
+ENROLLED_STATES = ("active", "completed")  # completed learners keep read access to their course
 
 
 def now() -> datetime:
@@ -46,7 +47,7 @@ def learner(ctx: Ctx) -> Student:
 
 def learner_enrollment(ctx: Ctx, course: LmsCourse, student: Student) -> LmsEnrollment:
     e = ctx.db.scalar(select(LmsEnrollment).where(LmsEnrollment.course_id == course.id, LmsEnrollment.student_id == student.id,
-                                                  LmsEnrollment.status == "active"))
+                                                  LmsEnrollment.status.in_(ENROLLED_STATES)))
     if e is None:
         raise NotFound("Course not found")
     return e
@@ -64,7 +65,7 @@ def get_course(ctx: Ctx, course_id: uuid.UUID) -> LmsCourse:
     roles = set(ctx.principal.roles)
     if roles & {"student", "guardian"} and c.status == "published":
         visible = ctx.db.scalar(select(LmsEnrollment.id).where(
-            LmsEnrollment.course_id == c.id, LmsEnrollment.status == "active",
+            LmsEnrollment.course_id == c.id, LmsEnrollment.status.in_(ENROLLED_STATES),
             LmsEnrollment.student_id.in_(student_scope(ctx))))
         if visible:
             return c
