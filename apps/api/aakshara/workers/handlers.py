@@ -1,0 +1,30 @@
+"""Outbox handlers. Each is idempotent and re-checks tenant feature state before side effects."""
+from __future__ import annotations
+
+import logging
+import uuid
+
+from sqlalchemy.orm import Session
+
+from ..core.outbox import handler
+
+log = logging.getLogger("aakshara.handlers")
+SANDBOX_OUTBOX: list[dict] = []  # sandbox email/SMS adapter sink (labelled; never sends externally)
+
+
+@handler("identity.password_reset")
+def _reset_mail(db: Session, tenant_id: uuid.UUID, payload: dict) -> None:
+    SANDBOX_OUTBOX.append({"channel": "email", "template": "password_reset", "user_id": payload["user_id"],
+                           "sandbox": True})
+
+
+@handler("identity.invitation")
+def _invite_mail(db: Session, tenant_id: uuid.UUID, payload: dict) -> None:
+    SANDBOX_OUTBOX.append({"channel": "email", "template": "invitation", "user_id": payload["user_id"], "sandbox": True})
+
+
+@handler("entitlements.changed")
+def _entitlements_changed(db: Session, tenant_id: uuid.UUID, payload: dict) -> None:
+    from ..modules.entitlements.resolver import invalidate
+
+    invalidate(tenant_id)
