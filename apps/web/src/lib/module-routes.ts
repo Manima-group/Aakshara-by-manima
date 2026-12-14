@@ -1,0 +1,103 @@
+/**
+ * Navigation + expected API endpoints per module (V4-33 route groups).
+ * Entries marked `workspace` render the generic ModuleWorkspace against `endpoint`; the integration lead
+ * aligns these paths with the merged API. A 404 shows "Not available in this build" — never mock data.
+ */
+export type Column = { key: string; label: string; kind?: "money" | "date" | "status" | "text" };
+
+export type ModuleRoute = {
+  slug: string; // /app/<slug>
+  label: string;
+  group: string;
+  features: string[]; // any of these enabled
+  permissions: string[]; // any of these held
+  endpoint?: string; // expected list endpoint under /api/v1
+  columns?: Column[];
+  description?: string;
+  workspace?: boolean;
+  edition?: "school" | "college";
+};
+
+const c = (key: string, label: string, kind?: Column["kind"]): Column => ({ key, label, kind });
+
+export const MODULE_ROUTES: ModuleRoute[] = [
+  // Core (wired screens)
+  { slug: "students", label: "Students", group: "Students", features: ["student.master"], permissions: ["students.student.read"] },
+  { slug: "academics", label: "Academic structure", group: "Academics", features: ["academics.structure"], permissions: ["academics.structure.read"] },
+  { slug: "members", label: "Staff & roles", group: "Settings", features: ["core.rbac"], permissions: ["tenancy.member.read"] },
+  { slug: "audit", label: "Audit history", group: "Settings", features: ["core.audit"], permissions: ["audit.event.read"] },
+  { slug: "entitlements", label: "Modules & features", group: "Settings", features: ["core.tenancy"], permissions: ["tenancy.entitlement.request"] },
+  { slug: "branding", label: "Branding", group: "Settings", features: ["documents.whitelabel"], permissions: ["tenancy.branding.update"] },
+
+  // Parallel workstreams (generic workspace until dedicated screens land)
+  { slug: "admissions", label: "Admissions pipeline", group: "Admissions", features: ["admissions.crm"], permissions: ["admissions.lead.read", "admissions.application.read"], workspace: true,
+    endpoint: "/admissions/applications", columns: [c("application_no", "Application"), c("applicant_name", "Applicant"), c("status", "Status", "status"), c("created_at", "Received", "date")] },
+  { slug: "attendance", label: "Attendance", group: "Academics", features: ["academics.attendance"], permissions: ["academics.attendance.read"], workspace: true,
+    endpoint: "/attendance/sessions", columns: [c("date", "Date", "date"), c("section", "Section"), c("present", "Present"), c("absent", "Absent"), c("status", "Status", "status")] },
+  { slug: "timetable", label: "Timetable", group: "Academics", features: ["academics.timetable"], permissions: ["academics.timetable.read"], workspace: true,
+    endpoint: "/timetable/versions", columns: [c("name", "Version"), c("status", "Status", "status"), c("created_at", "Created", "date")] },
+  { slug: "rollover", label: "Year rollover", group: "Academics", features: ["academics.rollover"], permissions: ["academics.rollover.read"], workspace: true,
+    endpoint: "/academics/rollover/runs", columns: [c("id", "Run"), c("status", "Status", "status"), c("created_at", "Created", "date")] },
+  { slug: "exams", label: "Examinations", group: "Exams", features: ["academics.exams"], permissions: ["exams.exam.read", "exams.marks.read", "exams.result.read"], workspace: true,
+    endpoint: "/exams/sessions", columns: [c("name", "Exam"), c("status", "Status", "status"), c("start_date", "Starts", "date")] },
+  { slug: "lms", label: "Aakshara Learn", group: "Learning", features: ["lms.core"], permissions: ["lms.course.read"], workspace: true,
+    endpoint: "/lms/courses", columns: [c("title", "Course"), c("status", "Status", "status"), c("updated_at", "Updated", "date")] },
+  { slug: "fees", label: "Fees & invoices", group: "Finance", features: ["finance.fees"], permissions: ["finance.invoice.read"], workspace: true,
+    endpoint: "/finance/invoices", columns: [c("number", "Invoice"), c("student_name", "Student"), c("total_minor", "Total", "money"), c("due_minor", "Due", "money"), c("status", "Status", "status")] },
+  { slug: "cashier", label: "Cashier counter", group: "Finance", features: ["finance.offline"], permissions: ["finance.cashier.operate"], workspace: true,
+    endpoint: "/finance/cashier/shifts", columns: [c("opened_at", "Opened", "date"), c("status", "Status", "status"), c("expected_minor", "Expected", "money")] },
+  { slug: "payments", label: "Payments", group: "Finance", features: ["finance.fees"], permissions: ["finance.payment.read"], workspace: true,
+    endpoint: "/finance/payments", columns: [c("reference", "Reference"), c("amount_minor", "Amount", "money"), c("method", "Method"), c("status", "Status", "status"), c("created_at", "Date", "date")] },
+  { slug: "refunds", label: "Refunds", group: "Finance", features: ["finance.refund"], permissions: ["finance.refund.read"], workspace: true,
+    endpoint: "/finance/refunds", columns: [c("amount_minor", "Amount", "money"), c("status", "Status", "status"), c("created_at", "Requested", "date")] },
+  { slug: "ledger", label: "Ledger & close", group: "Finance", features: ["finance.accounts", "finance.ledger"], permissions: ["finance.ledger.read"], workspace: true,
+    endpoint: "/finance/journals", columns: [c("number", "Journal"), c("memo", "Memo"), c("posted_at", "Posted", "date")] },
+  { slug: "reconciliation", label: "Reconciliation", group: "Finance", features: ["finance.reconcile"], permissions: ["finance.reconcile.read"], workspace: true,
+    endpoint: "/finance/settlements", columns: [c("reference", "Settlement"), c("amount_minor", "Amount", "money"), c("status", "Status", "status")] },
+  { slug: "receipts", label: "Receipts", group: "Finance", features: ["documents.receipts"], permissions: ["documents.receipt.read"], workspace: true,
+    endpoint: "/receipts", columns: [c("number", "Receipt"), c("student_name", "Student"), c("amount_minor", "Amount", "money"), c("status", "Status", "status"), c("issued_at", "Issued", "date")] },
+  { slug: "documents", label: "Document Studio", group: "Documents", features: ["documents.studio"], permissions: ["documents.template.read"], workspace: true,
+    endpoint: "/document-templates", columns: [c("name", "Template"), c("document_type", "Type"), c("status", "Status", "status")] },
+  { slug: "hr", label: "People & HR", group: "People", features: ["people.hr"], permissions: ["people.employee.read"], workspace: true,
+    endpoint: "/people/employees", columns: [c("employee_no", "Employee"), c("full_name", "Name"), c("designation", "Designation"), c("status", "Status", "status")] },
+  { slug: "payroll", label: "Payroll", group: "People", features: ["people.payroll"], permissions: ["people.payroll.read"], workspace: true,
+    endpoint: "/people/payroll-runs", columns: [c("period", "Period"), c("status", "Status", "status"), c("net_minor", "Net", "money")] },
+  { slug: "transport", label: "Transport", group: "Campus", features: ["campus.transport"], permissions: ["campus.transport.read"], workspace: true,
+    endpoint: "/campus/transport/routes", columns: [c("code", "Route"), c("name", "Name"), c("capacity", "Capacity"), c("status", "Status", "status")] },
+  { slug: "gate", label: "Gate & visitors", group: "Campus", features: ["campus.gate"], permissions: ["campus.gate.read"], workspace: true,
+    endpoint: "/campus/visitors", columns: [c("full_name", "Visitor"), c("purpose", "Purpose"), c("status", "Status", "status"), c("created_at", "Registered", "date")] },
+  { slug: "library", label: "Library", group: "Campus", features: ["campus.library"], permissions: ["campus.library.read"], workspace: true,
+    endpoint: "/campus/library/titles", columns: [c("title", "Title"), c("isbn", "ISBN"), c("copies", "Copies")] },
+  { slug: "hostel", label: "Hostel", group: "Campus", features: ["campus.hostel"], permissions: ["campus.hostel.read"], workspace: true,
+    endpoint: "/campus/hostel/rooms", columns: [c("code", "Room"), c("capacity", "Beds"), c("occupied", "Occupied")] },
+  { slug: "clinic", label: "Clinic", group: "Campus", features: ["student.health"], permissions: ["students.health.read"], workspace: true,
+    endpoint: "/campus/clinic/visits", columns: [c("visited_at", "Visit", "date"), c("status", "Status", "status")] },
+  { slug: "inventory", label: "Inventory & procurement", group: "Campus", features: ["campus.inventory"], permissions: ["campus.inventory.read"], workspace: true,
+    endpoint: "/campus/inventory/items", columns: [c("sku", "SKU"), c("name", "Item"), c("on_hand", "On hand")] },
+  { slug: "facilities", label: "Facilities & maintenance", group: "Campus", features: ["campus.facilities", "campus.maintenance"], permissions: ["campus.facility.read", "campus.maintenance.read"], workspace: true,
+    endpoint: "/campus/facilities/bookings", columns: [c("resource", "Resource"), c("starts_at", "Starts", "date"), c("status", "Status", "status")] },
+  { slug: "events", label: "Events & sports", group: "Campus", features: ["campus.events", "campus.sports"], permissions: ["campus.event.read"], workspace: true,
+    endpoint: "/campus/events", columns: [c("title", "Event"), c("starts_at", "Starts", "date"), c("status", "Status", "status")] },
+  { slug: "placements", label: "Placements", group: "Career", features: ["career.placements"], permissions: ["career.placement.read"], workspace: true, edition: "college",
+    endpoint: "/career/drives", columns: [c("employer", "Employer"), c("role", "Role"), c("status", "Status", "status")] },
+  { slug: "research", label: "Research & OBE", group: "Career", features: ["career.research", "academics.obe"], permissions: ["career.research.read", "academics.obe.read"], workspace: true, edition: "college",
+    endpoint: "/career/research/projects", columns: [c("title", "Project"), c("status", "Status", "status")] },
+  { slug: "studios", label: "Studios", group: "Studios", features: ["studio.forms", "studio.workflow", "studio.reports", "studio.website"], permissions: ["studio.form.read", "studio.workflow.read", "studio.report.read", "studio.website.read"], workspace: true,
+    endpoint: "/studios/workflows", columns: [c("name", "Workflow"), c("status", "Status", "status"), c("version", "Version")] },
+  { slug: "reports", label: "Reports", group: "Studios", features: ["studio.reports"], permissions: ["studio.report.read"], workspace: true,
+    endpoint: "/studios/reports", columns: [c("name", "Report"), c("dataset", "Dataset"), c("version", "Version")] },
+  { slug: "migration", label: "Migration Centre", group: "Migration", features: ["migration.core"], permissions: ["migration.project.read"], workspace: true,
+    endpoint: "/migrations/projects", columns: [c("name", "Project"), c("status", "Status", "status"), c("created_at", "Created", "date")] },
+  { slug: "connect", label: "Notices & messages", group: "Connect", features: ["connect.email", "connect.sms", "connect.whatsapp", "connect.helpdesk"], permissions: ["connect.notice.read", "connect.message.read"], workspace: true,
+    endpoint: "/connect/notices", columns: [c("title", "Notice"), c("status", "Status", "status"), c("publish_at", "Publish", "date")] },
+  { slug: "helpdesk", label: "Helpdesk", group: "Connect", features: ["connect.helpdesk"], permissions: ["connect.ticket.read"], workspace: true,
+    endpoint: "/connect/tickets", columns: [c("subject", "Subject"), c("status", "Status", "status"), c("created_at", "Opened", "date")] },
+  { slug: "kokila", label: "Kokila assistant", group: "Connect", features: ["ai.kokila"], permissions: ["ai.assistant.use"], workspace: true,
+    endpoint: "/ai/conversations", columns: [c("title", "Conversation"), c("created_at", "Started", "date")] },
+];
+
+export const GROUP_ORDER = ["Overview", "Students", "Admissions", "Academics", "Exams", "Learning", "Finance", "Documents", "People", "Campus", "Career", "Studios", "Migration", "Connect", "Settings"];
+
+export function routeBySlug(slug: string): ModuleRoute | undefined {
+  return MODULE_ROUTES.find((r) => r.slug === slug);
+}

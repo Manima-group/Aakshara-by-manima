@@ -1,0 +1,168 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { api } from "@/lib/api";
+import { availability } from "@/lib/access";
+import { GROUP_ORDER, MODULE_ROUTES } from "@/lib/module-routes";
+import { useSession } from "@/lib/session";
+
+type NavItem = { href: string; label: string; group: string };
+
+export function useNav(): NavItem[] {
+  const { me, caps } = useSession();
+  return useMemo(() => {
+    if (me.is_platform) {
+      return [
+        { href: "/platform", label: "Overview", group: "Control Centre" },
+        { href: "/platform/tenants", label: "Tenants", group: "Control Centre" },
+        { href: "/platform/plans", label: "Plans & features", group: "Control Centre" },
+        { href: "/platform/approvals", label: "Pending approvals", group: "Control Centre" },
+        { href: "/platform/blocks", label: "Emergency blocks", group: "Control Centre" },
+        { href: "/platform/billing", label: "Billing", group: "Commercial" },
+        { href: "/platform/crm", label: "CRM pipeline", group: "Commercial" },
+        { href: "/platform/support", label: "Support cases", group: "Operations" },
+        { href: "/platform/audit", label: "Audit", group: "Operations" },
+      ];
+    }
+    const items: NavItem[] = [{ href: "/app", label: "Dashboard", group: "Overview" }];
+    if (me.roles.includes("guardian") || me.roles.includes("student")) items.push({ href: "/parent", label: me.roles.includes("guardian") ? "My children" : "My records", group: "Overview" });
+    for (const r of MODULE_ROUTES) {
+      if (availability(r, caps, me.tenant?.edition).ok) items.push({ href: `/app/${r.slug}`, label: r.label, group: r.group });
+    }
+    return items;
+  }, [me, caps]);
+}
+
+function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const nav = useNav();
+  const path = usePathname();
+  const { me } = useSession();
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const groups = Array.from(new Set(nav.map((n) => n.group))).sort((a, b) => {
+    const ia = GROUP_ORDER.indexOf(a), ib = GROUP_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  return (
+    <>
+      <div className={`drawer-backdrop ${open ? "open" : ""}`} onClick={onClose} aria-hidden="true" />
+      <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Primary">
+        <Link href={me.is_platform ? "/platform" : "/app"} className="brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/aakshara.svg" alt="" width={34} height={34} />
+          <span>
+            {me.is_platform ? "Manima Control Centre" : me.tenant?.edition === "college" ? "Aakshara Kalashala" : "Aakshara Pathashala"}
+            <span className="brand-sub">{me.is_platform ? "Platform operations" : "by Manima"}</span>
+          </span>
+        </Link>
+        <nav aria-label="Modules">
+          {groups.map((g) => {
+            const isCol = collapsed.has(g);
+            const id = `grp-${g.replace(/\W/g, "")}`;
+            return (
+              <div className="nav-group" key={g}>
+                <button type="button" aria-expanded={!isCol} aria-controls={id} onClick={() => {
+                  const s = new Set(collapsed); if (isCol) s.delete(g); else s.add(g); setCollapsed(s);
+                }}>
+                  {g} <span aria-hidden="true">{isCol ? "+" : "−"}</span>
+                </button>
+                {!isCol && (
+                  <ul id={id}>
+                    {nav.filter((n) => n.group === g).map((n) => {
+                      const current = path === n.href || (n.href !== "/app" && n.href !== "/platform" && path.startsWith(n.href + "/"));
+                      return (
+                        <li key={n.href}>
+                          <Link href={n.href} aria-current={current ? "page" : undefined} onClick={onClose}>{n.label}</Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+      </aside>
+    </>
+  );
+}
+
+function TopBar({ onMenu }: { onMenu: () => void }) {
+  const { me, logout } = useSession();
+  const router = useRouter();
+  const [campuses, setCampuses] = useState<{ id: string; name: string }[]>([]);
+  const [years, setYears] = useState<{ id: string; code: string; status: string }[]>([]);
+  const [campus, setCampus] = useState("");
+  const [year, setYear] = useState("");
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    if (me.is_platform) return;
+    api<{ id: string; name: string }[]>("/institution/campuses").then(setCampuses).catch(() => setCampuses([]));
+    api<{ id: string; code: string; status: string }[]>("/academics/years").then((y) => {
+      setYears(y);
+      const active = y.find((x) => x.status === "active");
+      if (active) setYear(active.id);
+    }).catch(() => setYears([]));
+  }, [me.is_platform]);
+
+  return (
+    <header className="topbar">
+      <button type="button" className="btn btn-ghost btn-sm menu-btn" onClick={onMenu} aria-label="Open navigation">☰ Menu</button>
+      <strong style={{ color: "var(--navy)" }}>{me.is_platform ? "Manima Control Centre" : me.tenant?.name}</strong>
+      {me.tenant?.is_demo && <span className="badge badge-warn">Demo data</span>}
+      {!me.is_platform && me.memberships.length > 1 && (
+        <label>
+          <span className="sr-only">Switch institution</span>
+          <select className="select" style={{ minHeight: 36 }} value={me.tenant?.slug} onChange={async (e) => {
+            await api("/auth/switch", { body: { tenant_slug: e.target.value } });
+            window.location.assign("/app");
+          }}>
+            {me.memberships.map((m) => <option key={m.tenant_slug} value={m.tenant_slug}>{m.tenant_name}</option>)}
+          </select>
+        </label>
+      )}
+      {campuses.length > 0 && (
+        <label>
+          <span className="sr-only">Campus</span>
+          <select className="select" style={{ minHeight: 36 }} value={campus} onChange={(e) => setCampus(e.target.value)}>
+            <option value="">All my campuses</option>
+            {campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+      )}
+      {years.length > 0 && (
+        <label>
+          <span className="sr-only">Academic year</span>
+          <select className="select" style={{ minHeight: 36 }} value={year} onChange={(e) => setYear(e.target.value)}>
+            {years.map((y) => <option key={y.id} value={y.id}>{y.code}{y.status !== "active" ? ` (${y.status})` : ""}</option>)}
+          </select>
+        </label>
+      )}
+      <span className="spacer" />
+      {!me.is_platform && (
+        <form role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/app/students?q=${encodeURIComponent(q.trim())}`); }}>
+          <label htmlFor="global-search" className="sr-only">Search students</label>
+          <input id="global-search" className="input" style={{ minHeight: 36, width: 200 }} placeholder="Search students" value={q} onChange={(e) => setQ(e.target.value)} />
+        </form>
+      )}
+      <a className="btn btn-ghost btn-sm" href="mailto:support@manima.example">Help</a>
+      <span className="meta" title={me.user.email}>{me.user.name}</span>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>Sign out</button>
+    </header>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="shell">
+      <Sidebar open={open} onClose={() => setOpen(false)} />
+      <div>
+        <TopBar onMenu={() => setOpen(true)} />
+        <main id="main" className="main" tabIndex={-1}>{children}</main>
+      </div>
+    </div>
+  );
+}
