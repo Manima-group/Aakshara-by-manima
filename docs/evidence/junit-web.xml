@@ -1,0 +1,84 @@
+<testsuites id="" name="" tests="15" failures="0" skipped="3" errors="0" time="103.71779199999999">
+<testsuite name="auth.spec.ts" timestamp="2026-12-14T20:40:08.035Z" hostname="chromium" tests="3" failures="0" skipped="0" time="3.929" errors="0">
+<testcase name="school-a owner: login + MFA, nav built from capabilities includes Transport" classname="auth.spec.ts" time="1.044">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="school-b owner: Transport is not in the nav and the deep link is denied" classname="auth.spec.ts" time="1.373">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="platform owner: Control Centre entitlements screen with preview gate" classname="auth.spec.ts" time="1.512">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+</testsuite>
+<testsuite name="modules.spec.ts" timestamp="2026-12-14T20:40:08.035Z" hostname="chromium" tests="2" failures="0" skipped="0" time="93.743" errors="0">
+<testcase name="school-a owner can open every entitled module without API errors" classname="modules.spec.ts" time="45.279">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="college-c owner can open every entitled module without API errors" classname="modules.spec.ts" time="48.464">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+</testsuite>
+<testsuite name="public.spec.ts" timestamp="2026-12-14T20:40:08.035Z" hostname="chromium" tests="7" failures="0" skipped="0" time="5.234" errors="0">
+<testcase name="home offers the School/College choice with exact product names" classname="public.spec.ts" time="0.451">
+</testcase>
+<testcase name="product page demo form validates, then submits to the public API" classname="public.spec.ts" time="0.525">
+</testcase>
+<testcase name="unknown verification token shows a graceful not-found, never fake success" classname="public.spec.ts" time="0.372">
+</testcase>
+<testcase name="axe: / has no serious or critical violations" classname="public.spec.ts" time="1.311">
+</testcase>
+<testcase name="axe: /pathashala has no serious or critical violations" classname="public.spec.ts" time="1.291">
+</testcase>
+<testcase name="axe: /login has no serious or critical violations" classname="public.spec.ts" time="1.244">
+</testcase>
+<testcase name="security headers are present (SEC-18)" classname="public.spec.ts" time="0.04">
+</testcase>
+</testsuite>
+<testsuite name="screenshots.spec.ts" timestamp="2026-12-14T20:40:08.035Z" hostname="chromium" tests="3" failures="0" skipped="3" time="0" errors="0">
+<testcase name="public pages" classname="screenshots.spec.ts">
+<properties>
+<property name="serial" value="">
+</property>
+<property name="skip" value="set SCREENSHOTS=1 to capture">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="institution app" classname="screenshots.spec.ts">
+<properties>
+<property name="serial" value="">
+</property>
+<property name="skip" value="set SCREENSHOTS=1 to capture">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="control centre" classname="screenshots.spec.ts">
+<properties>
+<property name="serial" value="">
+</property>
+<property name="skip" value="set SCREENSHOTS=1 to capture">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+</testsuites>
