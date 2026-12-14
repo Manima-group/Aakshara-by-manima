@@ -30,6 +30,7 @@ def _create_db():
     with psycopg.connect(dsn, autocommit=True) as conn:
         conn.execute("ALTER SCHEMA public OWNER TO aakshara_owner")
         conn.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
+        conn.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")  # facility booking exclusion constraint
 
 
 @pytest.fixture(scope="session", autouse=True)
