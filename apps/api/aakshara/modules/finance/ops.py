@@ -186,8 +186,13 @@ def create_order(db: Session, *, student_id: uuid.UUID, invoice_line_ids: list[u
         due = inst.amount_minor - inst.paid_minor
         if due <= 0:
             raise Conflict("Instalment already paid", code="nothing_due")
-        lines, rem = S.plan_allocations(db, student_id, due, plan.currency, None, lock=False)
-        lines = [(ln, a) for ln, a in lines if ln.invoice_id == plan.invoice_id] or lines
+        lines, left = [], due
+        for ln in S.open_lines(db, student_id, plan.currency, lock=False):
+            if ln.invoice_id != plan.invoice_id or left == 0:
+                continue
+            take = min(left, ln.collectible_minor)
+            lines.append((ln, take))
+            left -= take
     else:
         cand = S.open_lines(db, student_id, "INR", lock=False)
         if invoice_line_ids:

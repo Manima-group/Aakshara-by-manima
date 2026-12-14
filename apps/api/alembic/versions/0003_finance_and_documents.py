@@ -66,8 +66,26 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$""",
     "REVOKE ALL ON FUNCTION payment_account_lookup(text, text) FROM PUBLIC",
     "GRANT EXECUTE ON FUNCTION payment_account_lookup(text, text) TO aakshara_app",
+    # Public QR verification: token -> minimal status only (no amounts, no student data). SECURITY DEFINER so the
+    # context-free public session never needs cross-tenant read access.
+    """
+CREATE OR REPLACE FUNCTION document_verify_lookup(p_token text)
+RETURNS TABLE(kind text, doc_type text, number text, status text, issued_on date, institution text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+    SELECT 'receipt', 'fee_receipt', r.number::text, r.financial_status::text, r.created_at::date,
+           coalesce(t.branding->>'institution_name', t.name)::text
+      FROM receipt r JOIN tenant t ON t.id = r.tenant_id WHERE r.verification_token = p_token
+    UNION ALL
+    SELECT 'document', d.doc_type::text, d.number::text, d.status::text, d.created_at::date,
+           coalesce(t.branding->>'institution_name', t.name)::text
+      FROM document_issue d JOIN tenant t ON t.id = d.tenant_id WHERE d.verification_token = p_token
+    LIMIT 1
+$$""",
+    "REVOKE ALL ON FUNCTION document_verify_lookup(text) FROM PUBLIC",
+    "GRANT EXECUTE ON FUNCTION document_verify_lookup(text) TO aakshara_app",
 ]
 DROP_SQL = [
+    "DROP FUNCTION IF EXISTS document_verify_lookup(text)",
     "DROP FUNCTION IF EXISTS payment_account_lookup(text, text)",
     "DROP TRIGGER IF EXISTS receipt_immutable ON receipt",
     "DROP FUNCTION IF EXISTS receipt_immutable() CASCADE",

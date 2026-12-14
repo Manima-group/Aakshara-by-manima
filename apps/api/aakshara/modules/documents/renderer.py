@@ -40,10 +40,13 @@ def _font_name() -> str:
     global _font
     if _font is None:
         _font = DEFAULT_FONT
-        for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",):
+        # Noto Sans preferred (Indic-ready family); DejaVu fallback; Helvetica (Latin-1 only) as last resort.
+        # Limitation: reportlab does not shape complex scripts (Telugu/Hindi conjuncts) - documented in contracts.
+        for name, path in (("NotoSans", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"),
+                           ("DejaVuSans", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")):
             if os.path.exists(path):
-                pdfmetrics.registerFont(TTFont("DejaVuSans", path))
-                _font = "DejaVuSans"
+                pdfmetrics.registerFont(TTFont(name, path))
+                _font = name
                 break
     return _font
 
