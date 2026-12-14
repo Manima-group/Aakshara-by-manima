@@ -15,7 +15,8 @@ Evidence was produced on 2026-12-14 in the development sandbox (4 vCPU, shared).
 | Workspace column contract (UI columns ⊆ API fields) | `python scripts/qa/check_workspace_columns.py --tenant <t>` | Pass for school-a, school-b, college-c (lists without seeded rows are not checked) |
 | Mobile | `npx tsc --noEmit`, `npm audit` | Clean |
 | Generated docs drift | `scripts/docs/generate.py --check` | Up to date |
-| CI `ci` and `security` workflows | GitHub Actions | Green at `49aecf0`; this checkpoint's run is linked in the delivery note |
+| CI `ci` and `security` workflows | GitHub Actions | All jobs green at `fce7ff7` (ci 49393560453, security 49393560352) |
+| Fresh checkout (README steps, clean clone) | see `docs/evidence/fresh-checkout.md` | Compose healthy; e2e 13 passed; API 185 passed |
 
 ## Acceptance T-01..T-12 (V4-36)
 

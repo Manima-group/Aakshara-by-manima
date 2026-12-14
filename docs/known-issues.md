@@ -24,7 +24,7 @@ This is the honest state of `develop/aakshara-v4`. **Full delivery is not declar
 
 | Gate | State |
 |---|---|
-| Fresh setup works from documented commands | See `docs/test-report.md` (fresh-checkout run) |
+| Fresh setup works from documented commands | Verified at fce7ff7 (`docs/evidence/fresh-checkout.md`) |
 | Critical acceptance tests T-01..T-12 pass | Automated evidence passes (see test report). T-12 rollback is a mechanism rehearsal only |
 | No cross-tenant leak | SEC-01/SEC-09 suites pass |
 | Financial journals reconcile | Finance suite passes (journals balance, single receipt per collection, settlement variance to suspense) |

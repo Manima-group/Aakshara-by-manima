@@ -38,6 +38,8 @@ Services: `postgres`, `redis`, `migrate` (Alembic upgrade + demo seed when `SEED
 - API: http://localhost:8000/api/v1. OpenAPI is in `docs/openapi/openapi.json`. Interactive docs are disabled in production.
 - Health: `/health/live`, `/health/ready`.
 
+Database role passwords are applied only when the Postgres volume is first created. If you change `OWNER_DB_PASSWORD` or `APP_DB_PASSWORD` later, or reuse a volume from another checkout, `migrate` fails with `password authentication failed`. To fix it, run `docker compose down -v`, which **deletes local data**, or start under another project name with `docker compose -p <name> up …`.
+
 Behind a TLS-inspecting proxy, set `EXTRA_CA_FILE` and, if needed, `BUILD_NETWORK=host` (see `.env.example`).
 
 ## Demo accounts (synthetic, development only)
