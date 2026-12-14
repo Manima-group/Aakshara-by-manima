@@ -124,7 +124,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
     "studio": {
         "form": ("read", "author", "publish", "respond"),
         "field": ("read", "administer"),
-        "workflow": ("read", "author", "publish", "decide"),
+        "workflow": ("read", "author", "publish", "decide", "start"),
         "automation": ("read", "author", "publish"),
         "report": ("read", "author", "run", "export"),
         "dashboard": ("read", "author", "publish"),
@@ -223,6 +223,17 @@ TENANT_ROLES: dict[str, list[str]] = {
                 "career.placement.apply", "career.placement.read", "finance.invoice.read", "documents.receipt.read",
                 "connect.ticket.create", "connect.ticket.read", "studio.form.respond", "exams.revaluation.request"],
 }
+# W5 (Studio) appended grants
+for _role, _extra in {
+    "faculty": ["studio.workflow.start", "studio.dashboard.read"],
+    "principal": ["studio.workflow.start", "studio.workflow.read"],
+    "campus_admin": ["studio.workflow.start"],
+    "hod": ["studio.workflow.start", "studio.dashboard.read"],
+    "guardian": ["studio.workflow.start"],
+    "student": ["studio.workflow.start"],
+    "accountant": ["studio.dashboard.read"],
+}.items():
+    TENANT_ROLES[_role] = [*TENANT_ROLES[_role], *_extra]
 PRIVILEGED_TENANT_ROLES = {"institution_owner", "principal", "accountant", "exam_controller", "payroll",
                            "migration_admin", "campus_admin"}
 SELF_SERVICE_ROLES = {"guardian", "student"}
