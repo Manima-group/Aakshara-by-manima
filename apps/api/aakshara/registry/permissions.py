@@ -135,6 +135,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "template": ("read", "administer"),
         "ticket": ("read", "create", "update", "administer"),
         "notice": ("read", "publish"),
+        "preference": ("read", "update"),
     },
     "ai": {"assistant": ("use", "administer")},
     "migration": {"project": ("read", "administer", "approve", "execute")},
@@ -231,6 +232,12 @@ TENANT_ROLES["principal"].append("regulatory.export.*")
 PRIVILEGED_TENANT_ROLES = {"institution_owner", "principal", "accountant", "exam_controller", "payroll",
                            "migration_admin", "campus_admin"}
 SELF_SERVICE_ROLES = {"guardian", "student"}
+
+# W3 (Learn/Connect/Kokila) append-only grants: self-service notice reading, own notification preferences,
+# parent Kokila FAQ (own child only, enforced in service via core.scope).
+for _r in ("guardian", "student", "faculty"):
+    TENANT_ROLES[_r] += ["connect.notice.read", "connect.preference.read", "connect.preference.update"]
+TENANT_ROLES["guardian"] += ["ai.assistant.use"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:
