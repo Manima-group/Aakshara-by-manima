@@ -1,0 +1,177 @@
+# Aakshara by Manima — local / evaluation stack.
+#   cp .env.example .env   (then set the passwords)
+#   docker compose up -d --build
+#   web http://localhost:3000   api http://localhost:8000 (health: /health/ready)
+# Optional profiles: `--profile s3` (MinIO private bucket), `--profile scan` (ClamAV malware scanning).
+# Synthetic demo data only. Live payments/messaging/student data need Manima approval and real secrets from the
+# approved secret store (never this file or .env in git).
+name: aakshara
+
+x-api-env: &api-env
+  AAKSHARA_ENV: ${AAKSHARA_ENV:-development}
+  AAKSHARA_DATABASE_URL: postgresql+psycopg://aakshara_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD}@postgres:5432/aakshara
+  AAKSHARA_DATABASE_OWNER_URL: postgresql+psycopg://aakshara_owner:${OWNER_DB_PASSWORD:?set OWNER_DB_PASSWORD}@postgres:5432/aakshara
+  AAKSHARA_REDIS_URL: redis://redis:6379/0
+  AAKSHARA_SECRET_KEY: ${AAKSHARA_SECRET_KEY:?set AAKSHARA_SECRET_KEY}
+  AAKSHARA_CORS_ORIGINS: ${AAKSHARA_CORS_ORIGINS:-["http://localhost:3000"]}
+  AAKSHARA_PUBLIC_BASE_URL: ${AAKSHARA_PUBLIC_BASE_URL:-http://localhost:3000}
+  AAKSHARA_API_BASE_URL: ${AAKSHARA_API_BASE_URL:-http://localhost:8000}
+  AAKSHARA_HTTPS_ONLY: ${AAKSHARA_HTTPS_ONLY:-false}
+  AAKSHARA_TRUSTED_HOSTS: ${AAKSHARA_TRUSTED_HOSTS:-["localhost","127.0.0.1","api"]}
+  AAKSHARA_RATE_LIMIT_BACKEND: redis
+  AAKSHARA_CELERY_EAGER: "false"
+  AAKSHARA_STORAGE_BACKEND: ${AAKSHARA_STORAGE_BACKEND:-local}
+  AAKSHARA_S3_ENDPOINT_URL: ${AAKSHARA_S3_ENDPOINT_URL:-http://minio:9000}
+  AAKSHARA_S3_BUCKET: ${AAKSHARA_S3_BUCKET:-aakshara-private}
+  AAKSHARA_S3_ACCESS_KEY: ${MINIO_ROOT_USER:-}
+  AAKSHARA_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-}
+  AAKSHARA_CAPTCHA_PROVIDER: ${AAKSHARA_CAPTCHA_PROVIDER:-sandbox}
+  AAKSHARA_CAPTCHA_SECRET: ${AAKSHARA_CAPTCHA_SECRET:-}
+  AAKSHARA_MALWARE_SCANNER: ${AAKSHARA_MALWARE_SCANNER:-sandbox}
+  AAKSHARA_CLAMAV_HOST: clamav
+
+x-api-image: &api-image
+  image: aakshara-api:${AAKSHARA_VERSION:-local}
+  build:
+    context: ./apps/api
+    network: ${BUILD_NETWORK:-default}
+    secrets: [extra_ca]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      OWNER_DB_PASSWORD: ${OWNER_DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/00-roles.sql:/docker-entrypoint-initdb.d/00-roles.sql:ro
+      - ./infra/db/01-role-passwords.sh:/docker-entrypoint-initdb.d/01-role-passwords.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aakshara"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *api-image
+    environment:
+      <<: *api-env
+      SEED_DEMO: ${SEED_DEMO:-true}
+    command: ["sh", "-c", "alembic upgrade head && if [ \"$$SEED_DEMO\" = \"true\" ]; then python -m aakshara.seed; fi"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    <<: *api-image
+    environment: *api-env
+    ports: ["${API_PORT:-8000}:8000"]
+    volumes: [storage:/var/lib/aakshara/storage]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+
+  worker:
+    <<: *api-image
+    environment: *api-env
+    command: ["celery", "-A", "aakshara.workers.celery_app:app", "worker", "-l", "info", "--concurrency", "2"]
+    volumes: [storage:/var/lib/aakshara/storage]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A aakshara.workers.celery_app:app inspect ping -d celery@$$HOSTNAME --timeout 5 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+
+  scheduler:
+    <<: *api-image
+    environment: *api-env
+    command: ["celery", "-A", "aakshara.workers.celery_app:app", "beat", "-l", "info", "-s", "/tmp/celerybeat-schedule"]
+    healthcheck: {disable: true}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+
+  web:
+    image: aakshara-web:${AAKSHARA_VERSION:-local}
+    build:
+      context: ./apps/web
+      network: ${BUILD_NETWORK:-default}
+      args:
+        API_ORIGIN: http://api:8000
+      secrets: [extra_ca]
+    environment:
+      AAKSHARA_HTTPS: ${AAKSHARA_HTTPS_ONLY:-false}
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+
+  minio:
+    profiles: [s3]
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    volumes: [miniodata:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio-init:
+    profiles: [s3]
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      minio: {condition: service_healthy}
+    entrypoint: ["/bin/sh", "-c"]
+    # Private bucket: no anonymous policy is ever set; the API hands out short-lived presigned URLs (SEC-13).
+    command:
+      - >
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb --ignore-existing local/${AAKSHARA_S3_BUCKET:-aakshara-private} &&
+        mc anonymous set none local/${AAKSHARA_S3_BUCKET:-aakshara-private}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+
+  clamav:
+    profiles: [scan]
+    image: clamav/clamav:1.4
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+
+secrets:
+  extra_ca:
+    file: ${EXTRA_CA_FILE:-./infra/compose/no-extra-ca.pem}
+
+volumes:
+  pgdata:
+  redisdata:
+  storage:
+  miniodata:

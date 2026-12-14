@@ -4,6 +4,8 @@ const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:8000";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Container builds set NEXT_OUTPUT=standalone (node server.js); local dev/CI keep `next start`.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   poweredByHeader: false,
   // Same-origin API: browser talks to /api/v1 on the web origin; cookies stay first-party.
   async rewrites() {
