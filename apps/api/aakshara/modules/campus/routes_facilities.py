@@ -10,13 +10,21 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from ...core.access import Ctx, access
-from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
+from ...core.errors import Conflict, NotFound, Unprocessable
 from ...core.outbox import emit
 from ...core.scope import campus_allowed, get_student
 from ...core.text import clean_plain
 from .common import aware, get_or_404, insert_or_conflict, now
-from .models import (CampusEvent, Club, ClubMember, EventRegistration, FacilityBooking, FacilityResource, LostItem,
-                     MaintenanceTicket)
+from .models import (
+    CampusEvent,
+    Club,
+    ClubMember,
+    EventRegistration,
+    FacilityBooking,
+    FacilityResource,
+    LostItem,
+    MaintenanceTicket,
+)
 
 router = APIRouter(prefix="/api/v1/campus", tags=["campus-facilities"])
 SLA_HOURS = {"p1": 4, "p2": 24, "p3": 72, "p4": 168}
@@ -368,8 +376,6 @@ def verify_claim(item_id: uuid.UUID, body: VerifyIn, ctx: Ctx = access("campus.l
     it = get_or_404(ctx, LostItem, item_id, "Item", lock=True)
     if it.status != "claimed":
         raise Conflict("No pending claim", code="no_claim")
-    if it.created_by == ctx.user_id and False:
-        raise Forbidden("Not allowed")
     if body.verified:
         it.status, it.verified_by = "verified", ctx.user_id
     else:

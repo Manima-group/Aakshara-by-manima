@@ -13,8 +13,17 @@ from ...core.errors import Conflict, NotFound, Unprocessable
 from ...core.scope import campus_allowed, get_student, student_scope
 from ...core.text import clean_plain
 from ..students.models import Student
-from .common import aware, get_or_404, insert_or_conflict, now, sid
-from .models import BoardingEvent, Driver, GpsPing, TransportAllocation, TransportRoute, TransportStop, Trip, Vehicle
+from .common import aware, get_or_404, insert_or_conflict, now, sid, staff_only
+from .models import (
+    BoardingEvent,
+    Driver,
+    GpsPing,
+    TransportAllocation,
+    TransportRoute,
+    TransportStop,
+    Trip,
+    Vehicle,
+)
 
 router = APIRouter(prefix="/api/v1/campus/transport", tags=["campus-transport"])
 T = "campus.transport"
@@ -150,6 +159,7 @@ def create_route(body: RouteIn, ctx: Ctx = access(T, "campus.transport.administe
 
 @router.get("/routes")
 def list_routes(ctx: Ctx = access(T, "campus.transport.read", self_service_ok=False)):
+    staff_only(ctx)
     rs = ctx.db.scalars(select(TransportRoute).order_by(TransportRoute.code))
     return [route_out(ctx, r) for r in rs if campus_allowed(ctx, r.campus_id)]
 

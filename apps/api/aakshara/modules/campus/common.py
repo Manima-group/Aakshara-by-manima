@@ -52,3 +52,14 @@ def sid(v) -> str | None:
 def aware(dt: datetime) -> datetime:
     """Treat naive timestamps from devices as UTC."""
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def staff_only(ctx: Ctx) -> None:
+    """Operational lists (fleet, occupancy) are not for guardian/student self-service sessions.
+    core.access.access(self_service_ok=False) is accepted but not enforced by core, so enforce it here."""
+    from ...core.errors import Forbidden
+    from ...registry.permissions import SELF_SERVICE_ROLES
+
+    roles = set(ctx.principal.roles or [])
+    if roles and roles <= SELF_SERVICE_ROLES:
+        raise Forbidden("Not available in the self-service portal", code="self_service_forbidden")

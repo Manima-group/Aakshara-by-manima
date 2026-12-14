@@ -1,6 +1,6 @@
 """SEC-02: every route declares an access policy; public/webhook routes are an approved allowlist."""
 from aakshara.core.access import route_policy
-from aakshara.main import assert_route_policies
+from aakshara.main import assert_route_policies, iter_routes
 
 APPROVED_PUBLIC = {
     "/health/live", "/health/ready", "/api/v1/auth/login", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset",
@@ -18,12 +18,15 @@ def test_all_routes_have_policy(app):
 
 def test_public_routes_are_explicitly_approved(app):
     public, hooks = set(), set()
-    for r in app.routes:
+    n = 0
+    for r in iter_routes(app.routes):
+        n += 1
         pol = route_policy(r) if hasattr(r, "dependant") else None
         if pol and pol["kind"] == "public":
             public.add(r.path)
         if pol and pol["kind"] == "webhook":
             hooks.add(r.path)
+    assert n > 50, "route walker must see nested routers"
     assert public <= APPROVED_PUBLIC, public - APPROVED_PUBLIC
     assert hooks <= APPROVED_WEBHOOKS, hooks - APPROVED_WEBHOOKS
 

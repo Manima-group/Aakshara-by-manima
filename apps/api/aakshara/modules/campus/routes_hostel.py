@@ -14,9 +14,16 @@ from ...core.outbox import emit
 from ...core.scope import get_student, student_scope
 from ...core.text import clean_plain
 from ..students.models import Student
-from .common import get_or_404, insert_or_conflict, now
-from .models import (BedAllocation, HostelBed, HostelLeave, HostelNightAttendance, HostelRoom, MessPlan,
-                     MessSubscription)
+from .common import get_or_404, insert_or_conflict, now, staff_only
+from .models import (
+    BedAllocation,
+    HostelBed,
+    HostelLeave,
+    HostelNightAttendance,
+    HostelRoom,
+    MessPlan,
+    MessSubscription,
+)
 
 router = APIRouter(prefix="/api/v1/campus/hostel", tags=["campus-hostel"])
 H = "campus.hostel"
@@ -89,6 +96,7 @@ def add_room(body: RoomIn, ctx: Ctx = access(H, "campus.hostel.administer")):
 
 @router.get("/occupancy")
 def occupancy(ctx: Ctx = access(H, "campus.hostel.read", self_service_ok=False)):
+    staff_only(ctx)
     rows = ctx.db.execute(select(HostelRoom, HostelBed).join(HostelBed, HostelBed.room_id == HostelRoom.id)
                           .order_by(HostelRoom.building, HostelRoom.code, HostelBed.code))
     return [{"bed_id": str(b.id), "building": r.building, "room": r.code, "bed": b.code, "status": b.status,

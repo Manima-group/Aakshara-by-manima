@@ -467,3 +467,20 @@ class LostItem(TenantModel):
     claim_details: Mapped[str | None] = mapped_column(Text)
     verified_by: Mapped[uuid.UUID | None]
     collected_at: Mapped[datetime | None]
+
+
+# ---------------- Actor stamping ----------------
+# Campus rows are created without an explicit created_by; maker-checker rules (procurement approval,
+# bill approval, hostel leave, booking cancellation) depend on it, so stamp it from the request context.
+from sqlalchemy import event as _event  # noqa: E402
+from sqlalchemy.orm import Session as _Session  # noqa: E402
+
+
+@_event.listens_for(_Session, "before_flush")
+def _stamp_campus_created_by(session, _flush_ctx, _instances):
+    uid = session.info.get("user_id")
+    if uid is None:
+        return
+    for obj in session.new:
+        if type(obj).__module__ == __name__ and getattr(obj, "created_by", None) is None:
+            obj.created_by = uid

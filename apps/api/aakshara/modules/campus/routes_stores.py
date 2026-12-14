@@ -14,8 +14,17 @@ from ...core.outbox import emit
 from ...core.scope import get_student
 from ...core.text import clean_plain
 from .common import get_or_404, insert_or_conflict
-from .models import (GoodsReceipt, InventoryItem, PosOrder, PurchaseOrder, PurchaseRequest, Quotation, StockMovement,
-                     SupplierBill, Vendor)
+from .models import (
+    GoodsReceipt,
+    InventoryItem,
+    PosOrder,
+    PurchaseOrder,
+    PurchaseRequest,
+    Quotation,
+    StockMovement,
+    SupplierBill,
+    Vendor,
+)
 
 router = APIRouter(prefix="/api/v1/campus", tags=["campus-stores"])
 INV = "campus.inventory"

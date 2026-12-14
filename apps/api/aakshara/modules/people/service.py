@@ -9,7 +9,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ...core.errors import Unprocessable
-from .models import Employee, PayrollAccessLog, PayrollLine, PayrollRun, SalaryStructureVersion, StaffAttendance, StatutoryRule
+from .models import (
+    Employee,
+    PayrollAccessLog,
+    PayrollLine,
+    PayrollRun,
+    SalaryStructureVersion,
+    StaffAttendance,
+    StatutoryRule,
+)
 
 
 def period_bounds(period: str) -> tuple[date, date, int]:
@@ -32,9 +40,10 @@ def current_structure(db: Session, employee_id: uuid.UUID, on: date) -> SalarySt
         .order_by(SalaryStructureVersion.effective_from.desc(), SalaryStructureVersion.version_no.desc())).first()
 
 
-def active_rules(db: Session, on: date) -> list[StatutoryRule]:
+def active_rules(db: Session, on: date, tenant_id: uuid.UUID) -> list[StatutoryRule]:
     out: dict[str, StatutoryRule] = {}
-    for r in db.scalars(select(StatutoryRule).where(StatutoryRule.active.is_(True), StatutoryRule.effective_from <= on)
+    for r in db.scalars(select(StatutoryRule).where(StatutoryRule.tenant_id == tenant_id, StatutoryRule.active.is_(True),
+                                                    StatutoryRule.effective_from <= on)
                         .order_by(StatutoryRule.code, StatutoryRule.version_no)):
         out[r.code] = r  # latest version wins
     return list(out.values())
@@ -85,9 +94,9 @@ def build_run(db: Session, tenant_id: uuid.UUID, period: str, actor: uuid.UUID) 
     run = PayrollRun(tenant_id=tenant_id, period=period, created_by=actor, status="draft")
     db.add(run)
     db.flush()  # partial unique index rejects a second non-cancelled run for the period
-    rules = active_rules(db, end)
+    rules = active_rules(db, end, tenant_id)
     warnings = sorted({f"statutory_rule_unverified:{r.code}" for r in rules if not r.verified})
-    emps = db.scalars(select(Employee).where(Employee.join_date <= end,
+    emps = db.scalars(select(Employee).where(Employee.tenant_id == tenant_id, Employee.join_date <= end,
                                              (Employee.exit_date.is_(None)) | (Employee.exit_date >= start),
                                              Employee.status != "onboarding"))
     for emp in emps:
