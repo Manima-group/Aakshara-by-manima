@@ -139,6 +139,8 @@ def test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover(login, owner
     assert obs == {"legacy_school_erp_csv:LSE-1001": 1250000, "legacy_school_erp_csv:LSE-1002": 125000,
                    "legacy_school_erp_csv:LSE-1006": 275050}
     evs = list(owner_db.scalars(select(OutboxEvent).where(OutboxEvent.tenant_id == tid, OutboxEvent.topic == "migration.opening_balance")))
+    # other suites may emit opening balances for this tenant; scope to this project's source refs
+    evs = [e for e in evs if str(e.payload.get("source_ref", "")).startswith("legacy_school_erp_csv:LSE-")]
     assert len(evs) == 3
     assert set(evs[0].payload) == {"student_id", "fee_head_code", "amount_minor", "currency", "source_ref"}
     assert {e.payload["fee_head_code"] for e in evs} == {"OPENING_BAL"}

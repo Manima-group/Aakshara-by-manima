@@ -27,6 +27,7 @@ from ..registry.permissions import (
     PERMISSION_SET,
     PRIVILEGED_PLATFORM_ROLES,
     PRIVILEGED_TENANT_ROLES,
+    SELF_SERVICE_ROLES,
     permissions_for,
 )
 from ..security import ratelimit
@@ -225,6 +226,8 @@ def access(feature: str | None, permission: str, *, history: bool = False, live_
             raise Forbidden("Multi-factor verification required", code="mfa_required")
         if permission not in p.permissions:
             raise Forbidden("You do not have permission for this action", code="permission_denied")
+        if not self_service_ok and p.roles and set(p.roles) <= SELF_SERVICE_ROLES:
+            raise Forbidden("Staff access required", code="permission_denied")
         if rate is not None:
             ratelimit.check(rate, f"{p.tenant_id}")
         ratelimit.check(ratelimit.API_USER, str(p.user_id))
