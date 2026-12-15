@@ -39,6 +39,7 @@ GET,/api/v1/academics/sections,tenant,academics.structure,academics.structure.re
 POST,/api/v1/academics/sections,tenant,academics.structure,academics.structure.administer,
 GET,/api/v1/academics/structure,tenant,academics.structure,academics.structure.read,
 POST,/api/v1/academics/subjects,tenant,academics.structure,academics.structure.administer,
+GET,/api/v1/academics/teaching-assignments,tenant,academics.structure,academics.structure.read,
 POST,/api/v1/academics/teaching-assignments,tenant,academics.structure,academics.structure.administer,
 GET,/api/v1/academics/teaching-assignments/mine,tenant,academics.structure,academics.timetable.read,
 POST,/api/v1/academics/terms,tenant,academics.structure,academics.structure.administer,

@@ -11,6 +11,8 @@ from sqlalchemy import func, select
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.scope import campus_allowed, get_student
+from ..identity.models import User
+from ..tenancy.models import Membership
 from .models import (
     AcademicYear,
     CourseRegistration,
@@ -245,14 +247,48 @@ class SectionIn(BaseModel):
     class_teacher_user_id: uuid.UUID | None = None
 
 
+TEACHING_ROLES = {"faculty", "hod", "principal", "campus_admin", "exam_controller", "institution_owner"}
+
+
+def _active_member(ctx: Ctx, user_id: uuid.UUID) -> Membership:
+    m = ctx.db.scalar(select(Membership).where(Membership.tenant_id == ctx.tenant_id, Membership.user_id == user_id,
+                                               Membership.status == "active"))
+    if m is None:
+        raise Unprocessable("Choose an active staff member of this institution", code="teacher_not_member")
+    return m
+
+
 @router.post("/sections", status_code=201)
 def create_section(body: SectionIn, ctx: Ctx = access(F, "academics.structure.administer")):
     assert_year_editable(year_or_404(ctx, body.academic_year_id))
     if not campus_allowed(ctx, body.campus_id):
         raise Forbidden("Campus not in your scope", code="campus_not_allowed")
-    s = Section(tenant_id=ctx.tenant_id, **body.model_dump())
+    # A section belongs to exactly one grade (school) or one programme + semester (college).
+    if (body.grade_id is None) == (body.program_id is None):
+        raise Unprocessable("Choose a grade (school) or a programme (college) for the section", code="section_grade_or_program")
+    if body.grade_id and ctx.db.get(Grade, body.grade_id) is None:
+        raise NotFound("Grade not found")
+    if body.program_id:
+        prog = ctx.db.get(Program, body.program_id)
+        if prog is None:
+            raise NotFound("Programme not found")
+        if body.semester is None or not 1 <= body.semester <= prog.semesters:
+            raise Unprocessable(f"Choose a semester between 1 and {prog.semesters}", code="section_semester")
+    if body.class_teacher_user_id:
+        _active_member(ctx, body.class_teacher_user_id)
+    dup = ctx.db.scalar(select(Section.id).where(
+        Section.academic_year_id == body.academic_year_id, Section.campus_id == body.campus_id,
+        Section.grade_id.is_(None) if body.grade_id is None else Section.grade_id == body.grade_id,
+        Section.program_id.is_(None) if body.program_id is None else Section.program_id == body.program_id,
+        Section.semester.is_(None) if body.semester is None else Section.semester == body.semester,
+        Section.name == body.name.strip()))
+    if dup:
+        raise Conflict(f"Section {body.name.strip()} already exists for this year, campus and grade/programme",
+                       code="section_exists")
+    s = Section(tenant_id=ctx.tenant_id, **{**body.model_dump(), "name": body.name.strip()})
     ctx.db.add(s)
     ctx.db.flush()
+    ctx.audit("section.created", "section", s.id, after={"name": s.name, "academic_year_id": str(s.academic_year_id)})
     return {"id": str(s.id)}
 
 
@@ -290,10 +326,42 @@ class TAIn(BaseModel):
 
 @router.post("/teaching-assignments", status_code=201)
 def assign_teacher(body: TAIn, ctx: Ctx = access(F, "academics.structure.administer")):
+    sec = ctx.db.get(Section, body.section_id)
+    if sec is None or not campus_allowed(ctx, sec.campus_id):
+        raise NotFound("Section not found")
+    if sec.academic_year_id != body.academic_year_id:
+        raise Unprocessable("The section belongs to a different academic year", code="year_mismatch")
+    assert_year_editable(year_or_404(ctx, sec.academic_year_id))
+    sub = ctx.db.get(Subject, body.subject_id)
+    if sub is None:
+        raise NotFound("Subject not found")
+    if (sub.grade_id and sub.grade_id != sec.grade_id) or (sub.program_id and sub.program_id != sec.program_id):
+        raise Unprocessable("This subject is not taught in the section's grade or programme", code="subject_not_in_section")
+    m = _active_member(ctx, body.user_id)
+    if not set(m.roles or []) & TEACHING_ROLES:
+        raise Unprocessable("This staff member has no teaching role (for example Faculty)", code="teacher_role_required")
+    if ctx.db.scalar(select(TeachingAssignment.id).where(TeachingAssignment.section_id == sec.id,
+                                                        TeachingAssignment.subject_id == sub.id,
+                                                        TeachingAssignment.user_id == body.user_id)):
+        raise Conflict("This teacher is already assigned to that subject in this section", code="assignment_exists")
     ta = TeachingAssignment(tenant_id=ctx.tenant_id, **body.model_dump())
     ctx.db.add(ta)
     ctx.db.flush()
+    ctx.audit("teaching_assignment.created", "teaching_assignment", ta.id,
+              after={"section_id": str(sec.id), "subject_id": str(sub.id), "user_id": str(body.user_id)})
     return {"id": str(ta.id)}
+
+
+@router.get("/teaching-assignments")
+def list_assignments(section_id: uuid.UUID, ctx: Ctx = access(F, "academics.structure.read")):
+    sec = ctx.db.get(Section, section_id)
+    if sec is None or not campus_allowed(ctx, sec.campus_id):
+        raise NotFound("Section not found")
+    rows = ctx.db.execute(select(TeachingAssignment, Subject, User).join(Subject, Subject.id == TeachingAssignment.subject_id)
+                          .join(User, User.id == TeachingAssignment.user_id)
+                          .where(TeachingAssignment.section_id == sec.id).order_by(Subject.code))
+    return [{"id": str(t.id), "subject_id": str(sub.id), "subject": sub.name, "subject_code": sub.code,
+             "user_id": str(u.id), "teacher": u.full_name, "periods_per_week": t.periods_per_week} for t, sub, u in rows]
 
 
 @router.get("/teaching-assignments/mine")

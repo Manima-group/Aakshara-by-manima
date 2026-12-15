@@ -110,6 +110,10 @@ def install(app: FastAPI) -> None:
     async def _integrity(request: Request, exc: IntegrityError):
         log.warning("integrity_error request_id=%s constraint=%s", _rid(request),
                     getattr(getattr(exc.orig, "diag", None), "constraint_name", None))
+        state = getattr(exc.orig, "sqlstate", None)
+        if state in ("23514", "23502", "23503"):  # check / not-null / foreign key: the input is invalid, not a duplicate
+            return JSONResponse(_body(request, "invalid_reference", "Some required details are missing or invalid"),
+                                status_code=422)
         return JSONResponse(_body(request, "conflict", "The request conflicts with existing data"), status_code=409)
 
     @app.exception_handler(OperationalError)

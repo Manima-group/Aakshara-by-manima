@@ -52,7 +52,7 @@ def create_campus(body: CampusIn, ctx: Ctx = access(None, "tenancy.campus.create
 def members(ctx: Ctx = access(None, "tenancy.member.read")):
     rows = ctx.db.execute(select(Membership, User).join(User, User.id == Membership.user_id)
                           .where(Membership.tenant_id == ctx.tenant_id).order_by(User.full_name))
-    return [{"id": str(m.id), "name": u.full_name, "email": u.email, "roles": m.roles, "status": m.status,
+    return [{"id": str(m.id), "user_id": str(u.id), "name": u.full_name, "email": u.email, "roles": m.roles, "status": m.status,
              "campus_ids": m.campus_ids} for m, u in rows]
 
 

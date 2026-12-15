@@ -12023,6 +12023,45 @@
       }
     },
     "/api/v1/academics/teaching-assignments": {
+      "get": {
+        "operationId": "list_assignments_api_v1_academics_teaching_assignments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Section Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Assignments",
+        "tags": [
+          "academics"
+        ]
+      },
       "post": {
         "operationId": "assign_teacher_api_v1_academics_teaching_assignments_post",
         "requestBody": {
