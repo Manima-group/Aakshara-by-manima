@@ -40,15 +40,31 @@ export function useNav(): NavItem[] {
   }, [me, caps]);
 }
 
+const NAV_KEY = "aak.nav.collapsed";
+
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const nav = useNav();
   const path = usePathname();
   const { me } = useSession();
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // Remember closed groups across reloads (per browser; no server state). The shell renders only after the
+  // session loads on the client, so reading localStorage here cannot cause a hydration mismatch.
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try { return new Set(JSON.parse(localStorage.getItem(NAV_KEY) ?? "[]") as string[]); } catch { return new Set(); }
+  });
+  const toggle = (g: string) => {
+    const s = new Set(collapsed); if (s.has(g)) s.delete(g); else s.add(g); setCollapsed(s);
+    try { localStorage.setItem(NAV_KEY, JSON.stringify([...s])); } catch { /* ignore */ }
+  };
+  const isCurrent = (href: string) => path === href || (href !== "/app" && href !== "/platform" && path.startsWith(href + "/"));
   const groups = Array.from(new Set(nav.map((n) => n.group))).sort((a, b) => {
     const ia = GROUP_ORDER.indexOf(a), ib = GROUP_ORDER.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
+  const pinGroup = groups[0];  // Overview (Dashboard, Inbox) / Control Centre: always shown as plain links
+  const link = (n: NavItem, cls = "") => (
+    <li key={n.href}><Link href={n.href} className={cls || undefined} aria-current={isCurrent(n.href) ? "page" : undefined} onClick={onClose}>{n.label}</Link></li>
+  );
   return (
     <>
       <div className={`drawer-backdrop ${open ? "open" : ""}`} onClick={onClose} aria-hidden="true" />
@@ -62,28 +78,21 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           </span>
         </Link>
         <nav aria-label="Modules">
-          {groups.map((g) => {
-            const isCol = collapsed.has(g);
+          <ul className="nav-pinned">{nav.filter((n) => n.group === pinGroup).map((n) => link(n))}</ul>
+          {groups.filter((g) => g !== pinGroup).map((g) => {
+            const items = nav.filter((n) => n.group === g);
+            if (items.length === 1) return <ul className="nav-single" key={g}>{link(items[0])}</ul>;
+            const hasCurrent = items.some((n) => isCurrent(n.href));
+            const isOpen = hasCurrent || !collapsed.has(g);
             const id = `grp-${g.replace(/\W/g, "")}`;
             return (
-              <div className="nav-group" key={g}>
-                <button type="button" aria-expanded={!isCol} aria-controls={id} onClick={() => {
-                  const s = new Set(collapsed); if (isCol) s.delete(g); else s.add(g); setCollapsed(s);
-                }}>
-                  {g} <span aria-hidden="true">{isCol ? "+" : "−"}</span>
+              <div className={`nav-group${hasCurrent ? " has-current" : ""}`} key={g}>
+                <button type="button" aria-expanded={isOpen} aria-controls={id} disabled={hasCurrent}
+                  title={hasCurrent ? "Contains the page you are on" : undefined} onClick={() => toggle(g)}>
+                  <span>{g}{!isOpen && <span className="nav-count"> · {items.length}</span>}</span>
+                  <span aria-hidden="true" className="nav-chev">{isOpen ? "▾" : "▸"}</span>
                 </button>
-                {!isCol && (
-                  <ul id={id}>
-                    {nav.filter((n) => n.group === g).map((n) => {
-                      const current = path === n.href || (n.href !== "/app" && n.href !== "/platform" && path.startsWith(n.href + "/"));
-                      return (
-                        <li key={n.href}>
-                          <Link href={n.href} aria-current={current ? "page" : undefined} onClick={onClose}>{n.label}</Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                {isOpen && <ul id={id}>{items.map((n) => link(n))}</ul>}
               </div>
             );
           })}
