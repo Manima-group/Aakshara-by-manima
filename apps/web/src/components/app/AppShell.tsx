@@ -62,8 +62,13 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
   const pinGroup = groups[0];  // Overview (Dashboard, Inbox) / Control Centre: always shown as plain links
-  const link = (n: NavItem, cls = "") => (
-    <li key={n.href}><Link href={n.href} className={cls || undefined} aria-current={isCurrent(n.href) ? "page" : undefined} onClick={onClose}>{n.label}</Link></li>
+  // Parent-level rows (pinned links, single links, group headers) carry a letter icon; children are plain bulleted text.
+  const icon = (t: string) => <span className="nav-ico" aria-hidden="true">{t.slice(0, 1)}</span>;
+  const topLink = (n: NavItem) => (
+    <li key={n.href}><Link href={n.href} className="nav-top" aria-current={isCurrent(n.href) ? "page" : undefined} onClick={onClose}>{icon(n.label)}<span>{n.label}</span></Link></li>
+  );
+  const childLink = (n: NavItem) => (
+    <li key={n.href}><Link href={n.href} className="nav-child" aria-current={isCurrent(n.href) ? "page" : undefined} onClick={onClose}>{n.label}</Link></li>
   );
   return (
     <>
@@ -78,10 +83,10 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           </span>
         </Link>
         <nav aria-label="Modules">
-          <ul className="nav-pinned">{nav.filter((n) => n.group === pinGroup).map((n) => link(n))}</ul>
+          <ul className="nav-pinned">{nav.filter((n) => n.group === pinGroup).map(topLink)}</ul>
           {groups.filter((g) => g !== pinGroup).map((g) => {
             const items = nav.filter((n) => n.group === g);
-            if (items.length === 1) return <ul className="nav-single" key={g}>{link(items[0])}</ul>;
+            if (items.length === 1) return <ul className="nav-single" key={g}>{topLink(items[0])}</ul>;
             const hasCurrent = items.some((n) => isCurrent(n.href));
             const isOpen = hasCurrent || !collapsed.has(g);
             const id = `grp-${g.replace(/\W/g, "")}`;
@@ -89,10 +94,12 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
               <div className={`nav-group${hasCurrent ? " has-current" : ""}`} key={g}>
                 <button type="button" aria-expanded={isOpen} aria-controls={id} disabled={hasCurrent}
                   title={hasCurrent ? "Contains the page you are on" : undefined} onClick={() => toggle(g)}>
-                  <span>{g}{!isOpen && <span className="nav-count"> · {items.length}</span>}</span>
+                  {icon(g)}
+                  <span className="nav-parent-label">{g}</span>
+                  {!isOpen && <span className="nav-count">{items.length}</span>}
                   <span aria-hidden="true" className="nav-chev">{isOpen ? "▾" : "▸"}</span>
                 </button>
-                {isOpen && <ul id={id}>{items.map((n) => link(n))}</ul>}
+                {isOpen && <ul id={id} className="nav-children">{items.map(childLink)}</ul>}
               </div>
             );
           })}

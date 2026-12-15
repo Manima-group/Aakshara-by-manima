@@ -268,3 +268,25 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
 .nav-group ul a:hover { color: #1f2430; }
 .nav-group ul a[aria-current="page"] { color: #1f2430; font-weight: 700; }
 .nav-pinned a, .nav-single a { font-weight: 600; color: #1f2430; }
+
+/* Sidebar tree v3 — two clearly different levels.
+   PARENT rows (pinned, single links, group headers): 15px bold dark text, grey letter icon, group headers get a dropdown chevron.
+   CHILD rows: 14px regular grey text, indented under a rail, with a bullet; current page yellow. */
+.nav-ico { flex: none; width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; background: #eceef1; color: #3a3f4b; font: 800 12px var(--font-sans); letter-spacing: 0; text-transform: uppercase; }
+.sidebar nav a.nav-top { gap: 10px; font-size: 15px; font-weight: 700; color: #1f2430; min-height: 42px; padding: 8px 10px; }
+.sidebar nav a.nav-top[aria-current="page"] .nav-ico { background: #fff; }
+.nav-group > button { display: flex; gap: 10px; justify-content: flex-start; align-items: center; background: transparent; color: #1f2430;
+  font: 700 15px var(--font-sans); letter-spacing: 0; text-transform: none; border-radius: 10px; padding: 8px 10px; min-height: 42px; }
+.nav-group > button:hover:not(:disabled) { background: #fff3c4; }
+.nav-group.has-current > button { background: transparent; }
+.nav-group.has-current > button .nav-ico { background: var(--yellow); color: #1f2430; }
+.nav-parent-label { flex: 1; text-align: left; }
+.nav-count { flex: none; font: 700 11px var(--font-sans); color: #3a3f4b; background: #eceef1; border-radius: 999px; padding: 2px 8px; }
+.nav-chev { flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center; font-size: 11px; color: #3a3f4b; background: #f4f5f7; }
+.nav-group > button[aria-expanded="true"] .nav-chev { background: #eceef1; }
+.nav-group ul.nav-children { margin: 2px 0 6px 22px !important; padding-left: 12px !important; border-left: 2px solid #e3e5ea; }
+.sidebar nav a.nav-child { position: relative; font-size: 14px; font-weight: 400; color: #5a606c; min-height: 34px; padding: 6px 10px 6px 16px; }
+.sidebar nav a.nav-child::before { content: ""; position: absolute; left: 4px; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: #b4b9c2; transform: translateY(-50%); }
+.sidebar nav a.nav-child:hover { color: #1f2430; background: #fff3c4; }
+.sidebar nav a.nav-child[aria-current="page"] { color: #1f2430; font-weight: 700; background: var(--yellow); }
+.sidebar nav a.nav-child[aria-current="page"]::before { background: #1f2430; }
