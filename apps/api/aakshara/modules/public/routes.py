@@ -64,7 +64,8 @@ def demo_enquiry(body: DemoEnquiryIn, ctx: Ctx = public("public demo enquiry for
                    contact_phone=body.contact_phone, city=body.city, message=body.message,
                    consent_contact=body.consent_contact)
     ctx.db.add(lead)
-    record(ctx.db, action="public.demo_enquiry", target_type="crm_lead", target_id=None, request_id=ctx.request_id, ip=ctx.ip)
+    ctx.db.flush()  # assigns lead.id so the visitor gets a real reference
+    record(ctx.db, action="public.demo_enquiry", target_type="crm_lead", target_id=lead.id, request_id=ctx.request_id, ip=ctx.ip)
     return {"status": "received", "reference": str(lead.id)[:8].upper()}
 
 

@@ -133,6 +133,7 @@ CI (`.github/workflows/ci.yml`, `security.yml`) runs lint, typecheck, the migrat
 - Design: `docs/architecture.md`, `docs/TDD.md`, `docs/reference/erd.md`
 - Generated references: `docs/reference/` (features, permissions, routes, screens)
 - Evidence: `docs/test-report.md`, `docs/evidence/`
+- User manual with screenshots: `docs/manual/Aakshara-User-Manual.pdf`
 - Operations: `docs/runbooks/`. Training: `docs/training/`
 - Security: `docs/security/controls.md`, `docs/security/SEC-17-review.md`
 - Decisions and gaps: `docs/decisions.md`, `docs/integrations.md`, `docs/known-issues.md`

@@ -22,6 +22,8 @@ def test_demo_enquiry_requires_valid_captcha(app):
     assert r.status_code == 422 and r.json()["error"]["code"] == "captcha_failed"
     r = c.post("/api/v1/public/demo-enquiries", json={**ENQ, "captcha_token": "sandbox-pass"})
     assert r.status_code == 202
+    ref = r.json()["reference"]
+    assert len(ref) == 8 and ref != "NONE"  # visitor-facing reference comes from the stored lead id
 
 
 def test_demo_enquiry_rate_limited_and_sanitised(app):
