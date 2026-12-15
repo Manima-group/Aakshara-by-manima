@@ -257,3 +257,14 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
 .nav-chev { font-size: 12px; color: #6a707c; }
 .nav-group ul { margin-left: 10px !important; padding-left: 8px !important; border-left: 2px solid #eceef1; }
 .nav-group { margin: 6px 0 8px; }
+/* Parent vs child contrast: group headers are shaded grey bars with dark bold text; children are lighter, smaller,
+   indented under a rail. Plain (single) links and pinned links stay full-weight so they read as top level. */
+.nav-group > button { background: #f1f2f4; color: #1f2430; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; border-radius: 10px; padding: 8px 12px; min-height: 38px; }
+.nav-group > button:hover:not(:disabled) { background: #fff3c4; color: #1f2430; }
+.nav-group.has-current > button { background: #fff3c4; }
+.nav-group > button .nav-chev { color: #3a3f4b; }
+.nav-group ul { margin: 4px 0 0 14px !important; padding-left: 10px !important; border-left: 2px solid #e3e5ea; }
+.nav-group ul a { font-size: 14px; font-weight: 400; color: #4a505c; min-height: 36px; padding: 6px 12px; }
+.nav-group ul a:hover { color: #1f2430; }
+.nav-group ul a[aria-current="page"] { color: #1f2430; font-weight: 700; }
+.nav-pinned a, .nav-single a { font-weight: 600; color: #1f2430; }
