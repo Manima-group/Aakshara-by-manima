@@ -59,24 +59,71 @@ Manima Control Centre users: `owner@manima.example`, `operator@`, `approver@`, `
 ## Local development without Docker
 
 ```bash
-# API (needs PostgreSQL 16 + Redis running locally)
-cd apps/api && uv sync && uv run alembic upgrade head && uv run python -m aakshara.seed
-uv run uvicorn aakshara.main:app --reload
-uv run celery -A aakshara.workers.celery_app worker -B     # jobs: outbox dispatch, SLA sweeps, billing lifecycle
+# Run from the repository root. API (needs PostgreSQL 16 + Redis running locally):
+(cd apps/api && uv sync && uv run alembic upgrade head && uv run python -m aakshara.seed)
+(cd apps/api && uv run uvicorn aakshara.main:app --reload)                         # terminal 1
+(cd apps/api && uv run celery -A aakshara.workers.celery_app worker -B)            # terminal 2: outbox, SLA sweeps, billing
 
-# Web
-cd apps/web && npm ci && API_ORIGIN=http://localhost:8000 npm run dev
+# Web (terminal 3)
+(cd apps/web && npm ci && API_ORIGIN=http://localhost:8000 npm run dev)
 ```
 
 ## Tests and checks
 
+Run every block **from the repository root**. Each command enters its own directory in a subshell, so you can paste the blocks one after another.
+
+**1. API tests (real PostgreSQL 16 with RLS).** The suite creates a throwaway `aakshara_test` database and the `aakshara_owner` / `aakshara_app` roles itself, so it needs a PostgreSQL superuser login. Pick one option.
+
+Option A, disposable database in Docker (recommended, nothing to configure):
+
 ```bash
-cd apps/api && uv run pytest                 # unit + integration + security (real PostgreSQL with RLS)
-uv run ruff check . && uv run python scripts/export_openapi.py --check
-cd apps/web && npm run typecheck && npm run lint && WEB_ORIGIN=http://localhost:3000 npx playwright test
-uv run --project apps/api python scripts/docs/generate.py --check
-uv run --project apps/api python scripts/traceability/build.py --junit <api.xml> --junit <web.xml>
+eval "$(scripts/test-db.sh)"          # starts postgres:16 on 127.0.0.1:55432 and exports AAKSHARA_TEST_ADMIN_DSN
+(cd apps/api && uv sync && uv run pytest)
+scripts/test-db.sh stop               # when you are done
 ```
+
+Option B, your own local PostgreSQL 16 (replace `YOUR_PASSWORD`):
+
+```bash
+export AAKSHARA_TEST_ADMIN_DSN='postgresql://postgres:YOUR_PASSWORD@localhost:5432/postgres'
+(cd apps/api && uv sync && uv run pytest)
+```
+
+The test database is dropped and recreated on every run. Never point `AAKSHARA_TEST_ADMIN_DSN` at a server that holds real data. If `aakshara_owner` / `aakshara_app` already exist on that server with other passwords, set `AAKSHARA_TEST_OWNER_PASSWORD` and `AAKSHARA_TEST_APP_PASSWORD`.
+
+**2. API lint and OpenAPI drift:**
+
+```bash
+(cd apps/api && uv run ruff check . && uv run python scripts/export_openapi.py --check)
+```
+
+**3. Web typecheck and lint:**
+
+```bash
+(cd apps/web && npm ci && npm run typecheck && npm run lint)
+```
+
+**4. Web end-to-end tests (Playwright + axe).** These need the full stack running with demo data (`docker compose up -d --build --wait`, see above) and a Chromium for Playwright:
+
+```bash
+(cd apps/web && npx playwright install chromium && WEB_ORIGIN=http://localhost:3000 npx playwright test)
+```
+
+**5. Generated reference docs are up to date:**
+
+```bash
+uv run --project apps/api python scripts/docs/generate.py --check
+```
+
+**6. Rebuild the traceability matrix from fresh test results** (optional). This writes junit files to `test-results/` and then updates `docs/traceability.csv` and `docs/traceability-summary.md`:
+
+```bash
+(cd apps/api && uv run pytest --junitxml=../../test-results/api.xml)
+(cd apps/web && WEB_ORIGIN=http://localhost:3000 PLAYWRIGHT_JUNIT_OUTPUT_NAME=../../test-results/web.xml npx playwright test --reporter=list,junit)
+uv run --project apps/api python scripts/traceability/build.py --junit test-results/api.xml --junit test-results/web.xml
+```
+
+To rebuild it from the committed evidence instead, use `--junit docs/evidence/junit-api.xml --junit docs/evidence/junit-web.xml`.
 
 CI (`.github/workflows/ci.yml`, `security.yml`) runs lint, typecheck, the migration round trip, the route-policy gate (SEC-02), the full pytest suite, OpenAPI drift, web/mobile builds, Playwright with axe, a Compose smoke test, terraform fmt/validate, and pip-audit, npm audit, bandit, gitleaks, Trivy and an SBOM.
 
