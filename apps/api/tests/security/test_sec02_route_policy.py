@@ -3,7 +3,7 @@ from aakshara.core.access import route_policy
 from aakshara.main import assert_route_policies, iter_routes
 
 APPROVED_PUBLIC = {
-    "/health/live", "/health/ready", "/api/v1/auth/login", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset",
+    "/health/live", "/health/ready", "/api/v1/auth/login", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset", "/api/v1/auth/activate",
     "/api/v1/public/demo-enquiries", "/api/v1/files/blob", "/api/v1/public/sites/{slug}",
     "/api/v1/public/applications", "/api/v1/public/applications/{token}", "/api/v1/verify/{token}",
     "/api/v1/public/forms/{slug}/{form_key}", "/api/v1/public/forms/{slug}/{form_key}/submissions",

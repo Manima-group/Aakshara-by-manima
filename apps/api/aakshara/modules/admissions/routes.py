@@ -356,7 +356,19 @@ def application(app_id: uuid.UUID, ctx: Ctx = access(CRM, "admissions.applicatio
     d["documents"] = [{"id": str(x.id), "doc_type": x.doc_type, "ocr_status": x.ocr_status, "ocr_suggestions": x.ocr_suggestions,
                        "review_status": x.review_status} for x in ctx.db.scalars(
         select(ApplicationDocument).where(ApplicationDocument.application_id == a.id))]
-    d["offers"] = [{"id": str(o.id), "status": o.status} for o in ctx.db.scalars(select(Offer).where(Offer.application_id == a.id))]
+    d["offers"] = [{"id": str(o.id), "status": o.status, "created_by_me": o.created_by_user == ctx.user_id,
+                    "expires_at": o.expires_at.isoformat() if o.expires_at else None}
+                   for o in ctx.db.scalars(select(Offer).where(Offer.application_id == a.id).order_by(Offer.created_at))]
+    r = ctx.db.scalar(select(SeatReservation).where(SeatReservation.application_id == a.id,
+                                                    SeatReservation.status.in_(["held", "confirmed"])))
+    d["reservation"] = {"id": str(r.id), "status": r.status, "expires_at": r.expires_at.isoformat()} if r else None
+    pool = ctx.db.get(SeatPool, a.seat_pool_id)
+    d["seat_pool"] = {"id": str(pool.id), "academic_year_id": str(pool.academic_year_id), "campus_id": str(pool.campus_id),
+                      "grade_id": str(pool.grade_id) if pool.grade_id else None,
+                      "program_id": str(pool.program_id) if pool.program_id else None, "category": pool.category,
+                      "available": pool.capacity - pool.reserved - pool.filled} if pool else None
+    d["student_dob"] = a.student_dob
+    d["lead_id"] = str(a.lead_id) if a.lead_id else None
     return d
 
 
@@ -637,15 +649,31 @@ def cancel_application(app_id: uuid.UUID, body: CancelIn, ctx: Ctx = access(CRM,
 class ConvertIn(BaseModel):
     section_id: uuid.UUID
     admission_no: str = Field(pattern=r"^[A-Za-z0-9/_-]{1,40}$")
+    fee_template_version_id: uuid.UUID | None = None  # assess the student's fees in the same transaction
 
 
 @router.post("/admissions/applications/{app_id}/convert")
 def convert(app_id: uuid.UUID, body: ConvertIn, ctx: Ctx = access(CRM, "admissions.enrollment.create")):
     a = _app(ctx, app_id)
+    if body.fee_template_version_id and not ctx.principal.has("finance.invoice.create"):
+        raise Forbidden("Fee assessment needs the finance invoice permission", code="fee_permission_required")
     st, created = svc.convert(ctx.db, a, section_id=body.section_id, admission_no=body.admission_no, actor=ctx.user_id)
+    fees = None
+    if created and body.fee_template_version_id:
+        from ..finance import ops as fin_ops
+        from ..finance.models import FeeTemplateVersion
+
+        v = ctx.db.get(FeeTemplateVersion, body.fee_template_version_id)
+        if v is None:
+            raise NotFound("Fee template version not found")
+        fees = fin_ops.assess(ctx.db, v, [st.id], ctx.user_id)
     if created:
-        ctx.audit("application.converted", "adm_application", a.id, after={"student_id": str(st.id)})
-    return {"student_id": str(st.id), "created": created}
+        ctx.audit("application.converted", "adm_application", a.id,
+                  after={"student_id": str(st.id), "fee_template_version_id": str(body.fee_template_version_id or "")})
+    out = {"student_id": str(st.id), "created": created}
+    if body.fee_template_version_id:
+        out["fees"] = fees
+    return out
 
 
 _ = AcademicYear

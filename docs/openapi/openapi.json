@@ -36,6 +36,33 @@
         "title": "AckIn",
         "type": "object"
       },
+      "ActivateIn": {
+        "properties": {
+          "new_password": {
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "New Password",
+            "type": "string"
+          },
+          "tenant_slug": {
+            "pattern": "^[a-z0-9-]{3,60}$",
+            "title": "Tenant Slug",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 200,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_slug",
+          "token",
+          "new_password"
+        ],
+        "title": "ActivateIn",
+        "type": "object"
+      },
       "ActivityIn": {
         "properties": {
           "kind": {
@@ -1385,6 +1412,18 @@
             "pattern": "^[A-Za-z0-9/_-]{1,40}$",
             "title": "Admission No",
             "type": "string"
+          },
+          "fee_template_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Template Version Id"
           },
           "section_id": {
             "format": "uuid",
@@ -13858,6 +13897,46 @@
         "summary": "Tools",
         "tags": [
           "kokila"
+        ]
+      }
+    },
+    "/api/v1/auth/activate": {
+      "post": {
+        "description": "One-time guardian activation: set a password, activate the account and verify the guardian's student links.",
+        "operationId": "activate_api_v1_auth_activate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate",
+        "tags": [
+          "identity"
         ]
       }
     },
@@ -31324,6 +31403,58 @@
           }
         },
         "summary": "Add Guardian",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{student_id}/guardians/{guardian_id}/invite": {
+      "post": {
+        "description": "Send the guardian a one-time activation link (to the email on record). Using it sets a password and verifies\nevery link this guardian has in this institution: possession of the link proves the contact belongs to them.",
+        "operationId": "invite_guardian_api_v1_students__student_id__guardians__guardian_id__invite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "guardian_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Guardian Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Guardian",
         "tags": [
           "students"
         ]

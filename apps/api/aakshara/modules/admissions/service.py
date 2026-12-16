@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -117,6 +117,7 @@ def convert(db: Session, app: Application, *, section_id: uuid.UUID, admission_n
         raise Unprocessable("Section does not match the seat pool", code="section_mismatch")
     st = Student(tenant_id=app.tenant_id, campus_id=pool.campus_id, admission_no=admission_no,
                  first_name=app.student_first_name, last_name=app.student_last_name, source_application_id=app.id,
+                 date_of_birth=date.fromisoformat(app.student_dob) if app.student_dob else None,
                  is_adult=app.applicant_type == "adult", created_by=actor)
     db.add(st)
     db.flush()

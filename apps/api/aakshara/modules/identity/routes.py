@@ -218,6 +218,42 @@ def reset(body: ResetIn, ctx: Ctx = public("password reset", rate=ratelimit.RESE
     return {"ok": True}
 
 
+class ActivateIn(BaseModel):
+    tenant_slug: str = Field(pattern=r"^[a-z0-9-]{3,60}$")
+    token: str = Field(max_length=200)
+    new_password: str = Field(min_length=10, max_length=200)
+
+
+@router.post("/auth/activate")
+def activate(body: ActivateIn, ctx: Ctx = public("guardian account activation", rate=ratelimit.RESET_IP)):
+    """One-time guardian activation: set a password, activate the account and verify the guardian's student links."""
+    from ..students.models import Guardian, GuardianStudent
+
+    rec = ctx.db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash(body.token)))
+    now = datetime.now(UTC)
+    if not rec or rec.used_at or rec.expires_at.replace(tzinfo=UTC) < now:
+        raise Unprocessable("Activation link is invalid or expired. Ask the school to send a new one.", code="activation_invalid")
+    t = ctx.db.scalar(select(Tenant).where(Tenant.slug == body.tenant_slug))
+    if t is None:
+        raise Unprocessable("Activation link is invalid or expired. Ask the school to send a new one.", code="activation_invalid")
+    apply_context(ctx.db, tenant_id=t.id)
+    user = ctx.db.get(User, rec.user_id)
+    if not ctx.db.scalar(select(Membership.id).where(Membership.tenant_id == t.id, Membership.user_id == user.id)):
+        raise Unprocessable("Activation link is invalid or expired. Ask the school to send a new one.", code="activation_invalid")
+    user.password_hash = hash_password(body.new_password)
+    user.status = "active"
+    rec.used_at = now
+    verified = 0
+    for g in ctx.db.scalars(select(Guardian).where(Guardian.user_id == user.id)):
+        for link in ctx.db.scalars(select(GuardianStudent).where(GuardianStudent.guardian_id == g.id,
+                                                                 GuardianStudent.verified.is_(False))):
+            link.verified = True
+            verified += 1
+    record(ctx.db, action="auth.guardian_activated", target_type="user", target_id=user.id, request_id=ctx.request_id,
+           ip=ctx.ip, actor_user_id=user.id, tenant_id=t.id, after={"links_verified": verified})
+    return {"ok": True, "email": user.email, "links_verified": verified}
+
+
 @router.get("/me")
 def me(ctx: Ctx = authenticated(allow_unverified_mfa=True)):
     p = ctx.principal

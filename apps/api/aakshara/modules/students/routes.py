@@ -2,19 +2,22 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import or_, select
 
-from ...core.access import Ctx, access
+from ...config import get_settings
+from ...core.access import Ctx, access, new_token, token_hash
 from ...core.errors import Conflict, NotFound, Unprocessable
+from ...core.outbox import emit
 from ...core.pagination import paginate
 from ...core.scope import campus_allowed, get_student, mask_student, student_scope
 from ...core.text import clean_plain
 from ..academics.models import Enrollment, Grade, Program, Section
-from ..tenancy.models import Campus
+from ..identity.models import PasswordResetToken, User
+from ..tenancy.models import Campus, Membership, Tenant
 from .models import AuthorizedPickup, Guardian, GuardianStudent, Student, StudentEvent
 
 router = APIRouter(prefix="/api/v1/students", tags=["students"])
@@ -190,7 +193,60 @@ def guardians(student_id: uuid.UUID, ctx: Ctx = access("student.master", "studen
         out.append({"id": str(g.id), "full_name": g.full_name, "relationship": gs.relationship,
                     "phone": (g.phone[:2] + "******" + g.phone[-2:]) if g.phone else None,  # masked
                     "can_view": gs.can_view, "can_pay": gs.can_pay, "is_primary": gs.is_primary, "verified": gs.verified,
-                    "valid_to": gs.valid_to.isoformat() if gs.valid_to else None})
+                    "valid_to": gs.valid_to.isoformat() if gs.valid_to else None,
+                    "has_email": bool(g.email), "account": _account_state(ctx, g)})
+    return out
+
+
+def _account_state(ctx: Ctx, g: Guardian) -> str:
+    """none: no login yet; invited: activation link sent, not used; active: guardian can sign in."""
+    if g.user_id is None:
+        return "none"
+    u = ctx.db.get(User, g.user_id)
+    return "active" if u and u.status == "active" and u.password_hash else "invited"
+
+
+INVITE_DAYS = 7
+
+
+@router.post("/{student_id}/guardians/{guardian_id}/invite")
+def invite_guardian(student_id: uuid.UUID, guardian_id: uuid.UUID,
+                    ctx: Ctx = access("student.master", "students.guardian.create")):
+    """Send the guardian a one-time activation link (to the email on record). Using it sets a password and verifies
+    every link this guardian has in this institution: possession of the link proves the contact belongs to them."""
+    s = get_student(ctx, student_id)
+    link = ctx.db.scalar(select(GuardianStudent).where(GuardianStudent.student_id == s.id,
+                                                       GuardianStudent.guardian_id == guardian_id))
+    g = ctx.db.get(Guardian, guardian_id)
+    if link is None or g is None:
+        raise NotFound("Guardian not linked to this student")
+    if not g.email:
+        raise Unprocessable("Add an email address for this guardian before sending an activation link",
+                            code="guardian_email_required")
+    user = ctx.db.get(User, g.user_id) if g.user_id else ctx.db.scalar(select(User).where(User.email == g.email.lower()))
+    if user is None:
+        user = User(email=g.email.lower(), full_name=g.full_name, status="invited")
+        ctx.db.add(user)
+        ctx.db.flush()
+    if user.status == "active" and user.password_hash and link.verified:
+        raise Conflict("This guardian already has an active, verified account", code="guardian_already_active")
+    g.user_id = user.id
+    m = ctx.db.scalar(select(Membership).where(Membership.tenant_id == ctx.tenant_id, Membership.user_id == user.id))
+    if m is None:
+        ctx.db.add(Membership(tenant_id=ctx.tenant_id, user_id=user.id, roles=["guardian"]))
+    elif "guardian" not in (m.roles or []):
+        m.roles = [*(m.roles or []), "guardian"]
+    raw = new_token()
+    expires = datetime.now(UTC) + timedelta(days=INVITE_DAYS)
+    ctx.db.add(PasswordResetToken(user_id=user.id, token_hash=token_hash(raw), expires_at=expires))
+    tenant = ctx.db.get(Tenant, ctx.tenant_id)
+    url = f"{get_settings().public_base_url}/activate?t={tenant.slug}&token={raw}"
+    emit(ctx.db, "identity.guardian_invite", f"guardian-invite:{g.id}:{expires.isoformat()}",
+         {"user_id": str(user.id), "guardian_id": str(g.id), "student_id": str(s.id), "activation_url": url})
+    ctx.audit("guardian.invited", "student", s.id, after={"guardian_id": str(g.id), "expires_at": expires.isoformat()})
+    out = {"status": "invited", "email": g.email[:2] + "***" + g.email[g.email.index("@"):], "expires_at": expires.isoformat()}
+    if get_settings().env != "production":
+        out["activation_url"] = url  # sandbox delivery: shown to staff so the demo works without a mail provider
     return out
 
 

@@ -23,6 +23,13 @@ def _invite_mail(db: Session, tenant_id: uuid.UUID, payload: dict) -> None:
     SANDBOX_OUTBOX.append({"channel": "email", "template": "invitation", "user_id": payload["user_id"], "sandbox": True})
 
 
+@handler("identity.guardian_invite")
+def _guardian_invite_mail(db: Session, tenant_id: uuid.UUID, payload: dict) -> None:
+    # Sandbox delivery only; the live email provider is enabled after Manima approval (the link itself is not logged).
+    SANDBOX_OUTBOX.append({"channel": "email", "template": "guardian_activation", "user_id": payload["user_id"],
+                           "guardian_id": payload["guardian_id"], "sandbox": True})
+
+
 @handler("entitlements.changed")
 def _entitlements_changed(db: Session, tenant_id: uuid.UUID, payload: dict) -> None:
     from ..modules.entitlements.resolver import invalidate

@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { use, useState, type FormEvent } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
 import { ApprovalTimeline, ConfirmDialog, ErrorSummary, Field, PageHead, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
-import { formatDate, humanize } from "@/lib/format";
+import { formatDate, formatMinor, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { fieldErrors, useApi } from "@/lib/useApi";
 
@@ -15,7 +17,11 @@ type Student = {
   guardian_visibility?: string | null; enrollments?: { id: string; section: string; semester: number | null; roll_no: string | null; status: string }[];
 };
 type Ev = { kind: string; detail: Record<string, unknown> | null; reason: string | null; at: string };
-type Guardian = { id: string; full_name: string; relationship: string; phone: string | null; can_pay: boolean; is_primary: boolean; verified: boolean };
+type Guardian = { id: string; full_name: string; relationship: string; phone: string | null; can_pay: boolean; is_primary: boolean; verified: boolean; has_email?: boolean; account?: "none" | "invited" | "active" };
+type Att = { percentage: number | null; days: number; absences: string[]; records: { date: string; period: number; status: string }[] };
+type Bal = { assessed_minor: number; paid_minor: number; due_minor: number; overdue_minor: number; currency: string };
+type Inv = { id: string; number?: string; invoice_no?: string; total_minor: number; paid_minor: number; due_minor: number; due_date: string | null; status: string };
+type Res = { session_id: string; session: string; pct: number | null; sgpa: number | null; rank: number | null; passed: boolean; subjects: Record<string, { grade?: string; total?: number; max?: number; status?: string }> };
 type Pickup = { id: string; full_name: string; relation: string; active: boolean };
 
 const ACTIONS: Record<string, string[]> = {
@@ -30,15 +36,27 @@ function Detail({ id }: { id: string }) {
   const { caps } = useSession();
   const can = (p: string) => !!caps?.permissions.includes(p);
   const gateOn = caps?.features["campus.gate"]?.state === "enabled";
+  const on = (f: string) => caps?.features[f]?.state === "enabled";
+  const canAtt = on("academics.attendance") && can("academics.attendance.read");
+  const canFees = on("finance.fees") && can("finance.invoice.read");
+  const canRes = on("academics.exams") && can("exams.result.read");
   const s = useApi<Student>(`/students/${id}`);
-  const [tab, setTab] = useState("profile");
+  const att = useApi<Att>(canAtt ? `/academics/attendance/students/${id}` : null);
+  const bal = useApi<Bal>(canFees ? `/finance/students/${id}/balance` : null);
+  const res = useApi<Res[]>(canRes ? `/exams/students/${id}/results` : null);
+  const gl = useApi<Guardian[]>(can("students.guardian.read") ? `/students/${id}/guardians` : null);
+  const sp = useSearchParams();
+  const [tab, setTab] = useState(sp.get("tab") || "profile");
   if (s.loading && !s.data) return <LoadingState />;
   if (s.error) return <ApiErrorView error={s.error} onRetry={s.reload} />;
   const st = s.data!;
   const tabs = [
     { id: "profile", label: "Profile" },
-    { id: "timeline", label: "Timeline" },
     ...(can("students.guardian.read") ? [{ id: "guardians", label: "Guardians" }] : []),
+    ...(canAtt ? [{ id: "attendance", label: "Attendance" }] : []),
+    ...(canRes ? [{ id: "results", label: "Results" }] : []),
+    ...(canFees ? [{ id: "fees", label: "Fees" }] : []),
+    { id: "timeline", label: "Timeline" },
     ...(gateOn && can("campus.gate.read") ? [{ id: "pickups", label: "Authorised pickups" }] : []),
   ];
   return (
@@ -47,14 +65,82 @@ function Detail({ id }: { id: string }) {
         actions={can("students.student.transfer") ? <Lifecycle st={st} onDone={s.reload} /> : undefined}>
         <p className="muted">Admission no. {st.admission_no} · <StatusBadge status={st.status} /></p>
       </PageHead>
+      <div className="s360-kpis" aria-label="Student at a glance">
+        {canAtt && <Kpi label="Attendance" value={att.data?.percentage != null ? `${att.data.percentage}%` : "—"} note={att.data ? `${att.data.days} days, ${att.data.absences.length} absent` : undefined} warn={(att.data?.percentage ?? 100) < 75} onClick={() => setTab("attendance")} />}
+        {canRes && <Kpi label="Latest result" value={res.data?.length ? `${res.data[res.data.length - 1].pct ?? "—"}%` : "—"} note={res.data?.length ? res.data[res.data.length - 1].session : "No published results"} onClick={() => setTab("results")} />}
+        {canFees && <Kpi label="Fees due" value={bal.data ? formatMinor(bal.data.due_minor, bal.data.currency) : "—"} note={bal.data?.overdue_minor ? `${formatMinor(bal.data.overdue_minor, bal.data.currency)} overdue` : "Nothing overdue"} warn={!!bal.data?.overdue_minor} onClick={() => setTab("fees")} />}
+        {gl.data && <Kpi label="Parent portal" value={`${gl.data.filter((g) => g.account === "active").length}/${gl.data.length}`} note={gl.data.some((g) => g.account !== "active") ? "Some guardians not activated" : "All guardians active"} warn={gl.data.some((g) => g.account !== "active")} onClick={() => setTab("guardians")} />}
+        <Kpi label="Class" value={st.enrollments?.find((e) => e.status === "active")?.section ?? "—"} note={humanize(st.status)} onClick={() => setTab("profile")} />
+      </div>
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Student record sections" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="card">
         {tab === "profile" && <Profile st={st} canEdit={can("students.student.update")} onSaved={s.reload} />}
         {tab === "timeline" && <Timeline id={id} />}
-        {tab === "guardians" && <Guardians id={id} canAdd={can("students.guardian.create")} />}
+        {tab === "guardians" && <Guardians id={id} canAdd={can("students.guardian.create")} onChange={gl.reload} />}
+        {tab === "attendance" && <AttendanceTab a={att} />}
+        {tab === "results" && <ResultsTab r={res} />}
+        {tab === "fees" && <FeesTab id={id} bal={bal.data} />}
         {tab === "pickups" && <Pickups id={id} canEdit={can("students.guardian.update")} />}
       </div>
     </>
+  );
+}
+
+function Kpi({ label, value, note, warn, onClick }: { label: string; value: string; note?: string; warn?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={`s360-kpi${warn ? " warn" : ""}`} onClick={onClick} style={{ textAlign: "left", cursor: "pointer", font: "inherit" }}>
+      <div className="l">{label}</div><div className="v">{value}</div>{note && <div className="small muted">{note}</div>}
+    </button>
+  );
+}
+
+function AttendanceTab({ a }: { a: { data: Att | null; loading: boolean; error: unknown; reload: () => void } }) {
+  if (a.loading) return <LoadingState />;
+  if (a.error) return <ApiErrorView error={a.error} onRetry={a.reload} />;
+  if (!a.data?.records.length) return <EmptyState title="No attendance recorded yet" />;
+  return (
+    <div className="stack">
+      <p><strong>{a.data.percentage ?? "—"}%</strong> present over {a.data.days} school days. Absent on: {a.data.absences.length ? a.data.absences.map((d) => formatDate(`${d}T00:00:00`)).join(", ") : "none"}.</p>
+      <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Attendance records</caption>
+        <thead><tr><th scope="col">Date</th><th scope="col">Period</th><th scope="col">Status</th></tr></thead>
+        <tbody>{a.data.records.slice(0, 60).map((r, i) => <tr key={i}><td>{formatDate(`${r.date}T00:00:00`)}</td><td>{r.period === 0 ? "Daily" : r.period}</td><td><StatusBadge status={r.status} /></td></tr>)}</tbody>
+      </table></div>
+    </div>
+  );
+}
+
+function ResultsTab({ r }: { r: { data: Res[] | null; loading: boolean; error: unknown; reload: () => void } }) {
+  if (r.loading) return <LoadingState />;
+  if (r.error) return <ApiErrorView error={r.error} onRetry={r.reload} />;
+  if (!r.data?.length) return <EmptyState title="No published results yet" />;
+  return (
+    <div className="stack">
+      {r.data.map((x) => (
+        <section key={x.session_id} aria-label={x.session}>
+          <h3 className="h4">{x.session} · {x.pct ?? "—"}%{x.sgpa != null ? ` · SGPA ${x.sgpa}` : ""}{x.rank ? ` · Rank ${x.rank}` : ""} · <StatusBadge status={x.passed ? "passed" : "failed"} /></h3>
+          <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">{x.session} subjects</caption>
+            <thead><tr><th scope="col">Subject</th><th scope="col">Marks</th><th scope="col">Grade</th></tr></thead>
+            <tbody>{Object.entries(x.subjects).map(([k, v]) => <tr key={k}><td>{k}</td><td>{v.total ?? "—"}{v.max ? ` / ${v.max}` : ""}</td><td>{v.grade ?? "—"}</td></tr>)}</tbody>
+          </table></div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function FeesTab({ id, bal }: { id: string; bal: Bal | null }) {
+  const inv = useApi<{ items: Inv[] }>(`/finance/invoices?student_id=${id}`);
+  return (
+    <div className="stack">
+      {bal && <p>Assessed {formatMinor(bal.assessed_minor, bal.currency)} · Paid {formatMinor(bal.paid_minor, bal.currency)} · <strong>Due {formatMinor(bal.due_minor, bal.currency)}</strong>{bal.overdue_minor ? ` · ${formatMinor(bal.overdue_minor, bal.currency)} overdue` : ""}</p>}
+      {inv.loading ? <LoadingState /> : inv.error ? <ApiErrorView error={inv.error} onRetry={inv.reload} /> : !inv.data?.items.length ? <EmptyState title="No invoices" /> : (
+        <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Invoices</caption>
+          <thead><tr><th scope="col">Invoice</th><th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Due</th><th scope="col">Due date</th><th scope="col">Status</th></tr></thead>
+          <tbody>{inv.data.items.map((x) => <tr key={x.id}><td>{x.number ?? x.invoice_no ?? x.id.slice(0, 8)}</td><td>{formatMinor(x.total_minor)}</td><td>{formatMinor(x.paid_minor)}</td><td>{formatMinor(x.due_minor)}</td><td>{x.due_date ? formatDate(`${x.due_date}T00:00:00`) : "—"}</td><td><StatusBadge status={x.status} /></td></tr>)}</tbody>
+        </table></div>
+      )}
+      <p className="small"><Link href="/app/fees">Open Fees &amp; invoices</Link> to collect a payment at the counter.</p>
+    </div>
   );
 }
 
@@ -117,8 +203,17 @@ function Timeline({ id }: { id: string }) {
   return <ApprovalTimeline items={t.data.map((e) => ({ at: e.at, action: humanize(e.kind), reason: e.reason, outcome: e.detail && "to" in e.detail ? `Status → ${String(e.detail.to)}` : undefined }))} />;
 }
 
-function Guardians({ id, canAdd }: { id: string; canAdd: boolean }) {
+function Guardians({ id, canAdd, onChange }: { id: string; canAdd: boolean; onChange?: () => void }) {
   const g = useApi<Guardian[]>(`/students/${id}/guardians`);
+  const [invite, setInvite] = useState<{ name: string; email: string; expires_at: string; activation_url?: string } | null>(null);
+  const [invErr, setInvErr] = useState<unknown>(null);
+  async function sendInvite(x: Guardian) {
+    setInvErr(null); setInvite(null);
+    try {
+      const r = await api<{ email: string; expires_at: string; activation_url?: string }>(`/students/${id}/guardians/${x.id}/invite`, { body: {} });
+      setInvite({ name: x.full_name, ...r }); g.reload(); onChange?.();
+    } catch (e) { setInvErr(e); }
+  }
   const [f, setF] = useState({ full_name: "", relationship: "mother", phone: "", email: "", is_primary: false });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
@@ -144,10 +239,21 @@ function Guardians({ id, canAdd }: { id: string; canAdd: boolean }) {
   }
   return (
     <div className="stack">
+      {invErr ? <ApiErrorView error={invErr} /> : null}
+      {invite && (
+        <div role="status" className="card next-step">
+          <p><strong>Activation link sent to {invite.name}</strong> ({invite.email}). It works once and expires {formatDate(invite.expires_at)}.
+            When they set a password their link to this student becomes verified and they can sign in to the parent portal.</p>
+          {invite.activation_url && <p className="small">Sandbox (no email provider yet): give the parent this link — <a href={invite.activation_url}>{invite.activation_url}</a></p>}
+        </div>
+      )}
       {g.loading ? <LoadingState /> : g.error ? <ApiErrorView error={g.error} onRetry={g.reload} /> : !g.data?.length ? <EmptyState title="No guardians linked" /> : (
         <table className="table"><caption className="sr-only">Guardians</caption>
-          <thead><tr><th scope="col">Name</th><th scope="col">Relationship</th><th scope="col">Phone (masked)</th><th scope="col">Primary</th><th scope="col">Can pay</th><th scope="col">Verified</th></tr></thead>
-          <tbody>{g.data.map((x) => <tr key={x.id}><td>{x.full_name}</td><td>{humanize(x.relationship)}</td><td>{x.phone ?? "—"}</td><td>{x.is_primary ? "Yes" : "No"}</td><td>{x.can_pay ? "Yes" : "No"}</td><td><StatusBadge status={x.verified ? "verified" : "unverified"} /></td></tr>)}</tbody>
+          <thead><tr><th scope="col">Name</th><th scope="col">Relationship</th><th scope="col">Phone (masked)</th><th scope="col">Primary</th><th scope="col">Can pay</th><th scope="col">Verified</th><th scope="col">Parent portal</th></tr></thead>
+          <tbody>{g.data.map((x) => <tr key={x.id}><td>{x.full_name}</td><td>{humanize(x.relationship)}</td><td>{x.phone ?? "—"}</td><td>{x.is_primary ? "Yes" : "No"}</td><td>{x.can_pay ? "Yes" : "No"}</td><td><StatusBadge status={x.verified ? "verified" : "unverified"} /></td>
+            <td>{x.account === "active" ? <StatusBadge status="active" /> : canAdd ? (
+              <button type="button" className="btn btn-primary btn-sm" disabled={!x.has_email} title={x.has_email ? undefined : "Add an email for this guardian first"} onClick={() => sendInvite(x)}>
+                {x.account === "invited" ? "Resend activation link" : "Send activation link"}</button>) : <StatusBadge status={x.account ?? "none"} />}</td></tr>)}</tbody>
         </table>
       )}
       {canAdd && (

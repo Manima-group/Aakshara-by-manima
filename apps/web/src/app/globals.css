@@ -290,3 +290,20 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
 .sidebar nav a.nav-child:hover { color: #1f2430; background: #fff3c4; }
 .sidebar nav a.nav-child[aria-current="page"] { color: #1f2430; font-weight: 700; background: var(--yellow); }
 .sidebar nav a.nav-child[aria-current="page"]::before { background: #1f2430; }
+
+/* Admission journey stepper and next-step panel */
+.journey { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 8px 0 16px; }
+.journey li { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #f4f5f7; color: #5a606c; font-weight: 600; font-size: 14px; border: 1px solid #e3e5ea; }
+.journey li.done { background: #fff; color: #1f2430; border-color: #e8b923; }
+.journey li.now { background: var(--yellow); color: #1f2430; border-color: #e8b923; }
+.journey-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #fff; font-size: 12px; font-weight: 800; color: #1f2430; }
+.journey li.done .journey-dot { background: var(--yellow); }
+.next-step { border-color: #f0d27a; background: #fffdf3; }
+.dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+.dl dt { color: #5a606c; font-weight: 600; }
+.dl dd { margin: 0; color: #1f2430; }
+.s360-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 4px 0 16px; }
+.s360-kpi { background: #fff; border: 1px solid #e3e5ea; border-radius: 14px; padding: 14px 16px; }
+.s360-kpi .v { font-size: 24px; font-weight: 800; color: #1f2430; font-variant-numeric: tabular-nums; }
+.s360-kpi .l { font-size: 13px; color: #5a606c; font-weight: 600; }
+.s360-kpi.warn { border-color: #f0d27a; background: #fffdf3; }

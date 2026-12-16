@@ -39,7 +39,9 @@ web,/app/connect,Notices & messages,Connect,connect.email;connect.sms;connect.wh
 web,/app/helpdesk,Helpdesk,Connect,connect.helpdesk,connect.ticket.read,/connect/tickets,both,generic workspace
 web,/app/kokila,Kokila assistant,Connect,ai.kokila,ai.assistant.use,/ai/kokila/calls,both,generic workspace
 web,/,,Public,,,,both,dedicated page
+web,/activate,,Public,,,,both,dedicated page
 web,/app,,Institution,,,,both,dedicated page
+web,/app/admissions/[id],,Institution,,,,both,dedicated page
 web,/app/students/[id],,Institution,,,,both,dedicated page
 web,/app/students/new,,Institution,,,,both,dedicated page
 web,/apply/[slug],,Institution,,,,both,dedicated page
