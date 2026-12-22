@@ -8728,6 +8728,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/me/guardian-visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set My Guardian Visibility
+         * @description An adult student decides what linked guardians may see (V4-07.01.03): full, summary, or none. Minors cannot
+         *     change it; staff keep their normal access.
+         */
+        put: operations["set_my_guardian_visibility_api_v1_students_me_guardian_visibility_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/mine": {
         parameters: {
             query?: never;
@@ -12595,6 +12616,11 @@ export interface components {
         VersionIn: {
             /** Lines */
             lines: components["schemas"]["FeeLineIn"][];
+        };
+        /** VisibilityIn */
+        VisibilityIn: {
+            /** Policy */
+            policy: string;
         };
         /** VisitIn */
         VisitIn: {
@@ -31354,6 +31380,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_my_guardian_visibility_api_v1_students_me_guardian_visibility_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

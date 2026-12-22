@@ -104,3 +104,62 @@ def test_results_and_receipts_stay_readable_when_online_payments_are_off(login, 
         assert r.status_code == 403 and r.json()["error"]["code"] == "feature_not_enabled"
     finally:
         change("inherit")
+
+
+def test_adult_student_controls_guardian_visibility(login, owner_db):
+    """V4-07.01.03: an adult student can hide their records from linked guardians; a minor cannot change it."""
+    stu = login("student@college-c.example", mfa=False)
+    g = login("parent@college-c.example", mfa=False)
+    sid = str(owner_db.execute(text("SELECT s.id FROM student s JOIN app_user u ON u.id=s.user_id "
+                                    "WHERE u.email='student@college-c.example'")).scalar())
+    assert g.get(f"/api/v1/students/{sid}").status_code == 200
+    try:
+        assert stu.put("/api/v1/students/me/guardian-visibility", json={"policy": "none"}).json() == {"guardian_visibility": "none"}
+        for url in (f"/api/v1/students/{sid}", f"{A}/attendance/students/{sid}", f"/api/v1/exams/students/{sid}/results"):
+            assert g.get(url).status_code in (403, 404), url
+        assert login("principal@college-c.example").get(f"/api/v1/students/{sid}").status_code == 200  # staff unaffected
+        assert stu.get(f"/api/v1/students/{sid}").status_code == 200
+    finally:
+        stu.put("/api/v1/students/me/guardian-visibility", json={"policy": "summary"})
+    assert g.get(f"/api/v1/students/{sid}").status_code == 200
+    minor = login("student@school-a.example", mfa=False).put("/api/v1/students/me/guardian-visibility", json={"policy": "none"})
+    assert minor.status_code == 422 and minor.json()["error"]["code"] == "not_adult"
+
+
+def test_no_name_only_identity_matching(login):
+    """V4-07.01.04 / A-03.01.02: same child name with different verified contacts stays two leads."""
+    c = login("admissions@school-a.example")
+    base = {"source": "walk_in", "contact_name": "Same Name Parent", "student_name": "Aarav Kumar",
+            "consent_contact": True, "contact_verified": True}
+    a = c.post("/api/v1/admissions/leads", json={**base, "contact_phone": "+91 90000 11111"}).json()
+    b = c.post("/api/v1/admissions/leads", json={**base, "contact_phone": "+91 90000 22222"}).json()
+    assert a["duplicate"] is False and b["duplicate"] is False and a["id"] != b["id"]
+
+
+def test_exam_controller_is_distinct_from_teacher_and_cashier(login, owner_db):
+    """V4-09.04.03: cashiers and teachers cannot approve or publish results; the exam controller cannot collect fees."""
+    sess = str(owner_db.execute(text("SELECT e.id FROM exam_session e JOIN tenant t ON t.id=e.tenant_id "
+                                     "WHERE t.slug='school-a' LIMIT 1")).scalar())
+    for s in (login("cashier@school-a.example"), login("teacher@school-a.example", mfa=False)):
+        assert s.post(f"/api/v1/exams/sessions/{sess}/approve").status_code == 403
+        assert s.post(f"/api/v1/exams/sessions/{sess}/publish", json={}).status_code == 403
+    assert login("cashier@school-a.example").post(f"/api/v1/exams/sessions/{sess}/marks", json={
+        "subject_id": str(uuid.uuid4()), "entries": []}).status_code in (403, 422)
+    ex = login("exams@school-a.example")
+    r = ex.post("/api/v1/finance/collections", json={"student_id": str(uuid.uuid4()), "tenders": [
+        {"mode": "cash", "amount_minor": 100}]}, headers={"Idempotency-Key": uuid.uuid4().hex})
+    assert r.status_code == 403
+
+
+def test_offline_sync_cannot_confirm_payments_or_grades(login, app):
+    """V4-08.03.07 / V4-25.03.04: offline replay exists only for attendance (and LMS progress); it accepts only
+    attendance statuses, and no offline path exists for payments, receipts or final grades."""
+    from aakshara.main import iter_routes
+
+    paths = {getattr(r, "path", "") for r in iter_routes(app.routes)}
+    offline = sorted(p for p in paths if any(w in p for w in ("/sync", "/offline")) and "grade-sync" not in p)
+    assert offline and all(p.startswith(("/api/v1/academics/attendance", "/api/v1/lms")) for p in offline), offline
+    t = login("teacher@school-a.example", mfa=False)
+    op = {"op_id": uuid.uuid4().hex, "section_id": str(uuid.uuid4()), "on_date": "2026-07-01", "student_id": str(uuid.uuid4()),
+          "status": "paid", "base_version": 0}
+    assert t.post(f"{A}/attendance/sync", json={"ops": [op]}).status_code == 422

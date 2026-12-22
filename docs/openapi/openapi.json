@@ -7882,6 +7882,20 @@
         "title": "VersionIn",
         "type": "object"
       },
+      "VisibilityIn": {
+        "properties": {
+          "policy": {
+            "pattern": "^(full|summary|none)$",
+            "title": "Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy"
+        ],
+        "title": "VisibilityIn",
+        "type": "object"
+      },
       "VisitIn": {
         "properties": {
           "complaint": {
@@ -33776,6 +33790,46 @@
           }
         },
         "summary": "Create Student",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/me/guardian-visibility": {
+      "put": {
+        "description": "An adult student decides what linked guardians may see (V4-07.01.03): full, summary, or none. Minors cannot\nchange it; staff keep their normal access.",
+        "operationId": "set_my_guardian_visibility_api_v1_students_me_guardian_visibility_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set My Guardian Visibility",
         "tags": [
           "students"
         ]

@@ -125,6 +125,26 @@ class StudentPatch(BaseModel):
     blood_group: str | None = Field(default=None, pattern=r"^(A|B|AB|O)[+-]$")
 
 
+class VisibilityIn(BaseModel):
+    policy: str = Field(pattern=r"^(full|summary|none)$")
+
+
+@router.put("/me/guardian-visibility")
+def set_my_guardian_visibility(body: VisibilityIn, ctx: Ctx = access("student.master", "students.student.read")):
+    """An adult student decides what linked guardians may see (V4-07.01.03): full, summary, or none. Minors cannot
+    change it; staff keep their normal access."""
+    s = ctx.db.scalar(select(Student).where(Student.user_id == ctx.user_id).with_for_update())
+    if s is None:
+        raise NotFound("No student record for this account")
+    if not s.is_adult:
+        raise Unprocessable("Guardian visibility can be changed only by adult students", code="not_adult")
+    before = s.guardian_visibility
+    s.guardian_visibility, s.version = body.policy, s.version + 1
+    ctx.audit("student.guardian_visibility_changed", "student", s.id, before={"policy": before},
+              after={"policy": body.policy})
+    return {"guardian_visibility": s.guardian_visibility}
+
+
 @router.patch("/{student_id}")
 def update_student(student_id: uuid.UUID, body: StudentPatch, ctx: Ctx = access("student.master", "students.student.update")):
     s = get_student(ctx, student_id)

@@ -196,3 +196,17 @@ V4-35.04.03,full,test_retry_backoff_dead_letter_and_single_replay,
 A-11.05.02,partial,test_retry_backoff_dead_letter_and_single_replay,"backoff, dead-letter and audited single replay tested; jitter not asserted"
 V4-21.03.03,full,test_automation_dedupe_recursion_stop_and_no_http;test_retry_backoff_dead_letter_and_single_replay,
 A-21.04.01,full,test_t05_partial_refund_before_settlement_balances_and_single_receipt;test_concession_maker_checker_and_quotation_expiry,
+V4-07.01.03,full,test_adult_student_controls_guardian_visibility;test_guardian_summary_scope_and_adult_privacy,
+V4-07.01.04,full,test_no_name_only_identity_matching;test_counsellor_cannot_approve_offers_and_leads_dedupe,
+V4-09.04.03,full,test_exam_controller_is_distinct_from_teacher_and_cashier,
+V4-08.03.07,full,test_offline_sync_cannot_confirm_payments_or_grades,
+V4-09.03.03,full,test_revaluation_creates_new_result_version_and_append_only;test_revaluation_fee_creates_one_invoice,
+V4-09.03.02,partial,test_marks_scope_versioning_release_and_ranking;test_revaluation_creates_new_result_version_and_append_only,"totals, grades, ties, SGPA/CGPA, backlogs and eligibility tested; on-screen calculation breakdown not asserted"
+V4-07.04.03,partial,test_clinic_records_isolated_to_clinic_role;test_clinic_day_book_is_clinic_only,medical and counselling restricted; discipline records not built
+A-03.02.02,full,test_clearance_blocks_then_override_tc_and_readmit;test_offer_approval_decline_release_and_idempotent_conversion,
+A-03.03.02,full,test_attendance_correction_needs_reason_and_valid_clean_evidence;test_correction_requires_other_approver_and_version,
+A-03.05.02,full,test_reprint_marked_copy_and_receipt_immutable;test_document_issue_approval_revoke_and_bulk_retry,
+A-03.02.01,full,test_admission_to_enrolled_student_with_guardian_activation,
+V4-06.02.06,partial,test_offer_approval_decline_release_and_idempotent_conversion,acceptance and seat release tested; deposit refund and document return not
+V4-06.04.03,partial,test_counsellor_cannot_approve_offers_and_leads_dedupe;test_offer_approval_decline_release_and_idempotent_conversion,counsellor vs approver tested; reviewer role not separate
+V4-07.03.03,partial,test_locked_year_rejects_edits;test_revaluation_creates_new_result_version_and_append_only,locked year and append-only results tested; scoped time-bound reopen not built
