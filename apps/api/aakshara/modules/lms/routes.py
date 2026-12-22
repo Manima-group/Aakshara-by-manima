@@ -66,9 +66,13 @@ def list_courses(ctx: Ctx = access(CORE, "lms.course.read")):
 
     p = ctx.principal
     out = []
+    secs = {s.id: s.name for s in ctx.db.scalars(select(Section))}
+    counts = dict(ctx.db.execute(select(LmsEnrollment.course_id, func.count()).where(
+        LmsEnrollment.status.in_(svc.ENROLLED_STATES)).group_by(LmsEnrollment.course_id)).all())
     for c in ctx.db.scalars(select(LmsCourse).order_by(LmsCourse.code)):
         if svc.is_teacher(ctx, c):
-            out.append({**course_out(c), "role": "teacher"})
+            out.append({**course_out(c), "role": "teacher", "section": secs.get(c.section_id),
+                        "learners": int(counts.get(c.id, 0)), "mine": c.owner_user_id == p.user_id})
         elif c.status == "published" and p.roles and set(p.roles) & {"student", "guardian"} and ctx.db.scalar(
                 select(LmsEnrollment.id).where(LmsEnrollment.course_id == c.id, LmsEnrollment.status.in_(svc.ENROLLED_STATES),
                                                LmsEnrollment.student_id.in_(student_scope(ctx)))):
@@ -549,11 +553,14 @@ def submit_assignment(assignment_id: uuid.UUID, ctx: Ctx = access("lms.assignmen
 def submissions(assignment_id: uuid.UUID, ctx: Ctx = access("lms.assignments", "lms.assignment.grade")):
     a, c = _assignment(ctx, assignment_id)
     svc.require_teacher(ctx, c)
-    return [{"id": str(s.id), "student_id": str(s.student_id), "attempt_no": s.attempt_no, "status": s.status,
+    rows = ctx.db.execute(select(LmsSubmission, Student).join(Student, Student.id == LmsSubmission.student_id)
+                          .where(LmsSubmission.assignment_id == a.id, LmsSubmission.status != "draft")
+                          .order_by(Student.admission_no, LmsSubmission.attempt_no)).all()
+    return [{"id": str(s.id), "student_id": str(s.student_id), "student": st.full_name, "admission_no": st.admission_no,
+             "attempt_no": s.attempt_no, "status": s.status, "feedback": s.feedback,
              "is_late": s.is_late, "marks": s.marks, "version": s.version, "text": s.text,
              "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None}
-            for s in ctx.db.scalars(select(LmsSubmission).where(LmsSubmission.assignment_id == a.id,
-                                                                LmsSubmission.status != "draft"))]
+            for s, st in rows]
 
 
 @router.get("/assignments/{assignment_id}/my-submission")
@@ -918,9 +925,15 @@ def gradebook(course_id: uuid.UUID, ctx: Ctx = access(CORE, "lms.gradebook.read"
     rows: dict[uuid.UUID, list[LmsGrade]] = {}
     for g in ctx.db.scalars(select(LmsGrade).where(LmsGrade.course_id == c.id)):
         rows.setdefault(g.student_id, []).append(g)
-    return [{"student_id": str(sid), "items": [{"item_type": g.item_type, "item_id": str(g.item_id), "score": g.score,
-                                                "max_score": g.max_score, "published": g.published} for g in gs],
-             "weighted_pct_x100": _weighted(c, gs)} for sid, gs in rows.items()]
+    titles = {a.id: a.title for a in ctx.db.scalars(select(LmsAssignment).where(LmsAssignment.course_id == c.id))}
+    titles.update({z.id: z.title for z in ctx.db.scalars(select(LmsQuiz).where(LmsQuiz.course_id == c.id))})
+    sts = {st.id: st for st in ctx.db.scalars(select(Student).where(Student.id.in_(list(rows))))} if rows else {}
+    out = [{"student_id": str(sid), "name": sts[sid].full_name if sid in sts else None,
+            "admission_no": sts[sid].admission_no if sid in sts else None,
+            "items": [{"item_type": g.item_type, "item_id": str(g.item_id), "title": titles.get(g.item_id), "score": g.score,
+                       "max_score": g.max_score, "published": g.published} for g in gs],
+            "weighted_pct_x100": _weighted(c, gs)} for sid, gs in rows.items()]
+    return sorted(out, key=lambda r: r["admission_no"] or "")
 
 
 @router.post("/courses/{course_id}/grades/publish")

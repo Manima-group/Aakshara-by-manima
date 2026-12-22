@@ -46,6 +46,7 @@ web,/app,,Institution,,,,both,dedicated page
 web,/app/admissions/[id],,Institution,,,,both,dedicated page
 web,/app/exams/[id],,Institution,,,,both,dedicated page
 web,/app/exams/[id]/marks,,Institution,,,,both,dedicated page
+web,/app/lms/[id],,Institution,,,,both,dedicated page
 web,/app/students/[id],,Institution,,,,both,dedicated page
 web,/app/students/new,,Institution,,,,both,dedicated page
 web,/apply/[slug],,Institution,,,,both,dedicated page
