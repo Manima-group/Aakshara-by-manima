@@ -18,6 +18,7 @@ TEMPLATES = [
     ("absence_alert", "sms", "en", None, "{{student}} was marked absent today. - {{school}}"),
     ("absence_alert", "whatsapp", "en", None, "{{student}} was marked absent today."),
     ("absence_alert", "email", "en", "Absence alert", "{{student}} was marked absent today."),
+    ("absence_alert", "inapp", "en", None, "{{student}} was marked absent on {{date}}."),
     ("general_notice", "email", "en", "{{title}}", "{{message}}"),
     ("general_notice", "whatsapp", "en", None, "{{message}}"),
     ("general_notice", "inapp", "en", None, "{{message}}"),
@@ -31,11 +32,15 @@ def seed(db: Session, tenants: dict[str, uuid.UUID]) -> None:
                                                               ProviderReadiness.provider.in_(["email", "sms", "whatsapp"]))):
             if pr.account_ref is None:
                 pr.account_ref = f"sandbox-{pr.provider}-{slug}"
-        if db.scalar(select(MessageTemplate.id).where(MessageTemplate.tenant_id == tid)):
+        fresh = db.scalar(select(MessageTemplate.id).where(MessageTemplate.tenant_id == tid)) is None
+        have = set(db.execute(select(MessageTemplate.key, MessageTemplate.channel, MessageTemplate.language)
+                              .where(MessageTemplate.tenant_id == tid)).tuples())
+        for key, ch, lang, subj, body in TEMPLATES:  # templates added in later releases reach existing tenants
+            if (key, ch, lang) not in have:
+                db.add(MessageTemplate(tenant_id=tid, key=key, channel=ch, language=lang, version_no=1,
+                                       status="approved", subject=subj, body=body))
+        if not fresh:
             continue
-        for key, ch, lang, subj, body in TEMPLATES:
-            db.add(MessageTemplate(tenant_id=tid, key=key, channel=ch, language=lang, version_no=1, status="approved",
-                                   subject=subj, body=body))
         now = datetime.now(UTC)
         db.add(Notice(tenant_id=tid, title="Welcome to the new term", body="<p>Classes resume on Monday.</p>",
                       audience="all", publish_at=now - timedelta(days=1), expires_at=now + timedelta(days=60)))

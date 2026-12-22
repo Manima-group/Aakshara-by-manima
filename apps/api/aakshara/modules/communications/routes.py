@@ -185,6 +185,17 @@ def list_deliveries(status: str | None = None, bulk_id: uuid.UUID | None = None,
     return {"items": [_delivery(d) for d in ctx.db.scalars(q)]}
 
 
+@router.get("/my-messages")
+def my_messages(ctx: Ctx = access(None, "connect.preference.read")):
+    """In-app messages addressed to the signed-in guardian/student/user (absence alerts, grades, notices)."""
+    st, sid = _self_subject(ctx)
+    q = select(MessageDelivery).where(MessageDelivery.recipient_type == st, MessageDelivery.recipient_id == sid,
+                                      MessageDelivery.channel == "inapp", MessageDelivery.status != "suppressed")
+    return {"items": [{"id": str(d.id), "event": d.event, "text": d.rendered, "status": d.status,
+                       "created_at": d.created_at.isoformat()}
+                      for d in ctx.db.scalars(q.order_by(MessageDelivery.created_at.desc()).limit(50))]}
+
+
 # ---------------------------------------------------------------- bulk send with preview + approval
 class BulkIn(BaseModel):
     template_key: str

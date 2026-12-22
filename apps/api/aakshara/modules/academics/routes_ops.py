@@ -12,7 +12,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
+from ...core.outbox import emit
 from ...core.scope import STAFF_WIDE_ROLES, campus_allowed, get_student, student_scope
+from ..students.models import Student
 from . import rollover as ro
 from .models import AcademicYear, Enrollment, Section, Subject, TeachingAssignment
 from .ops_models import (
@@ -147,10 +149,52 @@ def take_attendance(body: SessionIn, ctx: Ctx = access(FA, "academics.attendance
         ctx.db.add(r)
         ctx.db.flush()
         _event(ctx, r, None, "teacher")
-    ctx.audit("attendance.taken", "attendance_session", s.id, after={"count": len(body.records)})
+    alerts = 0
+    if body.period == 0:  # daily register: tell guardians of each absent child (Connect applies consent/preferences)
+        for m in body.records:
+            if m.status != "absent" or str(m.student_id) in leave_conflicts:
+                continue
+            st = ctx.db.get(Student, m.student_id)
+            emit(ctx.db, "connect.notification_requested", f"absence:{s.id}:{m.student_id}",
+                 {"template": "absence_alert", "audience": "guardians", "student_id": str(m.student_id),
+                  "student": st.full_name if st else "", "date": body.on_date.isoformat()}, tenant_id=ctx.tenant_id)
+            alerts += 1
+    ctx.audit("attendance.taken", "attendance_session", s.id, after={"count": len(body.records), "alerts": alerts})
     out = _session_out(ctx, s)
     out["leave_conflicts"] = leave_conflicts
+    out["alerts_queued"] = alerts
     return out
+
+
+@router.get("/attendance/register")
+def attendance_register(section_id: uuid.UUID, on_date: date, period: int = 0,
+                        ctx: Ctx = access(FA, "academics.attendance.read")):
+    """Roster for one section/day with any marks already taken, so a teacher can mark or review in one screen."""
+    sec = _section(ctx, section_id)
+    _require_teaches(ctx, sec)
+    sess = ctx.db.scalar(select(AttendanceSession).where(AttendanceSession.section_id == sec.id,
+                                                         AttendanceSession.on_date == on_date,
+                                                         AttendanceSession.period == period))
+    marks = {}
+    if sess is not None:
+        marks = {r.student_id: r for r in ctx.db.scalars(select(AttendanceRecord)
+                                                         .where(AttendanceRecord.session_id == sess.id))}
+    rows = ctx.db.execute(select(Enrollment, Student).join(Student, Student.id == Enrollment.student_id).where(
+        Enrollment.section_id == sec.id, Enrollment.status == "active")).all()
+    rows.sort(key=lambda t: (t[0].roll_no is None, (t[0].roll_no or "").zfill(8), t[1].first_name))
+    pending = {c.record_id for c in ctx.db.scalars(select(AttendanceCorrection).where(
+        AttendanceCorrection.status == "pending", AttendanceCorrection.record_id.in_([r.id for r in marks.values()])))}
+    students = []
+    for e, st in rows:
+        r = marks.get(st.id)
+        students.append({"student_id": str(st.id), "admission_no": st.admission_no, "full_name": st.full_name,
+                         "roll_no": e.roll_no, "on_leave": _approved_leave(ctx, st.id, on_date),
+                         "record_id": str(r.id) if r else None, "status": r.status if r else None,
+                         "version": r.version if r else None, "correction_pending": bool(r and r.id in pending)})
+    counts = {k: sum(1 for x in students if x["status"] == k) for k in ("present", "absent", "late", "excused", "leave")}
+    return {"section": {"id": str(sec.id), "name": sec.name}, "on_date": on_date.isoformat(), "period": period,
+            "session": {"id": str(sess.id), "status": sess.status} if sess else None,
+            "editable": on_date <= date.today(), "counts": counts, "students": students}
 
 
 @router.get("/attendance/sessions")
@@ -185,7 +229,11 @@ def absences(on_date: date, ctx: Ctx = access(FA, "academics.attendance.read")):
         AttendanceSession, AttendanceSession.id == AttendanceRecord.session_id).where(
         AttendanceSession.on_date == on_date, AttendanceSession.period == 0, AttendanceRecord.status == "absent",
         AttendanceRecord.student_id.in_(student_scope(ctx)))).all()
-    return [{"student_id": str(a), "section_id": str(b)} for a, b in rows]
+    names = {st.id: st for st in ctx.db.scalars(select(Student).where(Student.id.in_([a for a, _ in rows])))}
+    secs = {x.id: x.name for x in ctx.db.scalars(select(Section).where(Section.id.in_([b for _, b in rows])))}
+    return [{"student_id": str(a), "section_id": str(b), "full_name": names[a].full_name if a in names else None,
+             "admission_no": names[a].admission_no if a in names else None, "section": secs.get(b),
+             "on_leave": _approved_leave(ctx, a, on_date)} for a, b in rows]
 
 
 class CorrectionIn(BaseModel):
@@ -222,9 +270,18 @@ class DecideIn(BaseModel):
 
 @router.get("/attendance/corrections")
 def list_corrections(status: str = "pending", ctx: Ctx = access(FA, "academics.attendance.approve")):
-    return [{"id": str(c.id), "record_id": str(c.record_id), "requested_status": c.requested_status,
-             "reason": c.reason, "status": c.status}
-            for c in ctx.db.scalars(select(AttendanceCorrection).where(AttendanceCorrection.status == status))]
+    out = []
+    q = select(AttendanceCorrection, AttendanceRecord, AttendanceSession, Student).join(
+        AttendanceRecord, AttendanceRecord.id == AttendanceCorrection.record_id).join(
+        AttendanceSession, AttendanceSession.id == AttendanceRecord.session_id).join(
+        Student, Student.id == AttendanceRecord.student_id).where(AttendanceCorrection.status == status,
+                                                                 AttendanceRecord.student_id.in_(student_scope(ctx)))
+    for c, r, s, st in ctx.db.execute(q.order_by(AttendanceCorrection.created_at.desc()).limit(200)):
+        out.append({"id": str(c.id), "record_id": str(c.record_id), "requested_status": c.requested_status,
+                    "reason": c.reason, "status": c.status, "current_status": r.status, "on_date": s.on_date.isoformat(),
+                    "student_id": str(st.id), "full_name": st.full_name, "admission_no": st.admission_no,
+                    "requested_by_me": c.created_by == ctx.user_id})
+    return out
 
 
 @router.post("/attendance/corrections/{correction_id}/decide")
@@ -406,10 +463,13 @@ class LeaveIn(BaseModel):
     evidence_file_id: uuid.UUID | None = None
 
 
-def _leave_out(lv: LeaveRequest) -> dict:
-    return {"id": str(lv.id), "student_id": str(lv.student_id), "from_date": lv.from_date.isoformat(),
-            "to_date": lv.to_date.isoformat(), "days": lv.days, "status": lv.status,
-            "requires_principal": lv.requires_principal, "version": lv.version}
+def _leave_out(lv: LeaveRequest, st: Student | None = None) -> dict:
+    d = {"id": str(lv.id), "student_id": str(lv.student_id), "from_date": lv.from_date.isoformat(),
+         "to_date": lv.to_date.isoformat(), "days": lv.days, "status": lv.status,
+         "requires_principal": lv.requires_principal, "version": lv.version}
+    if st is not None:
+        d.update({"full_name": st.full_name, "admission_no": st.admission_no, "reason": lv.reason})
+    return d
 
 
 @router.post("/leave", status_code=201)
@@ -435,7 +495,9 @@ def list_leave(status: str | None = None, ctx: Ctx = access(FL, "academics.leave
     q = select(LeaveRequest).where(LeaveRequest.student_id.in_(student_scope(ctx)))
     if status:
         q = q.where(LeaveRequest.status == status)
-    return [_leave_out(lv) for lv in ctx.db.scalars(q.order_by(LeaveRequest.created_at.desc()).limit(200))]
+    rows = list(ctx.db.scalars(q.order_by(LeaveRequest.created_at.desc()).limit(200)))
+    names = {st.id: st for st in ctx.db.scalars(select(Student).where(Student.id.in_([lv.student_id for lv in rows])))}
+    return [_leave_out(lv, names.get(lv.student_id)) for lv in rows]
 
 
 class LeaveDecideIn(DecideIn):

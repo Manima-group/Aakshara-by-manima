@@ -307,3 +307,6 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
 .s360-kpi .v { font-size: 24px; font-weight: 800; color: #1f2430; font-variant-numeric: tabular-nums; }
 .s360-kpi .l { font-size: 13px; color: #5a606c; font-weight: 600; }
 .s360-kpi.warn { border-color: #f0d27a; background: #fffdf3; }
+
+/* Attendance register */
+.data tr.row-warn > * { background: #fff6f4; }

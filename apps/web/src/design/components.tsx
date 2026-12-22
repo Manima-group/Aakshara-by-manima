@@ -12,6 +12,7 @@ const STATUS_TONE: Record<string, [string, string]> = {
   blocked_dependency: ["badge-bad", "⛔"], blocked_edition: ["badge-muted", "⛔"], emergency_blocked: ["badge-bad", "⛔"], suspended: ["badge-bad", "⛔"],
   failure: ["badge-bad", "✕"], failed: ["badge-bad", "✕"], rejected: ["badge-bad", "✕"], cancelled: ["badge-bad", "✕"], withdrawn: ["badge-muted", "○"],
   not_configured: ["badge-muted", "○"], campus_disabled: ["badge-muted", "○"], void: ["badge-muted", "○"], locked: ["badge-info", "🔒"],
+  present: ["badge-ok", "✓"], absent: ["badge-bad", "✕"], late: ["badge-warn", "⏱"], excused: ["badge-muted", "○"], leave: ["badge-muted", "L"], submitted: ["badge-info", "•"], enrolled: ["badge-ok", "✓"],
 };
 
 /** Status label with text + icon; colour is never the only signal. */

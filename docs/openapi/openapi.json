@@ -10655,6 +10655,68 @@
         ]
       }
     },
+    "/api/v1/academics/attendance/register": {
+      "get": {
+        "description": "Roster for one section/day with any marks already taken, so a teacher can mark or review in one screen.",
+        "operationId": "attendance_register_api_v1_academics_attendance_register_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Section Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "On Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Period",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attendance Register",
+        "tags": [
+          "academic-ops"
+        ]
+      }
+    },
     "/api/v1/academics/attendance/sessions": {
       "get": {
         "operationId": "list_sessions_api_v1_academics_attendance_sessions_get",
@@ -18624,6 +18686,26 @@
           }
         },
         "summary": "Send Message",
+        "tags": [
+          "connect"
+        ]
+      }
+    },
+    "/api/v1/connect/my-messages": {
+      "get": {
+        "description": "In-app messages addressed to the signed-in guardian/student/user (absence alerts, grades, notices).",
+        "operationId": "my_messages_api_v1_connect_my_messages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Messages",
         "tags": [
           "connect"
         ]
