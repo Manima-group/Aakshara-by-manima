@@ -74,10 +74,14 @@ def _check_action(action: dict) -> dict:
 @router.get("/studio/forms")
 def list_forms(ctx: Ctx = access("studio.forms", "studio.form.read")):
     out = []
+    counts = dict(ctx.db.execute(select(FormSubmission.form_id, func.count()).group_by(FormSubmission.form_id)).all())
     for f in ctx.db.scalars(select(FormDefinition).order_by(FormDefinition.key)):
         vers = list(ctx.db.scalars(select(FormVersion).where(FormVersion.form_id == f.id).order_by(FormVersion.version_no)))
         out.append({"id": str(f.id), "key": f.key, "name": f.name, "purpose": f.purpose, "is_public": f.is_public,
-                    "versions": [{"version_no": v.version_no, "status": v.status} for v in vers]})
+                    "action": f.action, "submissions": int(counts.get(f.id, 0)),
+                    "live_version": next((v.version_no for v in vers if v.status == "published"), None),
+                    "versions": [{"version_no": v.version_no, "status": v.status, "schema": v.schema,
+                                  "created_at": v.created_at.isoformat() if v.created_at else None} for v in vers]})
     return out
 
 

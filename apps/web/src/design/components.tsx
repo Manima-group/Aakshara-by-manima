@@ -6,6 +6,7 @@ import { formatMinor, humanize } from "@/lib/format";
 const STATUS_TONE: Record<string, [string, string]> = {
   enabled: ["badge-ok", "✓"], active: ["badge-ok", "✓"], paid: ["badge-ok", "✓"], committed: ["badge-ok", "✓"], published: ["badge-ok", "✓"],
   success: ["badge-ok", "✓"], verified: ["badge-ok", "✓"], live: ["badge-ok", "✓"], clean: ["badge-ok", "✓"], approved: ["badge-ok", "✓"],
+  review: ["badge-warn", "…"], paused: ["badge-warn", "Ⅱ"], stopped: ["badge-bad", "■"], deprecated: ["badge-muted", "○"],
   disabled: ["badge-muted", "○"], draft: ["badge-muted", "○"], inherit: ["badge-muted", "○"], archived: ["badge-muted", "○"], not_in_plan: ["badge-muted", "○"],
   pending: ["badge-warn", "…"], pending_approval: ["badge-warn", "…"], trial: ["badge-warn", "…"], grace: ["badge-warn", "!"], sandbox: ["badge-warn", "S"],
   scheduled: ["badge-info", "⏱"], issued: ["badge-info", "•"], partially_paid: ["badge-warn", "½"], previewed: ["badge-info", "•"], degraded: ["badge-warn", "!"],

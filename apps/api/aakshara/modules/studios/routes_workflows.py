@@ -64,8 +64,16 @@ def list_workflows(ctx: Ctx = access("studio.workflow", "studio.workflow.read"))
     for d in ctx.db.scalars(select(WorkflowDefinition).order_by(WorkflowDefinition.key)):
         vers = ctx.db.scalars(select(WorkflowVersion).where(WorkflowVersion.definition_id == d.id).order_by(WorkflowVersion.version_no))
         out.append({"id": str(d.id), "key": d.key, "name": d.name, "domain": d.domain,
-                    "versions": [{"version_no": v.version_no, "status": v.status} for v in vers]})
+                    "versions": [{"version_no": v.version_no, "status": v.status, "graph": v.graph,
+                                  "created_by_me": v.created_by == ctx.user_id,
+                                  "created_at": v.created_at.isoformat() if v.created_at else None} for v in vers]})
     return out
+
+
+@router.get("/workflows/roles")
+def assignable_roles(ctx: Ctx = access("studio.workflow", "studio.workflow.read")):
+    """Roles a workflow step may be assigned to."""
+    return sorted(wf.ASSIGNABLE_ROLES)
 
 
 @router.get("/workflows/actions")

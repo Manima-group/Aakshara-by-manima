@@ -606,6 +606,7 @@ POST,/api/v1/workflows/escalations/run,tenant,studio.workflow,studio.workflow.pu
 GET,/api/v1/workflows/instances/{instance_id},tenant,studio.workflow,studio.workflow.start,
 POST,/api/v1/workflows/instances/{instance_id}/cancel,tenant,studio.workflow,studio.workflow.start,
 POST,/api/v1/workflows/instances/{instance_id}/decisions,tenant,studio.workflow,studio.workflow.decide,
+GET,/api/v1/workflows/roles,tenant,studio.workflow,studio.workflow.read,
 GET,/api/v1/workflows/tasks/mine,tenant,studio.workflow,studio.workflow.decide,
 POST,/api/v1/workflows/{key}/instances,tenant,studio.workflow,studio.workflow.start,
 POST,/api/v1/workflows/{key}/simulate,tenant,studio.workflow,studio.workflow.author,

@@ -35146,6 +35146,26 @@
         ]
       }
     },
+    "/api/v1/workflows/roles": {
+      "get": {
+        "description": "Roles a workflow step may be assigned to.",
+        "operationId": "assignable_roles_api_v1_workflows_roles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Assignable Roles",
+        "tags": [
+          "workflow"
+        ]
+      }
+    },
     "/api/v1/workflows/tasks/mine": {
       "get": {
         "operationId": "my_tasks_api_v1_workflows_tasks_mine_get",
