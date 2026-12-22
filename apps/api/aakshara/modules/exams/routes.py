@@ -897,8 +897,49 @@ def create_outcome(body: OutcomeIn, ctx: Ctx = access(FO, "academics.obe.adminis
 
 @router.get("/obe/outcomes")
 def list_outcomes(ctx: Ctx = access(FO, "academics.obe.read")):
-    return [{"id": str(o.id), "kind": o.kind, "code": o.code, "version_no": o.version_no, "statement": o.statement}
-            for o in ctx.db.scalars(select(Outcome).order_by(Outcome.kind, Outcome.code, Outcome.version_no))]
+    outs = ctx.db.scalars(select(Outcome).order_by(Outcome.kind, Outcome.code, Outcome.version_no)).all()
+    progs = {p.id: p.name for p in ctx.db.scalars(select(Program))}
+    subs = {x.id: f"{x.code} {x.name}" for x in ctx.db.scalars(select(Subject))}
+    codes = {o.id: o.code for o in outs}
+    maps: dict = {}
+    for m in ctx.db.scalars(select(CoMapping)):
+        maps.setdefault(m.co_id, []).append({"id": str(m.id), "component": m.component,
+                                             "po": codes.get(m.po_id) if m.po_id else None, "weight": m.weight})
+    return [{"id": str(o.id), "kind": o.kind, "code": o.code, "version_no": o.version_no, "statement": o.statement,
+             "target_pct": o.target_pct, "program_id": str(o.program_id) if o.program_id else None,
+             "program": progs.get(o.program_id), "subject_id": str(o.subject_id) if o.subject_id else None,
+             "subject": subs.get(o.subject_id), "mappings": maps.get(o.id, [])} for o in outs]
+
+
+@router.get("/obe/options")
+def obe_options(ctx: Ctx = access(FO, "academics.obe.read")):
+    """Programmes, subjects and exam sessions an OBE user picks from (names only)."""
+    return {"programs": [{"id": str(p.id), "name": f"{p.code} {p.name}"} for p in ctx.db.scalars(select(Program).order_by(Program.code))],
+            "subjects": [{"id": str(x.id), "name": f"{x.code} {x.name}", "program_id": str(x.program_id) if x.program_id else None}
+                         for x in ctx.db.scalars(select(Subject).order_by(Subject.code))],
+            "sessions": [{"id": str(x.id), "name": x.name, "status": x.status}
+                         for x in ctx.db.scalars(select(ExamSession).order_by(ExamSession.created_at.desc()))]}
+
+
+@router.get("/obe/components")
+def obe_components(session_id: uuid.UUID, ctx: Ctx = access(FO, "academics.obe.read")):
+    """Assessment components of an exam session's scheme, for CO-to-component mapping."""
+    s = _session(ctx, session_id)
+    return [{"key": c["key"], "max": c["max"], "label": c.get("label") or c["key"]} for c in _rules(ctx, s)["components"]]
+
+
+@router.get("/obe/attainment")
+def list_attainment(subject_id: uuid.UUID | None = None, ctx: Ctx = access(FO, "academics.obe.read")):
+    stmt = select(AttainmentRun).order_by(AttainmentRun.created_at.desc()).limit(100)
+    if subject_id:
+        stmt = stmt.where(AttainmentRun.subject_id == subject_id)
+    runs = ctx.db.scalars(stmt).all()
+    subs = {x.id: f"{x.code} {x.name}" for x in ctx.db.scalars(select(Subject))}
+    sess = {x.id: x.name for x in ctx.db.scalars(select(ExamSession).where(ExamSession.id.in_({r.session_id for r in runs})))} if runs else {}
+    return [{"id": str(r.id), "subject": subs.get(r.subject_id), "session": sess.get(r.session_id), "status": r.status,
+             "formula_version": r.formula_version, "result": r.result, "threshold_pct": r.inputs.get("threshold_pct"),
+             "prepared_by_me": r.created_by == ctx.user_id,
+             "created_at": r.created_at.isoformat() if r.created_at else None} for r in runs]
 
 
 class MappingIn(BaseModel):

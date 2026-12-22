@@ -5987,6 +5987,51 @@
         "title": "ResearchIn",
         "type": "object"
       },
+      "ResearchUpdateIn": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "kind": {
+            "pattern": "^(milestone|publication)$",
+            "title": "Kind",
+            "type": "string"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "title": "ResearchUpdateIn",
+        "type": "object"
+      },
       "ReserveIn": {
         "properties": {
           "book_id": {
@@ -19367,6 +19412,26 @@
         ]
       }
     },
+    "/api/v1/career/research/people": {
+      "get": {
+        "description": "Active staff who can be added to a project team.",
+        "operationId": "research_people_api_v1_career_research_people_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Research People",
+        "tags": [
+          "career"
+        ]
+      }
+    },
     "/api/v1/career/research/{rid}": {
       "get": {
         "operationId": "research_detail_api_v1_career_research__rid__get",
@@ -19454,6 +19519,58 @@
           }
         },
         "summary": "Ethics Decision",
+        "tags": [
+          "career"
+        ]
+      }
+    },
+    "/api/v1/career/research/{rid}/updates": {
+      "post": {
+        "description": "Project team adds a milestone or publication (append-only, audited).",
+        "operationId": "research_update_api_v1_career_research__rid__updates_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Research Update",
         "tags": [
           "career"
         ]
@@ -29001,6 +29118,52 @@
       }
     },
     "/api/v1/obe/attainment": {
+      "get": {
+        "operationId": "list_attainment_api_v1_obe_attainment_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Attainment",
+        "tags": [
+          "exams"
+        ]
+      },
       "post": {
         "operationId": "run_attainment_api_v1_obe_attainment_post",
         "requestBody": {
@@ -29080,6 +29243,48 @@
         ]
       }
     },
+    "/api/v1/obe/components": {
+      "get": {
+        "description": "Assessment components of an exam session's scheme, for CO-to-component mapping.",
+        "operationId": "obe_components_api_v1_obe_components_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obe Components",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
     "/api/v1/obe/mappings": {
       "post": {
         "operationId": "create_mapping_api_v1_obe_mappings_post",
@@ -29114,6 +29319,26 @@
           }
         },
         "summary": "Create Mapping",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/obe/options": {
+      "get": {
+        "description": "Programmes, subjects and exam sessions an OBE user picks from (names only).",
+        "operationId": "obe_options_api_v1_obe_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Obe Options",
         "tags": [
           "exams"
         ]

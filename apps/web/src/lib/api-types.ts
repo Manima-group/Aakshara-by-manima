@@ -3352,6 +3352,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/career/research/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Research People
+         * @description Active staff who can be added to a project team.
+         */
+        get: operations["research_people_api_v1_career_research_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/career/research/{rid}": {
         parameters: {
             query?: never;
@@ -3380,6 +3400,26 @@ export interface paths {
         put?: never;
         /** Ethics Decision */
         post: operations["ethics_decision_api_v1_career_research__rid__ethics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/career/research/{rid}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Research Update
+         * @description Project team adds a milestone or publication (append-only, audited).
+         */
+        post: operations["research_update_api_v1_career_research__rid__updates_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6923,7 +6963,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Attainment */
+        get: operations["list_attainment_api_v1_obe_attainment_get"];
         put?: never;
         /** Run Attainment */
         post: operations["run_attainment_api_v1_obe_attainment_post"];
@@ -6950,6 +6991,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/obe/components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obe Components
+         * @description Assessment components of an exam session's scheme, for CO-to-component mapping.
+         */
+        get: operations["obe_components_api_v1_obe_components_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/obe/mappings": {
         parameters: {
             query?: never;
@@ -6961,6 +7022,26 @@ export interface paths {
         put?: never;
         /** Create Mapping */
         post: operations["create_mapping_api_v1_obe_mappings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/obe/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obe Options
+         * @description Programmes, subjects and exam sessions an OBE user picks from (names only).
+         */
+        get: operations["obe_options_api_v1_obe_options_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11721,6 +11802,17 @@ export interface components {
              * @default []
              */
             member_user_ids: string[];
+            /** Title */
+            title: string;
+        };
+        /** ResearchUpdateIn */
+        ResearchUpdateIn: {
+            /** Detail */
+            detail?: string | null;
+            /** Kind */
+            kind: string;
+            /** On */
+            on?: string | null;
             /** Title */
             title: string;
         };
@@ -20525,6 +20617,26 @@ export interface operations {
             };
         };
     };
+    research_people_api_v1_career_research_people_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     research_detail_api_v1_career_research__rid__get: {
         parameters: {
             query?: never;
@@ -20573,6 +20685,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_update_api_v1_career_research__rid__updates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResearchUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27687,6 +27834,37 @@ export interface operations {
             };
         };
     };
+    list_attainment_api_v1_obe_attainment_get: {
+        parameters: {
+            query?: {
+                subject_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_attainment_api_v1_obe_attainment_post: {
         parameters: {
             query?: never;
@@ -27751,6 +27929,37 @@ export interface operations {
             };
         };
     };
+    obe_components_api_v1_obe_components_get: {
+        parameters: {
+            query: {
+                session_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_mapping_api_v1_obe_mappings_post: {
         parameters: {
             query?: never;
@@ -27780,6 +27989,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obe_options_api_v1_obe_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

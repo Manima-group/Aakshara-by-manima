@@ -415,11 +415,34 @@ def _can_see_research(ctx: Ctx, r: ResearchProject) -> bool:
     return ctx.user_id == r.pi_user_id or str(ctx.user_id) in (r.member_user_ids or [])
 
 
+def _names(ctx: Ctx, ids) -> dict:
+    from ..identity.models import User
+
+    ids = {uuid.UUID(str(i)) for i in ids if i}
+    return {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+
+
 @router.get("/research")
 def research(ctx: Ctx = access("career.research", "career.research.read")):
+    rows = [r for r in ctx.db.scalars(select(ResearchProject).order_by(ResearchProject.created_at.desc())) if _can_see_research(ctx, r)]
+    names = _names(ctx, [r.pi_user_id for r in rows])
     return [{"id": str(r.id), "title": r.title, "status": r.status, "ethics_status": r.ethics_status,
-             "funding_agency": r.funding_agency, "restricted": r.restricted}
-            for r in ctx.db.scalars(select(ResearchProject).order_by(ResearchProject.created_at.desc())) if _can_see_research(ctx, r)]
+             "funding_agency": r.funding_agency, "restricted": r.restricted, "pi": names.get(r.pi_user_id),
+             "is_pi": r.pi_user_id == ctx.user_id, "members": len(r.member_user_ids or []),
+             "milestones": len(r.milestones or []), "publications": len(r.publications or []),
+             "created_at": r.created_at.isoformat() if r.created_at else None} for r in rows]
+
+
+@router.get("/research/people")
+def research_people(ctx: Ctx = access("career.research", "career.research.administer")):
+    """Active staff who can be added to a project team."""
+    from ..identity.models import User
+    from ..tenancy.models import Membership
+
+    rows = ctx.db.execute(select(User.id, User.full_name, Membership.roles).join(Membership, Membership.user_id == User.id)
+                          .where(Membership.status == "active").order_by(User.full_name)).all()
+    return [{"id": str(uid), "name": n} for uid, n, roles in rows
+            if not set(roles or []) <= {"student", "guardian", "alumni"}]
 
 
 @router.post("/research", status_code=201)
@@ -439,8 +462,40 @@ def research_detail(rid: uuid.UUID, ctx: Ctx = access("career.research", "career
     r = ctx.db.get(ResearchProject, rid)
     if r is None or not _can_see_research(ctx, r):
         raise NotFound("Project not found")
+    names = _names(ctx, [r.pi_user_id, *(r.member_user_ids or [])])
+    team = r.pi_user_id == ctx.user_id or str(ctx.user_id) in (r.member_user_ids or [])
     return {"id": str(r.id), "title": r.title, "milestones": r.milestones, "publications": r.publications,
-            "ethics_status": r.ethics_status, "grant_minor": r.grant_minor}
+            "ethics_status": r.ethics_status, "grant_minor": r.grant_minor, "funding_agency": r.funding_agency,
+            "status": r.status, "pi": names.get(r.pi_user_id), "is_pi": r.pi_user_id == ctx.user_id,
+            "members": [names.get(uuid.UUID(m)) or "Former member" for m in (r.member_user_ids or [])],
+            "can_update": team, "can_decide_ethics": r.ethics_status == "pending" and r.pi_user_id != ctx.user_id
+            and ctx.principal.has("career.research.administer")}
+
+
+class ResearchUpdateIn(BaseModel):
+    kind: str = Field(pattern=r"^(milestone|publication)$")
+    title: str = Field(min_length=3, max_length=300)
+    on: date | None = None
+    detail: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/research/{rid}/updates", status_code=201)
+def research_update(rid: uuid.UUID, body: ResearchUpdateIn, ctx: Ctx = access("career.research", "career.research.read")):
+    """Project team adds a milestone or publication (append-only, audited)."""
+    r = ctx.db.get(ResearchProject, rid)
+    if r is None or not _can_see_research(ctx, r):
+        raise NotFound("Project not found")
+    if r.pi_user_id != ctx.user_id and str(ctx.user_id) not in (r.member_user_ids or []):
+        raise Forbidden("Only the project team can add updates", code="not_project_member")
+    item = {"title": clean_plain(body.title), "on": body.on.isoformat() if body.on else None,
+            "detail": clean_plain(body.detail) if body.detail else None, "by": str(ctx.user_id),
+            "at": datetime.now(UTC).isoformat()}
+    if body.kind == "milestone":
+        r.milestones = [*(r.milestones or []), item]
+    else:
+        r.publications = [*(r.publications or []), item]
+    ctx.audit(f"career.research_{body.kind}_added", "research_project", r.id, after={"title": item["title"]})
+    return item
 
 
 class EthicsIn(BaseModel):
