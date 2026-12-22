@@ -14,7 +14,7 @@ import importlib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 
@@ -72,25 +72,30 @@ def t_student_counts(ctx: Ctx, params: dict) -> dict:
 
 
 def t_todays_collections(ctx: Ctx, params: dict) -> dict:
-    Payment = _guarded("aakshara.modules.finance.models", "Payment", "FeePayment")
-    amount = _col(Payment, "amount_minor", "amount")
-    when = _col(Payment, "received_at", "paid_at", "created_at")
-    q = select(Payment.id, amount).where(func.date(when) == date.today())
-    if hasattr(Payment, "status"):
-        q = q.where(Payment.status.in_(["captured", "success", "succeeded", "confirmed", "posted", "paid"]))
-    rows = ctx.db.execute(q).all()
+    from zoneinfo import ZoneInfo
+
+    from ..finance.models import Payment
+
+    ist = ZoneInfo("Asia/Kolkata")
+    start = datetime.combine(datetime.now(ist).date(), datetime.min.time(), tzinfo=ist)
+    when = func.coalesce(Payment.captured_at, Payment.created_at)
+    rows = ctx.db.execute(select(Payment.id, Payment.amount_minor).where(
+        Payment.status == "captured", when >= start, when < start + timedelta(days=1))).all()
     total = sum(int(r[1] or 0) for r in rows)
     return {"answer": f"Collections today: {len(rows)} payments totalling {total / 100:.2f} (INR).",
             "value": total, "source_ids": [str(r[0]) for r in rows[:50]], "source": "payment"}
 
 
 def t_todays_absences(ctx: Ctx, params: dict) -> dict:
-    Att = _guarded("aakshara.modules.academics.models", "AttendanceRecord", "StudentAttendance", "Attendance")
-    day = _col(Att, "date", "on_date", "attendance_date")
-    status = _col(Att, "status")
-    sid = _col(Att, "student_id")
-    rows = ctx.db.execute(select(Att.id, sid).where(day == date.today(), status == "absent",
-                                                    sid.in_(student_scope(ctx)))).all()
+    from zoneinfo import ZoneInfo
+
+    from ..academics.ops_models import AttendanceRecord as Att
+    from ..academics.ops_models import AttendanceSession as Ses
+
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()  # school day in India, not the server's UTC date
+    rows = ctx.db.execute(select(Att.id, Att.student_id).join(Ses, Ses.id == Att.session_id).where(
+        Ses.on_date == today, Ses.kind == "daily", Att.status == "absent",
+        Att.student_id.in_(student_scope(ctx)))).all()
     return {"answer": f"{len(rows)} students are marked absent today.", "value": len(rows),
             "source_ids": [str(r[0]) for r in rows[:50]], "source": "attendance"}
 
@@ -121,9 +126,9 @@ def _own_child(ctx: Ctx, params: dict) -> Student:
 
 def t_my_child_attendance(ctx: Ctx, params: dict) -> dict:
     child = _own_child(ctx, params)
-    Att = _guarded("aakshara.modules.academics.models", "AttendanceRecord", "StudentAttendance", "Attendance")
-    sid, status = _col(Att, "student_id"), _col(Att, "status")
-    rows = ctx.db.execute(select(status, func.count()).where(sid == child.id).group_by(status)).all()
+    from ..academics.ops_models import AttendanceRecord as Att
+
+    rows = ctx.db.execute(select(Att.status, func.count()).where(Att.student_id == child.id).group_by(Att.status)).all()
     counts = {r[0]: r[1] for r in rows}
     total = sum(counts.values())
     present = counts.get("present", 0) + counts.get("late", 0)
@@ -135,10 +140,12 @@ def t_my_child_attendance(ctx: Ctx, params: dict) -> dict:
 
 def t_my_child_fees(ctx: Ctx, params: dict) -> dict:
     child = _own_child(ctx, params)
-    Inv = _guarded("aakshara.modules.finance.models", "Invoice", "FeeInvoice")
-    sid = _col(Inv, "student_id")
-    bal = _col(Inv, "balance_minor", "outstanding_minor", "amount_due_minor")
-    rows = ctx.db.execute(select(Inv.id, bal).where(sid == child.id)).all()
+    from ..finance.models import Invoice, InvoiceLine
+
+    open_amt = (InvoiceLine.amount_minor - InvoiceLine.concession_minor - InvoiceLine.paid_minor
+                - InvoiceLine.refunded_minor)
+    rows = ctx.db.execute(select(InvoiceLine.invoice_id, open_amt).join(Invoice, Invoice.id == InvoiceLine.invoice_id).where(
+        InvoiceLine.student_id == child.id, Invoice.status != "cancelled")).all()
     due = sum(int(r[1] or 0) for r in rows)
     return {"answer": f"Outstanding fees for {child.first_name}: {due / 100:.2f} (INR).", "value": due,
             "source_ids": [str(r[0]) for r in rows[:50]], "source": "invoice"}
@@ -285,12 +292,24 @@ def ask(ctx: Ctx, question: str, *, context: str | None = None, params: dict | N
     return {**base, "outcome": "answered", "intent": value, "tool": tool.name, **res}
 
 
+EXAMPLES = {
+    "student_counts": "How many students do we have?",
+    "todays_collections": "What are today's collections?",
+    "todays_absences": "Who is absent today?",
+    "pending_applications": "How many applications are pending review?",
+    "my_child_attendance": "What is my child's attendance?",
+    "my_child_fees": "What fees are due for my child?",
+    "summarise_content": "Summarise this text",
+}
+
+
 def tool_catalog(ctx: Ctx) -> list[dict]:
     out = []
     for t in REGISTRY.values():
         ok, why = allowed(ctx, t)
         out.append({"name": t.name, "feature": t.feature, "permission": t.permission, "scope": t.scope,
-                    "schema": t.schema, "description": t.description, "available": ok, "reason": why or None})
+                    "schema": t.schema, "description": t.description, "available": ok, "reason": why or None,
+                    "example": EXAMPLES.get(t.name)})
     return out
 
 

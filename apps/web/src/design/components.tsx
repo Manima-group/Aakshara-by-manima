@@ -20,6 +20,7 @@ const STATUS_TONE: Record<string, [string, string]> = {
   valid: ["badge-ok", "✓"], superseded: ["badge-muted", "↻"], reversed: ["badge-bad", "↩"], succeeded: ["badge-ok", "✓"], requested: ["badge-warn", "…"], disputed: ["badge-bad", "!"],
   applied: ["badge-info", "•"], shortlisted: ["badge-info", "★"], interview: ["badge-warn", "…"], offered: ["badge-warn", "✉"], accepted: ["badge-ok", "✓"], declined: ["badge-muted", "○"],
   registered: ["badge-ok", "✓"], refund_requested: ["badge-warn", "↩"], in_progress: ["badge-info", "⏱"], ordered: ["badge-info", "•"], billed: ["badge-ok", "✓"],
+  clarify: ["badge-warn", "?"], answered: ["badge-ok", "✓"], refused: ["badge-bad", "✕"], denied: ["badge-bad", "⛔"], unavailable: ["badge-muted", "○"],
   staged: ["badge-info", "•"], dry_run_done: ["badge-info", "✓"], executing: ["badge-warn", "…"], cut_over: ["badge-ok", "✓"], running: ["badge-warn", "…"], done: ["badge-ok", "✓"],
   matched: ["badge-ok", "✓"], mismatch: ["badge-bad", "✕"], on_hold: ["badge-warn", "!"], posted: ["badge-ok", "✓"], reconciled: ["badge-ok", "✓"],
 };

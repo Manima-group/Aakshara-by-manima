@@ -34,7 +34,12 @@ def tools(ctx: Ctx = access("ai.kokila", "ai.assistant.use")):
 
 @router.get("/kokila/calls")
 def calls(ctx: Ctx = access("ai.kokila", "ai.assistant.administer", history=True)):
-    rows = ctx.db.scalars(select(AiToolCallLog).order_by(AiToolCallLog.created_at.desc()).limit(200))
-    return {"items": [{"id": str(r.id), "user_id": str(r.user_id) if r.user_id else None, "intent": r.intent,
+    from ..identity.models import User
+
+    rows = ctx.db.scalars(select(AiToolCallLog).order_by(AiToolCallLog.created_at.desc()).limit(200)).all()
+    ids = {r.user_id for r in rows if r.user_id}
+    names = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+    return {"items": [{"id": str(r.id), "user_id": str(r.user_id) if r.user_id else None, "user": names.get(r.user_id),
+                       "intent": r.intent,
                        "tool": r.tool, "outcome": r.outcome, "params": r.params, "source_ids": r.source_ids,
                        "question": r.question_redacted, "at": r.created_at.isoformat()} for r in rows]}
