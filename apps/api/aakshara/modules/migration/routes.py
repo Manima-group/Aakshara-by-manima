@@ -66,9 +66,19 @@ def presets(ctx: Ctx = access(F, "migration.project.read")):
     return [{"key": k, "label": v.get("label", k), "rules": v["rules"], "lookups": v["lookups"]} for k, v in engine.PRESETS.items()]
 
 
+def _named(ctx: Ctx, rows: list[MigrationProject]) -> list[dict]:
+    from ..identity.models import User
+
+    ids = {u for p in rows for u in (p.requested_by, p.approved_by) if u}
+    names = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+    return [{**_out(p), "requester": names.get(p.requested_by), "approver": names.get(p.approved_by),
+             "requested_by_me": p.requested_by == ctx.user_id,
+             "created_at": p.created_at.isoformat() if p.created_at else None} for p in rows]
+
+
 @router.get("/projects")
 def list_projects(ctx: Ctx = access(F, "migration.project.read")):
-    return [_out(p) for p in ctx.db.scalars(select(MigrationProject).order_by(MigrationProject.created_at.desc()).limit(200))]
+    return _named(ctx, list(ctx.db.scalars(select(MigrationProject).order_by(MigrationProject.created_at.desc()).limit(200))))
 
 
 @router.post("/projects", status_code=201)
@@ -87,7 +97,20 @@ def create_project(body: ProjectIn, ctx: Ctx = access(F, "migration.project.admi
 @router.get("/projects/{project_id}")
 def get_project(project_id: uuid.UUID, ctx: Ctx = access(F, "migration.project.read")):
     p = _project(ctx, project_id)
-    out = _out(p)
+    out = _named(ctx, [p])[0]
+    mv = engine._mapping(ctx.db, p)
+    out["mapping"] = {"version_no": mv.version_no, "rules": mv.rules, "lookups": mv.lookups} if mv else None
+    out["jobs"] = [{"id": str(j.id), "kind": j.kind.removeprefix("migration."), "status": j.status, "progress": j.progress,
+                    "total": j.total, "result": j.result, "error": j.error_summary,
+                    "at": j.created_at.isoformat() if j.created_at else None}
+                   for j in ctx.db.scalars(select(Job).where(Job.kind.like("migration.%"),
+                                                             Job.params["project_id"].as_string() == str(p.id))
+                                           .order_by(Job.created_at.desc()).limit(10))]
+    rep = ctx.db.scalar(select(ReconciliationReport).where(ReconciliationReport.project_id == p.id)
+                        .order_by(ReconciliationReport.created_at.desc()))
+    out["reconciliation"] = {"status": rep.status, **rep.data} if rep else None
+    out["issue_counts"] = dict(ctx.db.execute(select(ValidationIssue.severity, func.count()).where(
+        ValidationIssue.project_id == p.id).group_by(ValidationIssue.severity)).all())
     out["files"] = [{"id": str(f.id), "name": f.display_name, "rows": f.rows, "batch_label": f.batch_label}
                     for f in ctx.db.scalars(select(MigrationFile).where(MigrationFile.project_id == p.id))]
     out["batches"] = [{"batch_no": b.batch_no, "rows": b.rows, "first_row_no": b.first_row_no, "last_row_no": b.last_row_no,

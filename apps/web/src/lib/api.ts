@@ -92,3 +92,18 @@ export async function apiDownload(path: string, body: unknown, filename: string)
   a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Multipart upload (FormData) with the CSRF header; JSON response. */
+export async function apiUpload<T = unknown>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  const t = getCsrf();
+  if (t) headers["X-CSRF-Token"] = t;
+  const res = await fetch(`/api/v1${path}`, { method: "POST", headers, body: form, credentials: "same-origin", cache: "no-store" });
+  let data: unknown = null;
+  try { data = await res.json(); } catch { data = null; }
+  if (!res.ok) {
+    const e = (data as { error?: { code?: string; message?: string; request_id?: string; details?: unknown } })?.error;
+    throw new ApiError(res.status, e?.code ?? `http_${res.status}`, e?.message ?? "Upload failed", e?.request_id, e?.details);
+  }
+  return data as T;
+}
