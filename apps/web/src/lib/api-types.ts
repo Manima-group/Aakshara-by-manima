@@ -4035,6 +4035,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exams/sessions/{session_id}/marksheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Marksheet
+         * @description Students x components grid for one paper, limited to the sections the caller may see.
+         */
+        get: operations["marksheet_api_v1_exams_sessions__session_id__marksheet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exams/sessions/{session_id}/moderate": {
         parameters: {
             query?: never;
@@ -4046,6 +4066,26 @@ export interface paths {
         put?: never;
         /** Moderate */
         post: operations["moderate_api_v1_exams_sessions__session_id__moderate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/sessions/{session_id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session Overview
+         * @description One screen's worth of an exam: sections, papers with marks progress, registration counts, scheme components.
+         */
+        get: operations["session_overview_api_v1_exams_sessions__session_id__overview_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4115,6 +4155,26 @@ export interface paths {
         };
         /** Registrations */
         get: operations["registrations_api_v1_exams_sessions__session_id__registrations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/sessions/{session_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Session Results
+         * @description Published results for staff, ranked; students and guardians use the per-student endpoint.
+         */
+        get: operations["session_results_api_v1_exams_sessions__session_id__results_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21051,6 +21111,39 @@ export interface operations {
             };
         };
     };
+    marksheet_api_v1_exams_sessions__session_id__marksheet_get: {
+        parameters: {
+            query: {
+                subject_id: string;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     moderate_api_v1_exams_sessions__session_id__moderate_post: {
         parameters: {
             query?: never;
@@ -21065,6 +21158,37 @@ export interface operations {
                 "application/json": components["schemas"]["aakshara__modules__exams__routes__ModerateIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    session_overview_api_v1_exams_sessions__session_id__overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -21188,6 +21312,37 @@ export interface operations {
         };
     };
     registrations_api_v1_exams_sessions__session_id__registrations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    session_results_api_v1_exams_sessions__session_id__results_get: {
         parameters: {
             query?: never;
             header?: never;

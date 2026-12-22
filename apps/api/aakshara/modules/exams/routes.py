@@ -495,8 +495,73 @@ def mark_assignments(ctx: Ctx = access(FE, "exams.marks.read")):
     for s in ctx.db.scalars(select(ExamSession).where(ExamSession.status == "marks_entry")):
         for p in ctx.db.scalars(select(ExamPaper).where(ExamPaper.session_id == s.id)):
             if _can_enter(ctx, s, p.subject_id):
-                out.append({"session_id": str(s.id), "session": s.name, "subject_id": str(p.subject_id)})
+                sub = ctx.db.get(Subject, p.subject_id)
+                out.append({"session_id": str(s.id), "session": s.name, "subject_id": str(p.subject_id),
+                            "subject": sub.name if sub else None, "subject_code": sub.code if sub else None})
     return out
+
+
+MARK_READERS = {"exam_controller", "hod", "principal", "institution_owner"}
+
+
+@router.get("/exams/sessions/{session_id}/overview")
+def session_overview(session_id: uuid.UUID, ctx: Ctx = access(FE, "exams.exam.read")):
+    """One screen's worth of an exam: sections, papers with marks progress, registration counts, scheme components."""
+    s = _session(ctx, session_id)
+    secs = [ctx.db.get(Section, uuid.UUID(x)) for x in s.section_ids]
+    regs = list(ctx.db.scalars(select(ExamRegistration).where(ExamRegistration.session_id == s.id)))
+    eligible = {r.student_id for r in regs if r.eligible}
+    comps = _rules(ctx, s)["components"]
+    papers = []
+    for p in ctx.db.scalars(select(ExamPaper).where(ExamPaper.session_id == s.id).order_by(ExamPaper.on_date)):
+        sub = ctx.db.get(Subject, p.subject_id)
+        done = ctx.db.execute(select(MarkEntry.student_id).where(MarkEntry.session_id == s.id,
+                                                                 MarkEntry.subject_id == p.subject_id)
+                              .group_by(MarkEntry.student_id)
+                              .having(func.count(MarkEntry.id) >= len(comps))).scalars().all()
+        papers.append({"id": str(p.id), "subject_id": str(p.subject_id), "subject": sub.name if sub else None,
+                       "subject_code": sub.code if sub else None, "on_date": p.on_date.isoformat(),
+                       "duration_min": p.duration_min, "marks_complete": len(set(done) & eligible) if eligible else len(done),
+                       "can_enter": bool(_can_enter(ctx, s, p.subject_id)) and "exams.marks.enter" in ctx.principal.permissions})
+    year = ctx.db.get(AcademicYear, s.academic_year_id)
+    entered_by_me = ctx.db.scalar(select(MarkEntry.id).where(MarkEntry.session_id == s.id,
+                                                            MarkEntry.entered_by == ctx.user_id).limit(1)) is not None
+    return {**_session_out(s), "academic_year": year.code if year else None,
+            "sections": [{"id": str(x.id), "name": x.name} for x in secs if x is not None],
+            "components": comps, "papers": papers,
+            "registered": len(regs), "eligible": len(eligible), "ineligible": len(regs) - len(eligible),
+            "entered_by_me": entered_by_me, "approved_by_me": s.approved_by == ctx.user_id}
+
+
+@router.get("/exams/sessions/{session_id}/marksheet")
+def marksheet(session_id: uuid.UUID, subject_id: uuid.UUID, ctx: Ctx = access(FE, "exams.marks.read")):
+    """Students x components grid for one paper, limited to the sections the caller may see."""
+    s = _session(ctx, session_id)
+    mine = _can_enter(ctx, s, subject_id)
+    if set(ctx.principal.roles) & MARK_READERS:
+        secs = [uuid.UUID(x) for x in s.section_ids]
+    elif mine:
+        secs = mine
+    else:
+        raise Forbidden("You are not assigned to this subject", code="not_assigned")
+    sub = ctx.db.get(Subject, subject_id)
+    regs = {r.student_id: r for r in ctx.db.scalars(select(ExamRegistration).where(ExamRegistration.session_id == s.id))}
+    entries: dict = {}
+    for m in ctx.db.scalars(select(MarkEntry).where(MarkEntry.session_id == s.id, MarkEntry.subject_id == subject_id)):
+        entries.setdefault(m.student_id, {})[m.component] = {"marks": m.marks, "code": m.code, "version": m.version,
+                                                             "moderation_delta": m.moderation_delta}
+    rows = ctx.db.execute(select(Student, Enrollment, Section).join(Enrollment, Enrollment.student_id == Student.id)
+                          .join(Section, Section.id == Enrollment.section_id)
+                          .where(Enrollment.section_id.in_(secs), Enrollment.status == "active")
+                          .order_by(Section.name, Student.admission_no)).all()
+    return {"session": _session_out(s), "subject": {"id": str(subject_id), "name": sub.name if sub else None,
+                                                    "code": sub.code if sub else None},
+            "components": _rules(ctx, s)["components"],
+            "editable": s.status == "marks_entry" and bool(mine) and "exams.marks.enter" in ctx.principal.permissions,
+            "students": [{"student_id": str(st.id), "full_name": st.full_name, "admission_no": st.admission_no,
+                          "section": sec.name, "roll_no": e.roll_no,
+                          "eligible": regs[st.id].eligible if st.id in regs else None,
+                          "entries": entries.get(st.id, {})} for st, e, sec in rows]}
 
 
 class MarkIn(BaseModel):
@@ -649,6 +714,31 @@ def _latest(ctx: Ctx, session_id, student_id) -> ResultVersion | None:
 
 def _staff_results(ctx: Ctx) -> bool:
     return bool(set(ctx.principal.roles) & (STAFF_WIDE_ROLES | {"faculty"})) and "exams.exam.read" in ctx.principal.permissions
+
+
+@router.get("/exams/sessions/{session_id}/results")
+def session_results(session_id: uuid.UUID, ctx: Ctx = access(FE, "exams.result.read")):
+    """Published results for staff, ranked; students and guardians use the per-student endpoint."""
+    s = _session(ctx, session_id)
+    if not _staff_results(ctx):
+        raise Forbidden("Staff only", code="permission_denied")
+    out = []
+    scope = set(ctx.db.scalars(student_scope(ctx)))
+    for st in _students(ctx, s):
+        if st.id not in scope:
+            continue
+        rv = _latest(ctx, s.id, st.id)
+        if rv is None:
+            continue
+        d = rv.data
+        out.append({"student_id": str(st.id), "full_name": st.full_name, "admission_no": st.admission_no,
+                    "total": d.get("total"), "max": d.get("max"), "pct": d.get("pct"), "sgpa": d.get("sgpa"),
+                    "rank": d.get("rank"), "passed": d.get("passed"), "withheld": d.get("withheld"),
+                    "backlogs": d.get("backlogs"), "version_no": rv.version_no,
+                    "subjects": {k: {kk: v.get(kk) for kk in ("grade", "total", "max", "status")}
+                                 for k, v in (d.get("subjects") or {}).items()}})
+    out.sort(key=lambda r: (r["rank"] is None, r["rank"] or 0, r["full_name"]))
+    return {"session": _session_out(s), "released": _released(s), "items": out}
 
 
 @router.get("/exams/students/{student_id}/results")

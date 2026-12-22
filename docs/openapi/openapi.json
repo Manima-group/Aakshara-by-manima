@@ -20837,6 +20837,58 @@
         ]
       }
     },
+    "/api/v1/exams/sessions/{session_id}/marksheet": {
+      "get": {
+        "description": "Students x components grid for one paper, limited to the sections the caller may see.",
+        "operationId": "marksheet_api_v1_exams_sessions__session_id__marksheet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Subject Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Marksheet",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
     "/api/v1/exams/sessions/{session_id}/moderate": {
       "post": {
         "operationId": "moderate_api_v1_exams_sessions__session_id__moderate_post",
@@ -20883,6 +20935,48 @@
           }
         },
         "summary": "Moderate",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/sessions/{session_id}/overview": {
+      "get": {
+        "description": "One screen's worth of an exam: sections, papers with marks progress, registration counts, scheme components.",
+        "operationId": "session_overview_api_v1_exams_sessions__session_id__overview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Session Overview",
         "tags": [
           "exams"
         ]
@@ -21068,6 +21162,48 @@
           }
         },
         "summary": "Registrations",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/sessions/{session_id}/results": {
+      "get": {
+        "description": "Published results for staff, ranked; students and guardians use the per-student endpoint.",
+        "operationId": "session_results_api_v1_exams_sessions__session_id__results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Session Results",
         "tags": [
           "exams"
         ]
