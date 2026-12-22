@@ -61,7 +61,7 @@ export function QuickActions() {
       <p className="small muted">Pick an area, then choose what you want to do. Only areas your role and plan allow are shown.</p>
       <ul className="qa-grid">
         {groups.map(([g, actions]) => (
-          <li key={g}><button type="button" className="qa-tile" aria-pressed={open === g} aria-controls="qa-panel" onClick={() => choose(g)}>
+          <li key={g}><button type="button" className="qa-tile" aria-pressed={open === g} aria-controls={open === g ? "qa-panel" : undefined} onClick={() => choose(g)}>
             <span className="qa-icon" aria-hidden="true">{(GROUP_TITLE[g] ?? g).slice(0, 1)}</span>
             <span className="qa-title">{GROUP_TITLE[g] ?? g}</span>
             <span className="qa-hint">{GROUP_HINT[g] ?? ""}</span>

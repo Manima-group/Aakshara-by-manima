@@ -197,6 +197,63 @@ def attendance_register(section_id: uuid.UUID, on_date: date, period: int = 0,
             "editable": on_date <= date.today(), "counts": counts, "students": students}
 
 
+@router.get("/my-day")
+def my_day(on_date: date | None = None, ctx: Ctx = access(FA, "academics.attendance.create")):
+    """A teacher's day on one screen: today's periods, every section they teach with its register status, leave
+    waiting in those sections, and their recent homework. Built from data the teacher can already see."""
+    day = on_date or date.today()
+    uid = ctx.user_id
+    v = _published(ctx)
+    slots = []
+    if v is not None and day.weekday() < v.days:
+        slots = list(ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.version_id == v.id,
+                                                                TimetableSlot.user_id == uid,
+                                                                TimetableSlot.day == day.weekday())
+                                    .order_by(TimetableSlot.period)))
+    taught = set(ctx.db.scalars(select(TeachingAssignment.section_id).where(TeachingAssignment.user_id == uid)))
+    class_teacher = set(ctx.db.scalars(select(Section.id).where(Section.class_teacher_user_id == uid)))
+    sec_ids = taught | class_teacher | {s.section_id for s in slots}
+    active_years = select(AcademicYear.id).where(AcademicYear.status == "active")
+    secs = {s.id: s for s in ctx.db.scalars(select(Section).where(Section.id.in_(sec_ids),
+                                                                 Section.academic_year_id.in_(active_years)))
+            if campus_allowed(ctx, s.campus_id)}
+    class_teacher &= set(secs)
+    subj_ids = {s.subject_id for s in slots}
+    subjects = {s.id: s for s in ctx.db.scalars(select(Subject).where(Subject.id.in_(subj_ids)))}
+    sessions = {(x.section_id, x.period): x for x in ctx.db.scalars(select(AttendanceSession).where(
+        AttendanceSession.section_id.in_(list(secs)), AttendanceSession.on_date == day))}
+    enrolled = dict(ctx.db.execute(select(Enrollment.section_id, func.count(Enrollment.id)).where(
+        Enrollment.section_id.in_(list(secs)), Enrollment.status == "active").group_by(Enrollment.section_id)).all())
+    absent = dict(ctx.db.execute(select(AttendanceSession.section_id, func.count(AttendanceRecord.id))
+                                 .join(AttendanceRecord, AttendanceRecord.session_id == AttendanceSession.id)
+                                 .where(AttendanceSession.section_id.in_(list(secs)), AttendanceSession.on_date == day,
+                                        AttendanceSession.period == 0, AttendanceRecord.status == "absent")
+                                 .group_by(AttendanceSession.section_id)).all())
+    # Timetable periods are 0-based; shown to people as 1-based. Attendance here is the daily register (period 0).
+    periods = [{"slot_id": str(s.id), "period": s.period + 1, "duration": s.duration,
+                "section_id": str(s.section_id), "section": secs[s.section_id].name if s.section_id in secs else None,
+                "subject": subjects[s.subject_id].name if s.subject_id in subjects else None,
+                "register_taken": (s.section_id, 0) in sessions} for s in slots]
+    sections = sorted(({"id": str(sid), "name": sec.name, "class_teacher": sid in class_teacher,
+                        "students": enrolled.get(sid, 0), "register_taken": (sid, 0) in sessions,
+                        "absent": absent.get(sid, 0)} for sid, sec in secs.items()),
+                      key=lambda x: (not x["class_teacher"], x["name"]))
+    students = list(ctx.db.scalars(select(Enrollment.student_id).where(Enrollment.section_id.in_(list(class_teacher)),
+                                                                     Enrollment.status == "active")))
+    leave = ctx.db.scalar(select(func.count(LeaveRequest.id)).where(LeaveRequest.student_id.in_(students),
+                                                                    LeaveRequest.status == "submitted")) or 0
+    corrections = ctx.db.scalar(select(func.count(AttendanceCorrection.id)).where(
+        AttendanceCorrection.created_by == uid, AttendanceCorrection.status == "pending")) or 0
+    homework = [{"id": str(e.id), "section": secs[e.section_id].name if e.section_id in secs else None,
+                 "kind": e.kind, "title": e.title, "due_date": e.due_date.isoformat() if e.due_date else None}
+                for e in ctx.db.scalars(select(DiaryEntry).where(DiaryEntry.created_by == uid)
+                                        .order_by(DiaryEntry.created_at.desc()).limit(5))]
+    return {"on_date": day.isoformat(), "weekday": day.strftime("%A"), "timetable_version": v.version_no if v else None,
+            "periods": periods, "sections": sections,
+            "registers_pending": sum(1 for x in sections if x["class_teacher"] and not x["register_taken"]),
+            "leave_to_review": leave, "my_corrections_pending": corrections, "recent_homework": homework}
+
+
 @router.get("/attendance/sessions")
 def list_sessions(section_id: uuid.UUID, on_date: date | None = None,
                   ctx: Ctx = access(FA, "academics.attendance.read")):

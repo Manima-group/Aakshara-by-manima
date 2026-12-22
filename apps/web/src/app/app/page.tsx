@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { QuickActions } from "@/components/app/QuickActions";
+import { TeacherDay } from "@/components/app/TeacherDay";
 import { PageHead } from "@/design/components";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -60,6 +61,7 @@ export default function Dashboard() {
           {t?.is_demo && <> · <span className="badge badge-warn">Demo tenant (synthetic data)</span></>}
         </p>
       </PageHead>
+      <TeacherDay />
       <QuickActions />
       <section aria-labelledby="kpi-h">
         <h2 id="kpi-h" className="h3">Today at a glance</h2>

@@ -24,6 +24,7 @@ POST,/api/v1/academics/grades,tenant,academics.structure,academics.structure.adm
 GET,/api/v1/academics/leave,tenant,academics.leave,academics.leave.read,
 POST,/api/v1/academics/leave,tenant,academics.leave,academics.leave.create,
 POST,/api/v1/academics/leave/{leave_id}/decide,tenant,academics.leave,academics.leave.approve,
+GET,/api/v1/academics/my-day,tenant,academics.attendance,academics.attendance.create,
 POST,/api/v1/academics/programs,tenant,academics.credits,academics.structure.administer,
 GET,/api/v1/academics/ptm/slots,tenant,academics.ptm,academics.ptm.read,
 POST,/api/v1/academics/ptm/slots,tenant,academics.ptm,academics.ptm.create,

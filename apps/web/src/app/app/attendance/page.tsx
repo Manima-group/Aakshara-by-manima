@@ -61,7 +61,7 @@ function useSections(useAll: boolean): { list: Sec[]; loading: boolean } {
 
 function RegisterTab({ canMark, canCorrect, useAll }: { canMark: boolean; canCorrect: boolean; useAll: boolean }) {
   const secs = useSections(useAll);
-  const [sectionId, setSectionId] = useState("");
+  const [sectionId, setSectionId] = useState(useSearchParams().get("section") || "");
   const [day, setDay] = useState(today());
   const sid = sectionId || secs.list[0]?.id || "";
   const reg = useApi<Register>(sid ? `/academics/attendance/register?section_id=${sid}&on_date=${day}` : null);

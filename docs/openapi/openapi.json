@@ -11514,6 +11514,55 @@
         ]
       }
     },
+    "/api/v1/academics/my-day": {
+      "get": {
+        "description": "A teacher's day on one screen: today's periods, every section they teach with its register status, leave\nwaiting in those sections, and their recent homework. Built from data the teacher can already see.",
+        "operationId": "my_day_api_v1_academics_my_day_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Day",
+        "tags": [
+          "academic-ops"
+        ]
+      }
+    },
     "/api/v1/academics/programs": {
       "post": {
         "operationId": "create_program_api_v1_academics_programs_post",
