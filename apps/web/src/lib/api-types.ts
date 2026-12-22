@@ -3044,7 +3044,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Drives */
+        /**
+         * Drives
+         * @description Drives with employer names. Staff also get applicant counts; a student gets their own eligibility and stage.
+         */
         get: operations["drives_api_v1_career_drives_get"];
         put?: never;
         /** Create Drive */
@@ -3086,6 +3089,23 @@ export interface paths {
         put?: never;
         /** Apply */
         post: operations["apply_api_v1_career_drives__drive_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/career/drives/{drive_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drive Status */
+        post: operations["drive_status_api_v1_career_drives__drive_id__status_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3139,6 +3159,26 @@ export interface paths {
         put?: never;
         /** Complete Internship */
         post: operations["complete_internship_api_v1_career_internships__iid__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/career/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Placements
+         * @description A student's consent, applications and offers.
+         */
+        get: operations["my_placements_api_v1_career_me_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9846,6 +9886,11 @@ export interface components {
             min_semester?: number | null;
             /** Role Title */
             role_title: string;
+        };
+        /** DriveStatusIn */
+        DriveStatusIn: {
+            /** Status */
+            status: string;
         };
         /** DriverIn */
         DriverIn: {
@@ -19600,6 +19645,41 @@ export interface operations {
             };
         };
     };
+    drive_status_api_v1_career_drives__drive_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drive_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveStatusIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     employers_api_v1_career_employers_get: {
         parameters: {
             query?: never;
@@ -19737,6 +19817,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_placements_api_v1_career_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

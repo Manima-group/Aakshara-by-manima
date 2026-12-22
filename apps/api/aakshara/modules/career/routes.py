@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -97,7 +97,60 @@ def _drive_out(d: PlacementDrive) -> dict:
 
 @router.get("/drives")
 def drives(ctx: Ctx = access(PL, "career.placement.read")):
-    return [_drive_out(d) for d in ctx.db.scalars(select(PlacementDrive).order_by(PlacementDrive.created_at.desc()))]
+    """Drives with employer names. Staff also get applicant counts; a student gets their own eligibility and stage."""
+    rows = list(ctx.db.scalars(select(PlacementDrive).order_by(PlacementDrive.created_at.desc())))
+    emp = {e.id: e.name for e in ctx.db.scalars(select(Employer))}
+    me = ctx.db.scalar(select(Student).where(Student.user_id == ctx.user_id)) if "student" in ctx.principal.roles else None
+    staff = ctx.principal.has("career.placement.administer")
+    counts = dict(ctx.db.execute(select(PlacementApplication.drive_id, func.count()).group_by(PlacementApplication.drive_id)).all()) \
+        if staff else {}
+    mine = {a.drive_id: a.stage for a in ctx.db.scalars(select(PlacementApplication).where(
+        PlacementApplication.student_id == me.id))} if me else {}
+    out = []
+    for d in rows:
+        x = {**_drive_out(d), "employer": emp.get(d.employer_id)}
+        if staff:
+            x["applicants"] = int(counts.get(d.id, 0))
+        if me:
+            ok, why = _eligible(ctx, d, me.id)
+            x.update({"eligible": ok, "eligibility": why, "my_stage": mine.get(d.id)})
+        out.append(x)
+    return out
+
+
+class DriveStatusIn(BaseModel):
+    status: str = Field(pattern=r"^(open|closed|completed)$")
+
+
+@router.post("/drives/{drive_id}/status")
+def drive_status(drive_id: uuid.UUID, body: DriveStatusIn, ctx: Ctx = access(PL, "career.placement.administer")):
+    d = ctx.db.get(PlacementDrive, drive_id, with_for_update=True)
+    if d is None:
+        raise NotFound("Drive not found")
+    d.status = body.status
+    ctx.audit("career.drive_status", "placement_drive", d.id, after={"status": d.status})
+    return _drive_out(d)
+
+
+@router.get("/me")
+def my_placements(ctx: Ctx = access(PL, "career.placement.apply")):
+    """A student's consent, applications and offers."""
+    s = _own_student(ctx)
+    c = _active_consent(ctx, s.id)
+    rows = ctx.db.execute(select(PlacementApplication, PlacementDrive, Employer)
+                          .join(PlacementDrive, PlacementDrive.id == PlacementApplication.drive_id)
+                          .join(Employer, Employer.id == PlacementDrive.employer_id)
+                          .where(PlacementApplication.student_id == s.id)
+                          .order_by(PlacementApplication.created_at.desc())).all()
+    offers = {o.application_id: o for o in ctx.db.scalars(select(PlacementOffer).where(
+        PlacementOffer.application_id.in_([a.id for a, _, _ in rows])))} if rows else {}
+    return {"consent": {"active": c is not None, "headline": c.headline if c else None,
+                        "granted_at": c.granted_at.isoformat() if c else None},
+            "applications": [{"id": str(a.id), "drive_id": str(d.id), "role_title": d.role_title, "employer": e.name,
+                              "stage": a.stage, "drive_date": d.drive_date.isoformat() if d.drive_date else None,
+                              "offer": ({"id": str(offers[a.id].id), "status": offers[a.id].status,
+                                         "ctc_minor": offers[a.id].ctc_minor} if a.id in offers else None)}
+                             for a, d, e in rows]}
 
 
 @router.post("/drives", status_code=201)
@@ -192,8 +245,10 @@ def applicants(drive_id: uuid.UUID, ctx: Ctx = access(PL, "career.placement.admi
         if c is None:
             out.append({"application_id": str(a.id), "stage": a.stage, "profile": "withdrawn_consent"})
             continue
+        o = ctx.db.scalar(select(PlacementOffer).where(PlacementOffer.application_id == a.id))
         out.append({"application_id": str(a.id), "stage": a.stage, "name": s.full_name, "headline": c.headline,
-                    "resume_file_id": _sid(c.resume_file_id)})
+                    "resume_file_id": _sid(c.resume_file_id),
+                    "offer": {"id": str(o.id), "status": o.status, "ctc_minor": o.ctc_minor} if o else None})
     return out
 
 

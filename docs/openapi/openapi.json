@@ -2025,6 +2025,20 @@
         "title": "DriveIn",
         "type": "object"
       },
+      "DriveStatusIn": {
+        "properties": {
+          "status": {
+            "pattern": "^(open|closed|completed)$",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "DriveStatusIn",
+        "type": "object"
+      },
       "DriverIn": {
         "properties": {
           "full_name": {
@@ -18443,6 +18457,7 @@
     },
     "/api/v1/career/drives": {
       "get": {
+        "description": "Drives with employer names. Staff also get applicant counts; a student gets their own eligibility and stage.",
         "operationId": "drives_api_v1_career_drives_get",
         "responses": {
           "200": {
@@ -18575,6 +18590,57 @@
           }
         },
         "summary": "Apply",
+        "tags": [
+          "career"
+        ]
+      }
+    },
+    "/api/v1/career/drives/{drive_id}/status": {
+      "post": {
+        "operationId": "drive_status_api_v1_career_drives__drive_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "drive_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Drive Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriveStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drive Status",
         "tags": [
           "career"
         ]
@@ -18738,6 +18804,26 @@
           }
         },
         "summary": "Complete Internship",
+        "tags": [
+          "career"
+        ]
+      }
+    },
+    "/api/v1/career/me": {
+      "get": {
+        "description": "A student's consent, applications and offers.",
+        "operationId": "my_placements_api_v1_career_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Placements",
         "tags": [
           "career"
         ]

@@ -323,6 +323,10 @@ ul.clearance li { padding: 8px 10px; border: 1px solid #e3e5ea; border-radius: 1
 ul.clearance li.pending { border-color: #f0d27a; background: #fffdf3; }
 .todo-list { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 8px; }
 .todo-list li { background: var(--yellow-50, #fff8db); border: 1px solid var(--yellow, #f5c400); border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+.item-list { list-style: none; padding: 0; margin: 0; }
+.item-list > li { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--line, #e3e8f2); }
+.item-list > li:last-child { border-bottom: 0; }
+.item-list > li.row-warn { background: var(--yellow-50, #fff8db); padding-left: 8px; padding-right: 8px; border-radius: 8px; }
 .linklike { background: none; border: 0; padding: 0; color: var(--royal, #1f4fd1); text-decoration: underline; cursor: pointer; font: inherit; text-align: left; }
 .bed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .bed-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

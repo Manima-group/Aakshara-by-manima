@@ -90,7 +90,7 @@ function Notices({ canPublish }: { canPublish: boolean }) {
       {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} onRetry={list.reload} /> : !list.data?.items.length ? (
         <EmptyState title="No notices on the board" />
       ) : (
-        <ul className="todo-list">
+        <ul className="item-list">
           {list.data.items.map((n) => (
             <li key={n.id} className={n.emergency ? "row-warn" : undefined}>
               <div style={{ flex: 1 }}>
@@ -146,7 +146,7 @@ function BulkMessages({ canSend, canApprove, canList }: { canSend: boolean; canA
           {queue.loading || !queue.data ? (queue.error ? <ApiErrorView error={queue.error} onRetry={queue.reload} /> : <LoadingState />) : !queue.data.items.length ? (
             <EmptyState title={view === "queue" ? "Nothing waiting for approval" : "No bulk messages yet"} />
           ) : (
-            <ul className="todo-list">
+            <ul className="item-list">
               {queue.data.items.map((b) => (
                 <li key={b.id}>
                   <div style={{ flex: 1 }}>

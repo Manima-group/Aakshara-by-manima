@@ -139,7 +139,7 @@ function RedactedRouting({ items, onChange }: { items: Ticket[]; onChange: () =>
   return (
     <section className="card stack" aria-labelledby="rr-h">
       <h2 id="rr-h" style={{ fontSize: 16 }}>Private requests to route</h2>
-      <ul className="todo-list">{items.map((t) => (
+      <ul className="item-list">{items.map((t) => (
         <li key={t.id}><div style={{ flex: 1 }}>🔒 {catLabel(t.category)} · {PRIORITY[t.priority]} · due {formatDateTime(t.sla_due_at)}</div>
           <AssignControl id={t.id} current={t.assigned_to} onAssigned={onChange} /></li>))}
       </ul>

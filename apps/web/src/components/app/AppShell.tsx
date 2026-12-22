@@ -29,7 +29,11 @@ export function useNav(): NavItem[] {
     const selfLabel = me.roles.includes("guardian") ? "My children" : "My records";
     // Guardians/students only (no staff role): the portal is their whole app; staff module links would only redirect.
     if (me.roles.length > 0 && me.roles.every((r) => r === "guardian" || r === "student")) {
-      return [{ href: "/parent", label: selfLabel, group: "Overview" }];
+      const own: NavItem[] = [{ href: "/parent", label: selfLabel, group: "Overview" }];
+      if (me.roles.includes("student") && caps?.features["career.placements"]?.state === "enabled" && caps.permissions.includes("career.placement.apply")) {
+        own.push({ href: "/parent/placements", label: "Placements", group: "Overview" });
+      }
+      return own;
     }
     const items: NavItem[] = [{ href: "/app", label: "Dashboard", group: "Overview" }];
     if (me.roles.includes("guardian") || me.roles.includes("student")) items.push({ href: "/parent", label: selfLabel, group: "Overview" });
@@ -56,7 +60,10 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     const s = new Set(collapsed); if (s.has(g)) s.delete(g); else s.add(g); setCollapsed(s);
     try { localStorage.setItem(NAV_KEY, JSON.stringify([...s])); } catch { /* ignore */ }
   };
-  const isCurrent = (href: string) => path === href || (href !== "/app" && href !== "/platform" && path.startsWith(href + "/"));
+  const matches = (href: string) => path === href || (href !== "/app" && href !== "/platform" && path.startsWith(href + "/"));
+  // Only the most specific match is current, so /parent/placements does not also light up /parent.
+  const best = nav.map((n) => n.href).filter(matches).sort((a, b) => b.length - a.length)[0];
+  const isCurrent = (href: string) => href === best;
   const groups = Array.from(new Set(nav.map((n) => n.group))).sort((a, b) => {
     const ia = GROUP_ORDER.indexOf(a), ib = GROUP_ORDER.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);

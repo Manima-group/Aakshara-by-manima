@@ -53,6 +53,7 @@ web,/kalashala,,Public,,,,both,dedicated page
 web,/login,,Public,,,,both,dedicated page
 web,/offline,,Public,,,,both,dedicated page
 web,/parent,,Parent,,,,both,dedicated page
+web,/parent/placements,,Parent,,,,both,dedicated page
 web,/pathashala,,Public,,,,both,dedicated page
 web,/platform,,Control Centre,,,,both,dedicated page
 web,/platform/approvals,,Control Centre,,,,both,dedicated page

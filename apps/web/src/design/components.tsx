@@ -17,6 +17,7 @@ const STATUS_TONE: Record<string, [string, string]> = {
   sent: ["badge-ok", "✓"], delivered: ["badge-ok", "✓"], queued: ["badge-info", "⏱"], suppressed: ["badge-muted", "○"], retired: ["badge-muted", "○"],
   assigned: ["badge-info", "•"], resolved: ["badge-ok", "✓"], reopened: ["badge-warn", "↺"], expired: ["badge-muted", "○"],
   valid: ["badge-ok", "✓"], superseded: ["badge-muted", "↻"], reversed: ["badge-bad", "↩"], succeeded: ["badge-ok", "✓"], requested: ["badge-warn", "…"], disputed: ["badge-bad", "!"],
+  applied: ["badge-info", "•"], shortlisted: ["badge-info", "★"], interview: ["badge-warn", "…"], offered: ["badge-warn", "✉"], accepted: ["badge-ok", "✓"], declined: ["badge-muted", "○"],
 };
 
 /** Status label with text + icon; colour is never the only signal. */
