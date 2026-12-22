@@ -131,10 +131,26 @@ def fee_reminders_for_tenant(tenant_id: uuid.UUID, db) -> int:
     return n
 
 
+def expire_orders_for_tenant(tenant_id: uuid.UUID, db) -> int:
+    """Checkout orders past their expiry become `expired` (no receipt, dues unchanged). A capture that still arrives
+    later is recorded, because the provider moved real money (A-07.03.01, A-21.05.01)."""
+    from ..modules.finance.models import PaymentOrder
+
+    rows = db.scalars(select(PaymentOrder).where(PaymentOrder.status.in_(("created", "pending")),
+                                                PaymentOrder.expires_at < _now()).with_for_update(skip_locked=True)).all()
+    for o in rows:
+        o.status = "expired"
+    return len(rows)
+
+
 def fee_reminders() -> dict:
     out: dict[str, int] = {}
     for tid in _active_tenants():
         with scoped_session(tenant_id=tid) as db:
+            if _enabled(db, tid, "finance.pay"):
+                expired = expire_orders_for_tenant(tid, db)
+                if expired:
+                    out[f"{tid}:expired_orders"] = expired
             if not (_enabled(db, tid, "finance.collect") and _enabled(db, tid, "finance.fees")):
                 continue
             n = fee_reminders_for_tenant(tid, db)

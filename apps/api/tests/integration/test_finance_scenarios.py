@@ -140,3 +140,33 @@ def test_money_is_stored_as_integer_minor_units_with_currency(owner_db):
     for t in ("fee_invoice_line", "payment", "payment_order", "refund", "journal_line"):
         assert _q(owner_db, "SELECT count(*) FROM information_schema.columns WHERE table_name=:t AND column_name='currency'",
                   t=t).scalar() == 1, t
+
+
+def test_expired_checkout_issues_nothing_but_a_late_capture_is_still_recorded(login, owner_db):
+    """A-07.03.01 / A-21.05.01: an unpaid order expires without touching dues; if the provider still captures money
+    afterwards the payment is recorded (never lost), with its receipt."""
+    from sqlalchemy import text
+
+    from aakshara.db import scoped_session
+    from aakshara.workers.jobs import expire_orders_for_tenant
+
+    sid = _student(owner_db, "school-a", 20)
+    a = login(ACC)
+    inv = _invoice(a, sid, 70000)
+    due0 = a.get(f"{F}/students/{sid}/balance").json()["due_minor"]
+    o = a.post(f"{F}/orders", json={"student_id": sid, "invoice_line_ids": [inv["lines"][0]["id"]]},
+               headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+    owner_db.execute(text("UPDATE payment_order SET expires_at = now() - interval '1 minute' WHERE id=:o"), {"o": o["id"]})
+    owner_db.commit()
+    tid = _tid(owner_db, "school-a")
+    with scoped_session(tenant_id=tid) as db:
+        assert expire_orders_for_tenant(tid, db) >= 1
+    assert a.get(f"{F}/orders/{o['id']}").json()["status"] == "expired"
+    assert a.get(f"{F}/students/{sid}/balance").json()["due_minor"] == due0
+    assert _q(owner_db, "SELECT count(*) FROM receipt r JOIN payment p ON p.id=r.payment_id WHERE p.order_id=:o",
+              o=o["id"]).scalar() == 0
+    # the provider captures anyway (customer paid at the last second): money is recorded, not dropped
+    assert a.post(f"{F}/orders/{o['id']}/sandbox-complete", json={}).status_code == 200
+    _dispatch(tid)
+    assert _q(owner_db, "SELECT count(*) FROM payment WHERE order_id=:o AND status='captured'", o=o["id"]).scalar() == 1
+    assert a.get(f"{F}/students/{sid}/balance").json()["due_minor"] == due0 - 70000
