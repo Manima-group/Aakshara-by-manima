@@ -22340,6 +22340,52 @@
       }
     },
     "/api/v1/finance/concessions": {
+      "get": {
+        "operationId": "list_concessions_api_v1_finance_concessions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "requested",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Concessions",
+        "tags": [
+          "finance"
+        ]
+      },
       "post": {
         "operationId": "request_concession_api_v1_finance_concessions_post",
         "requestBody": {
@@ -22517,6 +22563,48 @@
         ]
       }
     },
+    "/api/v1/finance/dues": {
+      "get": {
+        "description": "Who owes what: one row per student with an open balance, largest first.",
+        "operationId": "dues_api_v1_finance_dues_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "overdue_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Overdue Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dues",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/fee-heads": {
       "get": {
         "operationId": "list_fee_heads_api_v1_finance_fee_heads_get",
@@ -22618,6 +22706,46 @@
           }
         },
         "summary": "Assess",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/fee-template-versions/{version_id}/assess-preview": {
+      "get": {
+        "operationId": "assess_preview_api_v1_finance_fee_template_versions__version_id__assess_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assess Preview",
         "tags": [
           "finance"
         ]

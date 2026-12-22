@@ -299,13 +299,16 @@ POST,/api/v1/finance/bank-lines/import,tenant,finance.reconcile,finance.reconcil
 POST,/api/v1/finance/bank-lines/{line_id}/match,tenant,finance.reconcile,finance.reconcile.administer,yes
 POST,/api/v1/finance/chargebacks/{chargeback_id}/resolve,tenant,finance.refund,finance.payment.reverse,yes
 POST,/api/v1/finance/collections,tenant,finance.offline,finance.payment.collect,
+GET,/api/v1/finance/concessions,tenant,finance.fees,finance.invoice.read,
 POST,/api/v1/finance/concessions,tenant,finance.fees,finance.invoice.adjust,
 POST,/api/v1/finance/concessions/{concession_id}/decide,tenant,finance.fees,finance.invoice.approve,
 POST,/api/v1/finance/credit/applications,tenant,finance.credit,finance.credit.administer,
 POST,/api/v1/finance/credit/applications/{application_id}/disbursements,tenant,finance.credit,finance.credit.administer,
+GET,/api/v1/finance/dues,tenant,finance.fees,finance.invoice.read,yes
 GET,/api/v1/finance/fee-heads,tenant,finance.fees,finance.fee.read,yes
 POST,/api/v1/finance/fee-heads,tenant,finance.fees,finance.fee.administer,
 POST,/api/v1/finance/fee-template-versions/{version_id}/assess,tenant,finance.fees,finance.invoice.create,
+GET,/api/v1/finance/fee-template-versions/{version_id}/assess-preview,tenant,finance.fees,finance.invoice.create,
 POST,/api/v1/finance/fee-template-versions/{version_id}/publish,tenant,finance.fees,finance.fee.administer,
 GET,/api/v1/finance/fee-templates,tenant,finance.fees,finance.fee.read,yes
 POST,/api/v1/finance/fee-templates,tenant,finance.fees,finance.fee.administer,

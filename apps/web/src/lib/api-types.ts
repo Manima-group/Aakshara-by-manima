@@ -4536,7 +4536,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Concessions */
+        get: operations["list_concessions_api_v1_finance_concessions_get"];
         put?: never;
         /** Request Concession */
         post: operations["request_concession_api_v1_finance_concessions_post"];
@@ -4597,6 +4598,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/dues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dues
+         * @description Who owes what: one row per student with an open balance, largest first.
+         */
+        get: operations["dues_api_v1_finance_dues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/fee-heads": {
         parameters: {
             query?: never;
@@ -4626,6 +4647,23 @@ export interface paths {
         put?: never;
         /** Assess */
         post: operations["assess_api_v1_finance_fee_template_versions__version_id__assess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/fee-template-versions/{version_id}/assess-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assess Preview */
+        get: operations["assess_preview_api_v1_finance_fee_template_versions__version_id__assess_preview_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22336,6 +22374,37 @@ export interface operations {
             };
         };
     };
+    list_concessions_api_v1_finance_concessions_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_concession_api_v1_finance_concessions_post: {
         parameters: {
             query?: never;
@@ -22472,6 +22541,37 @@ export interface operations {
             };
         };
     };
+    dues_api_v1_finance_dues_get: {
+        parameters: {
+            query?: {
+                overdue_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_fee_heads_api_v1_finance_fee_heads_get: {
         parameters: {
             query?: never;
@@ -22539,6 +22639,37 @@ export interface operations {
                 "application/json": components["schemas"]["AssessIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assess_preview_api_v1_finance_fee_template_versions__version_id__assess_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

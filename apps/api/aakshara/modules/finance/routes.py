@@ -179,14 +179,40 @@ class AssessIn(BaseModel):
     student_ids: list[uuid.UUID] | None = Field(default=None, max_length=5000)
 
 
+def _assess_targets(ctx: Ctx, v: FeeTemplateVersion, student_ids: list[uuid.UUID] | None) -> list[uuid.UUID]:
+    """Active students in scope; without an explicit list, only those enrolled in the template's year and its
+    grade/programme/campus (a Class 8 fee plan never invoices Class 7)."""
+    from ..academics.models import Enrollment, Section
+    tpl = ctx.db.get(FeeTemplate, v.template_id)
+    stmt = select(Student.id).where(Student.id.in_(student_scope(ctx)), Student.status == "active")
+    if student_ids:
+        return list(ctx.db.scalars(stmt.where(Student.id.in_(student_ids))))
+    secs = select(Section.id).where(Section.academic_year_id == tpl.academic_year_id)
+    if tpl.grade_id:
+        secs = secs.where(Section.grade_id == tpl.grade_id)
+    if tpl.program_id:
+        secs = secs.where(Section.program_id == tpl.program_id)
+    if tpl.campus_id:
+        secs = secs.where(Section.campus_id == tpl.campus_id)
+    enrolled = select(Enrollment.student_id).where(Enrollment.section_id.in_(secs), Enrollment.status == "active")
+    return list(ctx.db.scalars(stmt.where(Student.id.in_(enrolled))))
+
+
+@router.get("/fee-template-versions/{version_id}/assess-preview")
+def assess_preview(version_id: str, ctx: Ctx = access("finance.fees", "finance.invoice.create")):
+    v = _get(ctx, FeeTemplateVersion, version_id)
+    targets = _assess_targets(ctx, v, None)
+    done = set(ctx.db.scalars(select(Invoice.student_id).where(Invoice.template_version_id == v.id,
+                                                               Invoice.source == "assessment")))
+    return {"students": len(targets), "already_invoiced": len(set(targets) & done),
+            "to_invoice": len(set(targets) - done), "total_per_student_minor": _version_out(v)["total_minor"]}
+
+
 @router.post("/fee-template-versions/{version_id}/assess")
 def assess(version_id: str, body: AssessIn, ctx: Ctx = access("finance.fees", "finance.invoice.create",
                                                                 rate=ratelimit.EXPENSIVE_TENANT)):
     v = _get(ctx, FeeTemplateVersion, version_id)
-    stmt = select(Student.id).where(Student.id.in_(student_scope(ctx)), Student.status == "active")
-    if body.student_ids:
-        stmt = stmt.where(Student.id.in_(body.student_ids))
-    res = ops.assess(ctx.db, v, list(ctx.db.scalars(stmt)), ctx.user_id)
+    res = ops.assess(ctx.db, v, _assess_targets(ctx, v, body.student_ids), ctx.user_id)
     ctx.audit("finance.assessment_run", "fee_template_version", v.id, after={"created": res["created"]})
     return res
 
@@ -248,6 +274,42 @@ def list_invoices(student_id: uuid.UUID | None = None, status: str | None = Quer
                     "paid_minor": int(t.paid or 0) if t else 0, "due_minor": int(t.due or 0) if t else 0,
                     "student_name": nm[0], "admission_no": nm[1]})
     return {"items": out}
+
+
+@router.get("/dues")
+def dues(overdue_only: bool = False, ctx: Ctx = access("finance.fees", "finance.invoice.read", history=True)):
+    """Who owes what: one row per student with an open balance, largest first."""
+    today = date.today()
+    open_amt = InvoiceLine.amount_minor - InvoiceLine.concession_minor - InvoiceLine.paid_minor - InvoiceLine.refunded_minor
+    q = (select(InvoiceLine.student_id, func.sum(open_amt).label("due"),
+                func.sum(case((InvoiceLine.due_date < today, open_amt), else_=0)).label("overdue"),
+                func.min(case((open_amt > 0, InvoiceLine.due_date), else_=None)).label("oldest"))
+         .where(InvoiceLine.student_id.in_(student_scope(ctx)), InvoiceLine.status != "cancelled")
+         .group_by(InvoiceLine.student_id).having(func.sum(open_amt) > 0))
+    rows = ctx.db.execute(q).all()
+    if overdue_only:
+        rows = [r for r in rows if r.overdue > 0]
+    sts = {s.id: s for s in ctx.db.scalars(select(Student).where(Student.id.in_([r.student_id for r in rows])))}
+    out = [{"student_id": str(r.student_id), "student_name": sts[r.student_id].full_name if r.student_id in sts else None,
+            "admission_no": sts[r.student_id].admission_no if r.student_id in sts else None,
+            "due_minor": int(r.due), "overdue_minor": int(r.overdue or 0),
+            "oldest_due_date": r.oldest.isoformat() if r.oldest else None,
+            "days_overdue": (today - r.oldest).days if r.oldest and r.oldest < today else 0} for r in rows]
+    out.sort(key=lambda x: (-x["overdue_minor"], -x["due_minor"]))
+    return {"as_of": today.isoformat(), "students": len(out), "total_due_minor": sum(x["due_minor"] for x in out),
+            "total_overdue_minor": sum(x["overdue_minor"] for x in out), "items": out[:500]}
+
+
+@router.get("/concessions")
+def list_concessions(status: str | None = "requested", ctx: Ctx = access("finance.fees", "finance.invoice.read")):
+    q = (select(Concession, InvoiceLine, Student).join(InvoiceLine, InvoiceLine.id == Concession.invoice_line_id)
+         .join(Student, Student.id == InvoiceLine.student_id).where(InvoiceLine.student_id.in_(student_scope(ctx))))
+    if status:
+        q = q.where(Concession.status == status)
+    return [{**_concession_out(c), "student_id": str(st.id), "student_name": st.full_name, "admission_no": st.admission_no,
+             "fee_head": ln.fee_head, "line_amount_minor": ln.amount_minor,
+             "requested_by_me": c.created_by == ctx.user_id}
+            for c, ln, st in ctx.db.execute(q.order_by(Concession.created_at.desc()).limit(200))]
 
 
 @router.get("/invoices/{invoice_id}")
