@@ -255,13 +255,15 @@ def data_export(ctx: Ctx = access("core.export", "tenancy.data.export", rate=rat
     import zipfile
 
     from fastapi.responses import Response
-    from sqlalchemy import text
+
+    from ...db import Base
 
     buf = io.BytesIO()
     manifest = {"tenant_id": str(ctx.tenant_id), "generated_at": datetime.now(UTC).isoformat(), "tables": {}}
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for table in EXPORT_TABLES:
-            res = ctx.db.execute(text(f'SELECT * FROM "{table}" ORDER BY created_at, id LIMIT :n'), {"n": EXPORT_ROW_CAP + 1})  # noqa: S608 (fixed table list)
+            tbl = Base.metadata.tables[table]
+            res = ctx.db.execute(select(tbl).order_by(tbl.c.created_at, tbl.c.id).limit(EXPORT_ROW_CAP + 1))
             cols = [c for c in res.keys() if c not in EXPORT_EXCLUDE]
             rows = res.mappings().all()
             out = io.StringIO()
