@@ -12449,6 +12449,45 @@
       }
     },
     "/api/v1/academics/timetable/substitutions": {
+      "get": {
+        "operationId": "list_substitutions_api_v1_academics_timetable_substitutions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "On Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Substitutions",
+        "tags": [
+          "academic-ops"
+        ]
+      },
       "post": {
         "operationId": "request_substitution_api_v1_academics_timetable_substitutions_post",
         "requestBody": {
@@ -12539,6 +12578,23 @@
       }
     },
     "/api/v1/academics/timetable/versions": {
+      "get": {
+        "operationId": "list_tt_api_v1_academics_timetable_versions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tt",
+        "tags": [
+          "academic-ops"
+        ]
+      },
       "post": {
         "operationId": "create_tt_api_v1_academics_timetable_versions_post",
         "requestBody": {

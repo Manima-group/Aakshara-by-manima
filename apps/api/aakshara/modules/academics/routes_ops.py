@@ -848,14 +848,27 @@ def _conflicts(ctx: Ctx, v: TimetableVersion) -> list[dict]:
 
 
 def _tt_out(ctx: Ctx, v: TimetableVersion) -> dict:
-    slots = ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.version_id == v.id)
-                           .order_by(TimetableSlot.day, TimetableSlot.period))
+    slots = list(ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.version_id == v.id)
+                                .order_by(TimetableSlot.day, TimetableSlot.period)))
+    lab = _slot_labels(ctx, slots)
+    y = ctx.db.get(AcademicYear, v.academic_year_id)
     return {"id": str(v.id), "version_no": v.version_no, "status": v.status, "generator": v.generator,
+            "academic_year_id": str(v.academic_year_id), "academic_year": y.code if y else None,
             "days": v.days, "periods_per_day": v.periods_per_day, "soft_score": v.soft_score,
-            "infeasibility": v.infeasibility,
-            "slots": [{"id": str(s.id), "section_id": str(s.section_id), "subject_id": str(s.subject_id),
-                       "user_id": str(s.user_id), "room_id": str(s.room_id) if s.room_id else None, "day": s.day,
-                       "period": s.period, "duration": s.duration} for s in slots]}
+            "infeasibility": v.infeasibility, "published_at": v.published_at.isoformat() if v.published_at else None,
+            "slots": [_slot_view(s, lab) for s in slots]}
+
+
+@router.get("/timetable/versions")
+def list_tt(ctx: Ctx = access(FT, "academics.timetable.administer")):
+    out = []
+    for v in ctx.db.scalars(select(TimetableVersion).order_by(TimetableVersion.created_at.desc()).limit(30)):
+        y = ctx.db.get(AcademicYear, v.academic_year_id)
+        n = ctx.db.scalar(select(func.count()).select_from(TimetableSlot).where(TimetableSlot.version_id == v.id))
+        out.append({"id": str(v.id), "version_no": v.version_no, "status": v.status, "generator": v.generator,
+                    "academic_year": y.code if y else None, "slots": n, "infeasible": bool(v.infeasibility),
+                    "published_at": v.published_at.isoformat() if v.published_at else None})
+    return out
 
 
 @router.post("/timetable/versions", status_code=201)
@@ -954,6 +967,25 @@ def publish_tt(version_id: uuid.UUID, ctx: Ctx = access(FT, "academics.timetable
     return {"id": str(v.id), "status": v.status}
 
 
+def _slot_labels(ctx: Ctx, slots: list[TimetableSlot]) -> dict:
+    """Display names for a set of slots (subject, teacher, section, room)."""
+    from ..identity.models import User
+    subj = {x.id: x for x in ctx.db.scalars(select(Subject).where(Subject.id.in_({s.subject_id for s in slots})))}
+    users = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_({s.user_id for s in slots})))}
+    secs = {x.id: x.name for x in ctx.db.scalars(select(Section).where(Section.id.in_({s.section_id for s in slots})))}
+    rooms = {x.id: x.code for x in ctx.db.scalars(select(Room).where(Room.id.in_({s.room_id for s in slots if s.room_id})))}
+    return {"subject": subj, "user": users, "section": secs, "room": rooms}
+
+
+def _slot_view(s: TimetableSlot, lab: dict) -> dict:
+    sub = lab["subject"].get(s.subject_id)
+    return {"id": str(s.id), "day": s.day, "period": s.period, "duration": s.duration,
+            "section_id": str(s.section_id), "section": lab["section"].get(s.section_id),
+            "subject_id": str(s.subject_id), "subject": sub.name if sub else None, "subject_code": sub.code if sub else None,
+            "user_id": str(s.user_id), "teacher": lab["user"].get(s.user_id),
+            "room_id": str(s.room_id) if s.room_id else None, "room": lab["room"].get(s.room_id) if s.room_id else None}
+
+
 def _published(ctx: Ctx) -> TimetableVersion | None:
     return ctx.db.scalar(select(TimetableVersion).where(TimetableVersion.status == "published")
                          .order_by(TimetableVersion.published_at.desc()))
@@ -967,10 +999,11 @@ def section_tt(section_id: uuid.UUID, ctx: Ctx = access(FT, "academics.timetable
     v = _published(ctx)
     if v is None:
         return {"version": None, "slots": []}
-    slots = ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.version_id == v.id,
-                                                       TimetableSlot.section_id == section_id))
-    return {"version": v.version_no, "slots": [{"day": s.day, "period": s.period, "duration": s.duration,
-                                                "subject_id": str(s.subject_id), "user_id": str(s.user_id)} for s in slots]}
+    slots = list(ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.version_id == v.id,
+                                                            TimetableSlot.section_id == section_id)))
+    lab = _slot_labels(ctx, slots)
+    return {"version": v.version_no, "days": v.days, "periods_per_day": v.periods_per_day,
+            "slots": [_slot_view(s, lab) for s in slots]}
 
 
 @router.get("/timetable/mine")
@@ -978,11 +1011,11 @@ def my_tt(ctx: Ctx = access(FT, "academics.timetable.read")):
     v = _published(ctx)
     if v is None:
         return {"version": None, "slots": []}
-    slots = ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.version_id == v.id,
-                                                       TimetableSlot.user_id == ctx.user_id))
-    return {"version": v.version_no, "slots": [{"id": str(s.id), "day": s.day, "period": s.period,
-                                                "section_id": str(s.section_id), "subject_id": str(s.subject_id)}
-                                               for s in slots]}
+    slots = list(ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.version_id == v.id,
+                                                            TimetableSlot.user_id == ctx.user_id)))
+    lab = _slot_labels(ctx, slots)
+    return {"version": v.version_no, "days": v.days, "periods_per_day": v.periods_per_day,
+            "slots": [_slot_view(s, lab) for s in slots]}
 
 
 class SubIn(BaseModel):
@@ -1017,6 +1050,19 @@ def request_substitution(body: SubIn, ctx: Ctx = access(FT, "academics.timetable
     ctx.db.add(r)
     ctx.db.flush()
     return {"id": str(r.id), "candidates": cands}
+
+
+@router.get("/timetable/substitutions")
+def list_substitutions(on_date: date, ctx: Ctx = access(FT, "academics.timetable.administer")):
+    from ..identity.models import User
+    reqs = list(ctx.db.scalars(select(SubstitutionRequest).where(SubstitutionRequest.on_date == on_date)))
+    slots = {s.id: s for s in ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.id.in_([r.slot_id for r in reqs])))}
+    lab = _slot_labels(ctx, list(slots.values()))
+    uids = {u for r in reqs for u in [r.absent_user_id, r.substitute_user_id, *[uuid.UUID(c) for c in r.candidates]] if u}
+    names = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_(uids)))}
+    return [{"id": str(r.id), "status": r.status, "slot": _slot_view(slots[r.slot_id], lab) if r.slot_id in slots else None,
+             "absent": names.get(r.absent_user_id), "substitute": names.get(r.substitute_user_id),
+             "candidates": [{"user_id": c, "name": names.get(uuid.UUID(c))} for c in r.candidates]} for r in reqs]
 
 
 class SubAssignIn(BaseModel):

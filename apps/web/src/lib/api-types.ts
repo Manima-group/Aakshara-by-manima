@@ -765,7 +765,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Substitutions */
+        get: operations["list_substitutions_api_v1_academics_timetable_substitutions_get"];
         put?: never;
         /** Request Substitution */
         post: operations["request_substitution_api_v1_academics_timetable_substitutions_post"];
@@ -799,7 +800,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Tt */
+        get: operations["list_tt_api_v1_academics_timetable_versions_get"];
         put?: never;
         /** Create Tt */
         post: operations["create_tt_api_v1_academics_timetable_versions_post"];
@@ -14672,6 +14674,37 @@ export interface operations {
             };
         };
     };
+    list_substitutions_api_v1_academics_timetable_substitutions_get: {
+        parameters: {
+            query: {
+                on_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_substitution_api_v1_academics_timetable_substitutions_post: {
         parameters: {
             query?: never;
@@ -14736,6 +14769,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tt_api_v1_academics_timetable_versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

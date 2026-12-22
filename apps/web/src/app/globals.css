@@ -328,3 +328,4 @@ ul.clearance li.pending { border-color: #f0d27a; background: #fffdf3; }
 .bed-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .radio-row { border: 0; padding: 0; margin: 0; display: flex; gap: 14px; flex-wrap: wrap; }
 .radio-row label { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
+.tt-grid td { min-width: 96px; vertical-align: top; }
