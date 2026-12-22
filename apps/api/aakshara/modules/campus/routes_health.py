@@ -12,8 +12,9 @@ from sqlalchemy import select
 from ...core.access import Ctx, access
 from ...core.errors import Forbidden
 from ...core.outbox import emit
-from ...core.scope import get_student
+from ...core.scope import get_student, student_scope
 from ...core.text import clean_plain
+from ..students.models import Student
 from .models import Allergy, ClinicVisit, CounsellingNote, MedicationAuthorization
 
 router = APIRouter(prefix="/api/v1/campus/clinic", tags=["campus-clinic"])
@@ -143,3 +144,25 @@ def list_notes(student_id: uuid.UUID, ctx: Ctx = access(COUNSEL, "students.couns
     out = [{"id": str(n.id), "note": n.note, "at": n.created_at.isoformat()} for n in rows]
     ctx.audit("counselling.notes.viewed", "student", s.id)
     return out
+
+
+@router.get("/visits")
+def visits_on(on_date: date | None = None, ctx: Ctx = access(HEALTH, "students.health.read")):
+    """Clinic day book: visits on a date and follow-ups due that day. Clinic staff only."""
+    _clinic_only(ctx)
+    from datetime import UTC, datetime, time, timedelta
+    d = on_date or date.today()
+    start = datetime.combine(d, time.min, tzinfo=UTC) - timedelta(hours=5, minutes=30)  # IST day
+    end = start + timedelta(days=1)
+    scope = student_scope(ctx)
+    rows = ctx.db.execute(select(ClinicVisit, Student).join(Student, Student.id == ClinicVisit.student_id).where(
+        ClinicVisit.student_id.in_(scope), ClinicVisit.created_at >= start, ClinicVisit.created_at < end)
+        .order_by(ClinicVisit.created_at.desc())).all()
+    due = ctx.db.execute(select(ClinicVisit, Student).join(Student, Student.id == ClinicVisit.student_id).where(
+        ClinicVisit.student_id.in_(scope), ClinicVisit.follow_up_on == d)).all()
+    out = lambda v, s: {"id": str(v.id), "student_id": str(s.id), "student": s.full_name, "admission_no": s.admission_no,  # noqa: E731
+                        "complaint": v.complaint, "first_aid": v.first_aid, "referral": v.referral,
+                        "guardian_notified": v.guardian_notified, "at": v.created_at.isoformat(),
+                        "follow_up_on": v.follow_up_on.isoformat() if v.follow_up_on else None}
+    ctx.audit("clinic.daybook.viewed", "clinic", None, after={"date": d.isoformat()})
+    return {"on_date": d.isoformat(), "visits": [out(v, s) for v, s in rows], "follow_ups": [out(v, s) for v, s in due]}

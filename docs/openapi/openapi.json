@@ -14988,6 +14988,53 @@
       }
     },
     "/api/v1/campus/clinic/visits": {
+      "get": {
+        "description": "Clinic day book: visits on a date and follow-ups due that day. Clinic staff only.",
+        "operationId": "visits_on_api_v1_campus_clinic_visits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Visits On",
+        "tags": [
+          "campus-clinic"
+        ]
+      },
       "post": {
         "operationId": "record_visit_api_v1_campus_clinic_visits_post",
         "requestBody": {
@@ -15559,6 +15606,49 @@
         ]
       }
     },
+    "/api/v1/campus/gate/students": {
+      "get": {
+        "description": "Pickup desk lookup: first name + last initial and admission number only (minimum needed to decide).",
+        "operationId": "gate_student_search_api_v1_campus_gate_students_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gate Student Search",
+        "tags": [
+          "campus-gate"
+        ]
+      }
+    },
     "/api/v1/campus/gate/students/{student_id}/pickups": {
       "get": {
         "description": "Currently valid pickup persons only (names + relation); no contact or address data.",
@@ -15602,6 +15692,53 @@
       }
     },
     "/api/v1/campus/gate/visitor-passes": {
+      "get": {
+        "description": "Passes valid on a day (default today), for the front office.",
+        "operationId": "list_passes_api_v1_campus_gate_visitor_passes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Passes",
+        "tags": [
+          "campus-gate"
+        ]
+      },
       "post": {
         "operationId": "create_pass_api_v1_campus_gate_visitor_passes_post",
         "requestBody": {

@@ -4,16 +4,17 @@ from __future__ import annotations
 import secrets
 import uuid
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, NotFound, Unprocessable
-from ...core.scope import campus_allowed, get_student
+from ...core.scope import campus_allowed, get_student, student_scope
 from ...core.text import clean_plain
-from ..students.models import AuthorizedPickup
+from ..students.models import AuthorizedPickup, Student
 from .common import aware, get_or_404, now, sha
 from .models import GateLog, VisitorPass
 
@@ -160,6 +161,37 @@ def gate_pickups(student_id: uuid.UUID, ctx: Ctx = access(GATE, "campus.gate.rea
 def gate_log(limit: int = 100, ctx: Ctx = access(GATE, "campus.gate.administer")):
     if not 1 <= limit <= 500:
         raise Unprocessable("limit must be 1..500", code="invalid_limit")
-    rows = ctx.db.scalars(select(GateLog).order_by(GateLog.created_at.desc()).limit(limit))
-    return [{"kind": g.kind, "subject_id": str(g.subject_id) if g.subject_id else None, "outcome": g.outcome,
+    rows = list(ctx.db.scalars(select(GateLog).order_by(GateLog.created_at.desc()).limit(limit)))
+    ids = {g.subject_id for g in rows if g.subject_id}
+    visitors = {v.id: v.visitor_name for v in ctx.db.scalars(select(VisitorPass).where(VisitorPass.id.in_(ids)))}
+    students = {s.id: f"{s.first_name} {s.last_name[:1]}".strip() for s in ctx.db.scalars(select(Student).where(Student.id.in_(ids)))}
+    return [{"kind": g.kind, "subject_id": str(g.subject_id) if g.subject_id else None,
+             "subject": visitors.get(g.subject_id) or students.get(g.subject_id), "outcome": g.outcome,
              "reason": g.reason, "at": g.created_at.isoformat()} for g in rows]
+
+
+@router.get("/students")
+def gate_student_search(q: str = Query(min_length=2, max_length=60), ctx: Ctx = access(GATE, "campus.gate.operate")):
+    """Pickup desk lookup: first name + last initial and admission number only (minimum needed to decide)."""
+    term = f"%{q.strip()[:60]}%"
+    rows = ctx.db.scalars(select(Student).where(Student.id.in_(student_scope(ctx)), Student.status == "active",
+                                                or_(Student.first_name.ilike(term), Student.last_name.ilike(term),
+                                                    Student.admission_no.ilike(term)))
+                          .order_by(Student.first_name).limit(10))
+    return [{"id": str(s.id), "name": f"{s.first_name} {s.last_name[:1]}".strip(), "admission_no": s.admission_no}
+            for s in rows]
+
+
+@router.get("/visitor-passes")
+def list_passes(on_date: date | None = None, ctx: Ctx = access(VISITORS, "campus.gate.administer")):
+    """Passes valid on a day (default today), for the front office."""
+    d = on_date or date.today()
+    tz = ZoneInfo("Asia/Kolkata")  # institution day (all tenants are India-based in V4)
+    start = datetime(d.year, d.month, d.day, tzinfo=tz)
+    end = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=tz)
+    rows = ctx.db.scalars(select(VisitorPass).where(VisitorPass.valid_from <= end, VisitorPass.valid_to >= start)
+                          .order_by(VisitorPass.valid_from))
+    return [{"id": str(v.id), "visitor_name": v.visitor_name, "purpose": v.purpose, "host_name": v.host_name,
+             "valid_from": v.valid_from.isoformat(), "valid_to": v.valid_to.isoformat(), "status": v.status,
+             "checked_in_at": v.checked_in_at.isoformat() if v.checked_in_at else None}
+            for v in rows if not v.campus_id or campus_allowed(ctx, v.campus_id)]

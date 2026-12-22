@@ -28,7 +28,7 @@ web,/app/transport,Transport,Campus,campus.transport,campus.transport.read,/camp
 web,/app/gate,Gate & visitors,Campus,campus.gate,campus.gate.read,/campus/gate/log,both,generic workspace
 web,/app/library,Library,Campus,campus.library,campus.library.read,/campus/library/books,both,generic workspace
 web,/app/hostel,Hostel,Campus,campus.hostel,campus.hostel.read,/campus/hostel/occupancy,both,generic workspace
-web,/app/clinic,Clinic,Campus,student.health,students.health.read,,both,generic workspace
+web,/app/clinic,Clinic,Campus,student.health;student.counselling,students.health.read;students.counselling.read,,both,generic workspace
 web,/app/inventory,Inventory & procurement,Campus,campus.inventory,campus.inventory.read,/campus/inventory/items,both,generic workspace
 web,/app/facilities,Facilities & maintenance,Campus,campus.facilities;campus.maintenance,campus.facility.read;campus.maintenance.read,/campus/facilities/resources,both,generic workspace
 web,/app/events,Events & sports,Campus,campus.events;campus.sports,campus.event.read,/campus/events,both,generic workspace

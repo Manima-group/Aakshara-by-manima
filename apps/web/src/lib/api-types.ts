@@ -1748,7 +1748,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Visits On
+         * @description Clinic day book: visits on a date and follow-ups due that day. Clinic staff only.
+         */
+        get: operations["visits_on_api_v1_campus_clinic_visits_get"];
         put?: never;
         /** Record Visit */
         post: operations["record_visit_api_v1_campus_clinic_visits_post"];
@@ -1951,6 +1955,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/gate/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gate Student Search
+         * @description Pickup desk lookup: first name + last initial and admission number only (minimum needed to decide).
+         */
+        get: operations["gate_student_search_api_v1_campus_gate_students_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/gate/students/{student_id}/pickups": {
         parameters: {
             query?: never;
@@ -1978,7 +2002,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Passes
+         * @description Passes valid on a day (default today), for the front office.
+         */
+        get: operations["list_passes_api_v1_campus_gate_visitor_passes_get"];
         put?: never;
         /** Create Pass */
         post: operations["create_pass_api_v1_campus_gate_visitor_passes_post"];
@@ -16669,6 +16697,37 @@ export interface operations {
             };
         };
     };
+    visits_on_api_v1_campus_clinic_visits_get: {
+        parameters: {
+            query?: {
+                on_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_visit_api_v1_campus_clinic_visits_post: {
         parameters: {
             query?: never;
@@ -17129,6 +17188,37 @@ export interface operations {
             };
         };
     };
+    gate_student_search_api_v1_campus_gate_students_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     gate_pickups_api_v1_campus_gate_students__student_id__pickups_get: {
         parameters: {
             query?: never;
@@ -17136,6 +17226,37 @@ export interface operations {
             path: {
                 student_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_passes_api_v1_campus_gate_visitor_passes_get: {
+        parameters: {
+            query?: {
+                on_date?: string | null;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
