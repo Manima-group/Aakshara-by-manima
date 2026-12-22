@@ -177,7 +177,7 @@ TENANT_ROLES: dict[str, list[str]] = {
                   "documents.issue.*", "documents.receipt.read", "people.employee.read", "people.leave.*",
                   "campus.*.read", "studio.workflow.decide", "studio.report.*", "studio.dashboard.read",
                   "connect.*", "audit.event.read", "tenancy.campus.read", "tenancy.member.read",
-                  "ai.assistant.use", "finance.refund.approve", "finance.invoice.approve"],
+                  "ai.assistant.use", "finance.refund.read", "finance.refund.approve", "finance.invoice.approve"],
     "campus_admin": ["students.student.*", "students.guardian.*", "admissions.*", "academics.structure.*",
                      "academics.attendance.read", "academics.timetable.*", "tenancy.campus.read",
                      "tenancy.member.read", "campus.*", "connect.notice.*", "studio.workflow.decide"],

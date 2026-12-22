@@ -334,6 +334,7 @@ POST,/api/v1/finance/orders,tenant,finance.pay,finance.order.create,
 GET,/api/v1/finance/orders/{order_id},tenant,finance.pay,finance.payment.read,yes
 POST,/api/v1/finance/orders/{order_id}/sandbox-complete,tenant,finance.pay,finance.order.create,
 GET,/api/v1/finance/payments,tenant,finance.ledger,finance.payment.read,yes
+GET,/api/v1/finance/payments/{payment_id},tenant,finance.ledger,finance.payment.read,yes
 POST,/api/v1/finance/payments/{payment_id}/bounce-cheque,tenant,finance.offline,finance.payment.reverse,yes
 POST,/api/v1/finance/payments/{payment_id}/chargebacks,tenant,finance.refund,finance.payment.reverse,yes
 POST,/api/v1/finance/payments/{payment_id}/clear-cheque,tenant,finance.offline,finance.payment.approve,yes
@@ -347,6 +348,7 @@ GET,/api/v1/finance/refunds,tenant,finance.refund,finance.refund.read,yes
 POST,/api/v1/finance/refunds,tenant,finance.refund,finance.refund.request,yes
 POST,/api/v1/finance/refunds/{refund_id}/approve,tenant,finance.refund,finance.refund.approve,yes
 POST,/api/v1/finance/refunds/{refund_id}/confirm,tenant,finance.refund,finance.refund.approve,yes
+POST,/api/v1/finance/refunds/{refund_id}/reject,tenant,finance.refund,finance.refund.approve,yes
 POST,/api/v1/finance/settlements/import,tenant,finance.reconcile,finance.reconcile.administer,yes
 GET,/api/v1/finance/shifts,tenant,finance.offline,finance.cashier.read,yes
 POST,/api/v1/finance/shifts,tenant,finance.offline,finance.cashier.operate,

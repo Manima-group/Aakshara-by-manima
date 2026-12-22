@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 
 from ...core import idempotency as idem
 from ...core.access import Ctx, access
@@ -22,6 +22,7 @@ from ..students.models import Student
 from . import ops
 from . import service as S
 from .models import (
+    Allocation,
     BankStatementLine,
     CashierShift,
     Chargeback,
@@ -479,8 +480,26 @@ def _payment_out(p: Payment) -> dict:
             "captured_at": p.captured_at.isoformat() if p.captured_at else None}
 
 
+def _receipt_numbers(ctx: Ctx, payment_ids) -> dict:
+    from ..documents.models import Receipt
+    ids = list(payment_ids)
+    if not ids:
+        return {}
+    rows = ctx.db.execute(select(Receipt.payment_id, Receipt.id, Receipt.number, Receipt.financial_status)
+                          .where(Receipt.payment_id.in_(ids)).order_by(Receipt.created_at)).all()
+    return {pid: {"id": str(rid), "number": num, "financial_status": fs} for pid, rid, num, fs in rows}
+
+
+def _student_names(ctx: Ctx, ids) -> dict:
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return {s.id: s for s in ctx.db.scalars(select(Student).where(Student.id.in_(ids)))}
+
+
 @router.get("/payments")
 def list_payments(student_id: uuid.UUID | None = None, status: str | None = Query(default=None, max_length=30),
+                  mode: str | None = Query(default=None, max_length=20),
                   limit: int = Query(default=100, ge=1, le=500),
                   ctx: Ctx = access("finance.ledger", "finance.payment.read", history=True)):
     stmt = select(Payment).where(Payment.student_id.in_(student_scope(ctx)))
@@ -488,7 +507,42 @@ def list_payments(student_id: uuid.UUID | None = None, status: str | None = Quer
         stmt = stmt.where(Payment.student_id == student_id)
     if status:
         stmt = stmt.where(Payment.status == status)
-    return {"items": [_payment_out(p) for p in ctx.db.scalars(stmt.order_by(Payment.created_at.desc()).limit(limit))]}
+    if mode:
+        stmt = stmt.where(Payment.mode == mode)
+    rows = list(ctx.db.scalars(stmt.order_by(Payment.created_at.desc()).limit(limit)))
+    sts = _student_names(ctx, (p.student_id for p in rows))
+    recs = _receipt_numbers(ctx, (p.id for p in rows))
+    return {"items": [{**_payment_out(p), "created_at": p.created_at.isoformat(),
+                       "student_name": sts[p.student_id].full_name if p.student_id in sts else None,
+                       "admission_no": sts[p.student_id].admission_no if p.student_id in sts else None,
+                       "receipt": recs.get(p.id)} for p in rows]}
+
+
+@router.get("/payments/{payment_id}")
+def payment_detail(payment_id: str, ctx: Ctx = access("finance.ledger", "finance.payment.read", history=True)):
+    """One payment with what it paid for, what can still be refunded, its receipt and refunds."""
+    pay = _get(ctx, Payment, payment_id)
+    if pay.student_id is None:
+        raise NotFound("Not found")
+    st = _scoped_student(ctx, pay.student_id)
+    rows = ctx.db.execute(select(Allocation, InvoiceLine, Invoice).join(InvoiceLine, InvoiceLine.id == Allocation.invoice_line_id)
+                          .join(Invoice, Invoice.id == InvoiceLine.invoice_id)
+                          .where(Allocation.payment_id == pay.id, Allocation.reversed.is_(False))).all()
+    lines: dict = {}
+    for a, ln, inv in rows:
+        x = lines.setdefault(ln.id, {"invoice_line_id": str(ln.id), "invoice_no": inv.number, "description": ln.description,
+                                     "fee_head": ln.fee_head, "allocated_minor": 0})
+        x["allocated_minor"] += a.amount_minor
+    taken = dict(ctx.db.execute(select(Refund.invoice_line_id, func.sum(Refund.amount_minor)).where(
+        Refund.payment_id == pay.id, Refund.status.in_(["requested", "approved", "submitted", "succeeded"]),
+        Refund.invoice_line_id.is_not(None)).group_by(Refund.invoice_line_id)).all())
+    for lid, x in lines.items():
+        x["refundable_minor"] = max(0, x["allocated_minor"] - int(taken.get(lid) or 0))
+    refunds = ctx.db.scalars(select(Refund).where(Refund.payment_id == pay.id).order_by(Refund.created_at))
+    return {**_payment_out(pay), "created_at": pay.created_at.isoformat(), "student_name": st.full_name if st else None,
+            "admission_no": st.admission_no if st else None, "receipt": _receipt_numbers(ctx, [pay.id]).get(pay.id),
+            "refundable_minor": ops.refundable(ctx.db, pay) if pay.status == "captured" else 0,
+            "lines": list(lines.values()), "refunds": [ops.refund_out(r) for r in refunds]}
 
 
 class TenderIn(BaseModel):
@@ -651,8 +705,28 @@ class RefundIn(BaseModel):
 
 
 @router.get("/refunds")
-def list_refunds(ctx: Ctx = access("finance.refund", "finance.refund.read", history=True)):
-    return [ops.refund_out(r) for r in ctx.db.scalars(select(Refund).order_by(Refund.created_at.desc()).limit(200))]
+def list_refunds(status: str | None = Query(default=None, max_length=20),
+                 ctx: Ctx = access("finance.refund", "finance.refund.read", history=True)):
+    from ..identity.models import User
+    visible = Payment.student_id.in_(student_scope(ctx))
+    if not ctx.principal.campus_ids:  # pre-admission payments have no student yet; only institution-wide staff see them
+        visible = or_(visible, Payment.student_id.is_(None))
+    q = (select(Refund, Payment).join(Payment, Payment.id == Refund.payment_id)
+         .where(visible).order_by(Refund.created_at.desc()).limit(200))
+    if status:
+        q = q.where(Refund.status == status)
+    rows = ctx.db.execute(q).all()
+    sts = _student_names(ctx, (p.student_id for _, p in rows))
+    users = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(
+        User.id.in_({r.created_by for r, _ in rows} | {r.approved_by for r, _ in rows if r.approved_by})))}
+    can = ctx.principal.has("finance.refund.approve")
+    return [{**ops.refund_out(r), "created_at": r.created_at.isoformat(),
+             "student_name": sts[p.student_id].full_name if p.student_id in sts else None,
+             "admission_no": sts[p.student_id].admission_no if p.student_id in sts else None,
+             "payment_mode": p.mode, "payment_reference": p.reference or p.provider_payment_id,
+             "requested_by_name": users.get(r.created_by), "approved_by_name": users.get(r.approved_by),
+             "requested_by_me": r.created_by == ctx.user_id,
+             "can_approve": can and r.status == "requested" and r.created_by != ctx.user_id} for r, p in rows]
 
 
 @router.post("/refunds", status_code=201)
@@ -675,6 +749,18 @@ def approve_refund(refund_id: str, body: RefundApproveIn,
                    ctx: Ctx = access("finance.refund", "finance.refund.approve", history=True)):
     r = ops.approve_refund(ctx.db, _get(ctx, Refund, refund_id), approver=ctx.user_id, version=body.version)
     ctx.audit("finance.refund_approved", "refund", r.id, after={"status": r.status})
+    return ops.refund_out(r)
+
+
+@router.post("/refunds/{refund_id}/reject")
+def reject_refund(refund_id: str, body: ReasonIn, ctx: Ctx = access("finance.refund", "finance.refund.approve", history=True)):
+    r = ctx.db.get(Refund, _uuid(refund_id), with_for_update=True)
+    if r is None:
+        raise NotFound("Not found")
+    if r.status != "requested":
+        raise Conflict("Refund is not awaiting approval", code="invalid_state")
+    r.status, r.approved_by, r.version = "rejected", ctx.user_id, r.version + 1
+    ctx.audit("finance.refund_rejected", "refund", r.id, reason=clean_plain(body.reason))
     return ops.refund_out(r)
 
 

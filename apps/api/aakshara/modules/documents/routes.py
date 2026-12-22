@@ -74,10 +74,16 @@ def _link(ctx: Ctx, f: StoredFile, filename: str) -> dict:
 # ============================================================================== receipts
 @router.get("/api/v1/receipts")
 def list_receipts(student_id: uuid.UUID | None = None, limit: int = Query(default=100, ge=1, le=500),
+                  number: str | None = Query(default=None, min_length=2, max_length=40),
+                  status: str | None = Query(default=None, max_length=20),
                   ctx: Ctx = access("documents.receipts", "documents.receipt.read", history=True)):
     stmt = select(Receipt).where(Receipt.student_id.in_(student_scope(ctx)))
     if student_id:
         stmt = stmt.where(Receipt.student_id == student_id)
+    if number:
+        stmt = stmt.where(Receipt.number.ilike(f"%{number.replace('%', '').replace('_', '')}%"))
+    if status:
+        stmt = stmt.where(Receipt.financial_status == status)
     return {"items": [receipt_out(r) for r in ctx.db.scalars(stmt.order_by(Receipt.created_at.desc()).limit(limit))]}
 
 

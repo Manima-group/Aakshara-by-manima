@@ -16,6 +16,7 @@ const STATUS_TONE: Record<string, [string, string]> = {
   present: ["badge-ok", "✓"], taken: ["badge-ok", "✓"], absent: ["badge-bad", "✕"], late: ["badge-warn", "⏱"], excused: ["badge-muted", "○"], leave: ["badge-muted", "L"], submitted: ["badge-info", "•"], enrolled: ["badge-ok", "✓"],
   sent: ["badge-ok", "✓"], delivered: ["badge-ok", "✓"], queued: ["badge-info", "⏱"], suppressed: ["badge-muted", "○"], retired: ["badge-muted", "○"],
   assigned: ["badge-info", "•"], resolved: ["badge-ok", "✓"], reopened: ["badge-warn", "↺"], expired: ["badge-muted", "○"],
+  valid: ["badge-ok", "✓"], superseded: ["badge-muted", "↻"], reversed: ["badge-bad", "↩"], succeeded: ["badge-ok", "✓"], requested: ["badge-warn", "…"], disputed: ["badge-bad", "!"],
 };
 
 /** Status label with text + icon; colour is never the only signal. */
