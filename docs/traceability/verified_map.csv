@@ -235,3 +235,30 @@ A-24.05.03,full,test_emergency_block_overrides_plan_and_explicit_override;test_s
 A-24.05.04,full,test_enable_commit_audit_and_capabilities;test_stale_version_rejected,"entitlement history diff, audit event with reason, config version conflict"
 A-24.02.03,full,test_unknown_feature_keys_and_modes_are_denied,unknown keys and modes refused by the control plane
 V4-30.14.03,partial,test_tenant_admin_can_request_not_grant,owner cannot extend plan; role delegation limits not asserted here
+V4-29.01.01,partial,test_every_route_is_versioned_and_documented,"every route under /api/v1 and present in OpenAPI; generated TypeScript types are checked by the CI drift step, not a junit test"
+A-11.01.01,full,test_every_route_is_versioned_and_documented,all application routes are under /api/v1; only health probes and non-production docs outside
+A-11.01.04,full,test_every_route_is_versioned_and_documented,every /api/v1 route appears in the generated OpenAPI document
+V4-29.01.02,full,test_tenant_is_derived_from_membership_not_headers_or_query;test_cross_tenant_id_is_404,tenant headers and query ignored; data comes from the session membership
+A-11.01.03,full,test_tenant_is_derived_from_membership_not_headers_or_query;test_cross_tenant_id_is_404,tenant headers and query ignored; data comes from the session membership
+V4-29.01.04,partial,test_cursor_pagination_is_stable_complete_and_bounded,"cursor/limit with stable sort, complete without duplicates, bounded, invalid cursor and sort refused on the student list; not every list endpoint uses cursors yet"
+V4-29.01.05,full,test_request_id_echo_and_field_level_validation_errors;test_validation_error_shape_has_no_internals,"request id echoed in header and body, malformed id replaced, field-level validation details, no internals"
+V4-29.01.07,full,test_database_errors_are_mapped_without_internals,unique and foreign-key violations return 409/4xx with generic messages and no SQL or driver text
+A-11.01.02,partial,test_request_id_echo_and_field_level_validation_errors;test_cursor_pagination_is_stable_complete_and_bounded;test_database_errors_are_mapped_without_internals;test_order_requires_idempotency_key_and_replays;test_stale_version_conflict,"errors, request ids, validation, pagination, idempotency keys and version checks each tested on representative endpoints"
+V4-29.13.02,full,test_order_requires_idempotency_key_and_replays,same key with a different payload returns 409
+V4-30.03.01,full,test_platform_staff_have_scoped_roles_and_no_routine_student_access,platform owner session is refused on tenant student routes (membership_required)
+V4-30.14.01,partial,test_platform_staff_have_scoped_roles_and_no_routine_student_access;test_enable_commit_audit_and_capabilities;test_sensitive_change_needs_different_approver,platform owner grants features with approvals and has no student access; exceptional access approval flow not asserted here
+V4-30.04.01,partial,test_platform_staff_have_scoped_roles_and_no_routine_student_access,billing and support limited to their own Control Centre areas and refused on tenant data; migration specialist scope not asserted here
+V4-30.14.02,partial,test_platform_staff_have_scoped_roles_and_no_routine_student_access,billing sees SaaS invoices but not entitlements or blocks; auditor read-only; time-bound support access not asserted here
+V4-30.09.01,full,test_hr_payroll_and_placement_have_no_student_finance,HR and payroll refused on dues and payments; payroll keeps payroll runs
+V4-30.13.01,partial,test_auditor_is_read_only;test_hr_payroll_and_placement_have_no_student_finance,auditor permissions are read-only and writes are refused; placement has no finance; sharing approval not asserted
+V4-30.08.01,full,test_refund_cap_and_maker_checker;test_cashier_cannot_approve_own_shift_variance;test_manual_journal_maker_cannot_approve_own,"refund, shift variance and manual journal need a different approver"
+V4-30.05.01,full,test_principal_cannot_delegate_roles_or_extend_plan;test_tenant_admin_can_request_not_grant,"owner and principal can only request features, never grant them"
+V4-30.11.01,partial,test_operational_staff_get_minimal_data;test_gate_staff_see_only_operational_details,"transport and gate refused on finance, HR and members; clinic not asserted here"
+V4-30.12.01,full,test_operational_staff_get_minimal_data;test_borrowing_records_restricted_to_library_staff;test_warden_cannot_open_unrelated_academic_or_finance_records,library and hostel limited to their operational records
+V4-30.14.07,full,test_operational_staff_get_minimal_data;test_gate_staff_see_only_operational_details,transport and gate staff get operational data only
+V4-30.15.02,full,test_generated_permission_matrix_matches_registry,docs/reference/permissions.csv matches the executable registry for every role
+V4-30.01.01,full,test_all_routes_have_policy;test_unauthenticated_requests_denied;test_role_without_permission_denied;test_unknown_feature_keys_and_modes_are_denied,"every route declares a policy; missing session, permission or feature is denied"
+V4-28.10.03,full,test_money_is_integer_minor_units_never_float,no float/numeric columns; every *_minor column is integer
+V4-27.01.02,partial,test_timestamps_are_timezone_aware_utc,all timestamps timestamptz in a UTC database; created_by/version on mutable rows not asserted
+A-10.05.01,partial,test_uuid_primary_keys_and_required_tenant_id;test_every_tenant_table_has_rls_enabled,"UUID ids, NOT NULL tenant_id, RLS on all tenant tables; composite tenant FKs missing (K16)"
+V4-27.01.01,partial,test_uuid_primary_keys_and_required_tenant_id;test_every_tenant_table_has_rls_enabled,UUID ids and tenant_id everywhere; composite tenant FKs missing (K16)
