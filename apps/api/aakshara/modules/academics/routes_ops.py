@@ -311,6 +311,14 @@ def request_correction(record_id: uuid.UUID, body: CorrectionIn, ctx: Ctx = acce
     _editable(ctx, sec)
     if body.base_version != r.version:
         raise Conflict("Record changed since you loaded it", code="version_conflict", details={"current": r.version})
+    if body.evidence_file_id:  # evidence must be a clean file of this tenant (RLS hides other tenants' files)
+        from ...core.models import StoredFile
+        from ...core.uploads import require_clean
+
+        sf = ctx.db.get(StoredFile, body.evidence_file_id)
+        if sf is None:
+            raise Unprocessable("Evidence file not found", code="evidence_invalid")
+        require_clean(sf)
     c = AttendanceCorrection(tenant_id=ctx.tenant_id, record_id=r.id, requested_status=body.requested_status,
                              reason=body.reason, base_version=body.base_version, evidence_file_id=body.evidence_file_id,
                              status="pending", created_by=ctx.user_id)

@@ -1,0 +1,76 @@
+"""Admissions and attendance acceptance checks that prove single spec sentences (V4-06 / V4-08)."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+from tests.integration.test_w2_admissions import _pool
+
+A = "/api/v1/academics"
+
+
+def _absent_record(owner_db):
+    return owner_db.execute(text("""SELECT r.id, r.version FROM attendance_record r JOIN attendance_session s ON s.id=r.session_id
+        JOIN section sec ON sec.id=s.section_id JOIN tenant t ON t.id=s.tenant_id
+        WHERE t.slug='school-a' AND sec.name='Class 8-A' AND r.status='absent' AND s.on_date < CURRENT_DATE
+        ORDER BY s.on_date DESC LIMIT 1""")).one()
+
+
+def test_attendance_correction_needs_reason_and_valid_clean_evidence(login, owner_db):
+    """V4-08.03.02: a correction carries a reason and, when given, evidence that is a clean file of this school;
+    nothing changes on the published record until another person approves (see test_correction_requires_other_approver)."""
+    from aakshara.core.uploads import EICAR, accept_upload
+
+    rec = _absent_record(owner_db)
+    t = login("teacher@school-a.example")
+    url = f"{A}/attendance/records/{rec.id}/corrections"
+    body = {"requested_status": "present", "reason": "Was at the sports meet", "base_version": rec.version}
+    assert t.post(url, json={**body, "reason": "x"}).status_code == 422  # reason required
+    r = t.post(url, json={**body, "evidence_file_id": str(uuid.uuid4())})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "evidence_invalid"
+
+    tid = owner_db.execute(text("SELECT id FROM tenant WHERE slug='school-a'")).scalar()
+    other = owner_db.execute(text("SELECT id FROM tenant WHERE slug='college-c'")).scalar()
+    bad = accept_upload(owner_db, tid, purpose="import", filename="note.csv", content_type="text/csv", data=b"a,b\n" + EICAR)
+    foreign = accept_upload(owner_db, other, purpose="import", filename="note.csv", content_type="text/csv", data=b"a,b\n1,2\n")
+    good = accept_upload(owner_db, tid, purpose="import", filename="note.csv", content_type="text/csv", data=b"a,b\n1,2\n")
+    owner_db.commit()
+    assert bad.scan_status == "infected" and good.scan_status == "clean"
+    r = t.post(url, json={**body, "evidence_file_id": str(bad.id)})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "upload_infected"
+    r = t.post(url, json={**body, "evidence_file_id": str(foreign.id)})  # another tenant's file is invisible (RLS)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "evidence_invalid"
+    r = t.post(url, json={**body, "evidence_file_id": str(good.id)})
+    assert r.status_code == 201, r.text
+    cid = r.json()["id"]
+    assert owner_db.execute(text("SELECT status FROM attendance_record WHERE id=:i"), {"i": rec.id}).scalar() == "absent"
+    p = login("principal@school-a.example")
+    assert p.post(f"{A}/attendance/corrections/{cid}/decide", json={"approve": False, "reason": "Test cleanup"}).status_code == 200
+
+
+def test_public_applicant_sees_only_their_own_application(login, app, owner_db):
+    """V4-06.05.03 / V4-06.02.05: each private token shows only its own application and only status fields;
+    an application id or another applicant's guess is not a token."""
+    pool = _pool(login("principal@school-a.example"), owner_db, capacity=5)
+    c = TestClient(app)
+    base = {"tenant_slug": "school-a", "seat_pool_id": pool, "student_last_name": "Iso", "student_dob": "2014-02-03",
+            "guardian_name": "G Iso", "consent": True, "captcha_token": "sandbox-pass"}
+    a = c.post("/api/v1/public/applications", json={**base, "student_first_name": "Anika",
+                                                    "contact_email": "anika.parent@example.org"}).json()
+    b = c.post("/api/v1/public/applications", json={**base, "student_first_name": "Bhavya",
+                                                    "contact_email": "bhavya.parent@example.org"}).json()
+    sa = c.get(f"/api/v1/public/applications/{a['token']}").json()
+    sb = c.get(f"/api/v1/public/applications/{b['token']}").json()
+    assert sa["student_first_name"] == "Anika" and sb["student_first_name"] == "Bhavya"
+    assert set(sa) == {"application_no", "status", "student_first_name", "submitted_at", "updated_version"}
+    app_id = owner_db.execute(text("SELECT id FROM adm_application WHERE student_first_name='Anika' AND student_last_name='Iso' "
+                                   "ORDER BY created_at DESC LIMIT 1")).scalar()
+    for guess in (str(app_id), sa["application_no"], a["token"][:-1] + ("A" if a["token"][-1] != "A" else "B")):
+        assert c.get(f"/api/v1/public/applications/{guess}").status_code == 404
+    # a token cannot be used to overwrite someone else's draft: editing with A's token changes only A
+    r = c.post("/api/v1/public/applications", json={**base, "token": a["token"], "student_first_name": "Anika2",
+                                                    "contact_email": "anika.parent@example.org"})
+    assert r.status_code == 201
+    assert c.get(f"/api/v1/public/applications/{b['token']}").json()["student_first_name"] == "Bhavya"

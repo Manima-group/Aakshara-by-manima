@@ -5274,6 +5274,7 @@ export interface paths {
         /**
          * Sandbox Complete
          * @description SANDBOX checkout simulator: emits a correctly signed provider event through the normal webhook path.
+         *     Not available in production, where only a real provider's signed webhook can settle an order.
          */
         post: operations["sandbox_complete_api_v1_finance_orders__order_id__sandbox_complete_post"];
         delete?: never;

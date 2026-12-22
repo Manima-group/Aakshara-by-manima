@@ -87,6 +87,9 @@ def test_marks_scope_versioning_release_and_ranking(login, owner_db):
     child = _children(owner_db, "parent@school-a.example")[0]
     assert child == roster[0]
     assert sid not in _session_ids(g, child) and sid not in _session_ids(stu, child)
+    # V4-09.03.05: saving (draft) marks notifies nobody
+    notified = "SELECT count(*) FROM outbox_event WHERE topic='exams.results_published' AND payload->>'session_id'=:s"
+    assert _one(owner_db, notified, s=sid) == 0
     assert ex.post(f"{E}/sessions/{sid}/publish", json={}).json()["error"]["code"] == "not_approved"
     ex.post(f"{E}/sessions/{sid}/advance")  # -> moderation
     assert t.post(f"{E}/sessions/{sid}/approve").status_code == 403
@@ -94,6 +97,8 @@ def test_marks_scope_versioning_release_and_ranking(login, owner_db):
     future = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     pub = ex.post(f"{E}/sessions/{sid}/publish", json={"publish_at": future}).json()
     assert pub["status"] == "published" and pub["results"] == len(roster)
+    owner_db.rollback()
+    assert _one(owner_db, notified, s=sid) == 1  # one publication event; guardians are notified from it at publish_at
     # scheduled: still hidden from guardian/student; staff can preview
     assert sid not in _session_ids(g, child) and sid not in _session_ids(stu, child)
     p = login("principal@school-a.example")

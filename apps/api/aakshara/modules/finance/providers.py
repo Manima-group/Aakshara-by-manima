@@ -51,6 +51,8 @@ def resolve_secret(provider: str, account_ref: str, secret_ref: str | None) -> b
             raise SignatureError("secret not configured")
         return val.encode()
     if provider == "sandbox":
+        if get_settings().env == "production":  # the simulator can never move a due in production
+            raise SignatureError("sandbox provider disabled in production")
         return hmac.new(get_settings().secret_key.encode(), f"sandbox-webhook:{account_ref}".encode(), hashlib.sha256).digest()
     raise SignatureError("secret not configured")
 

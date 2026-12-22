@@ -465,7 +465,12 @@ class SandboxCompleteIn(BaseModel):
 @router.post("/orders/{order_id}/sandbox-complete")
 def sandbox_complete(order_id: str, body: SandboxCompleteIn,
                      ctx: Ctx = access("finance.pay", "finance.order.create", live_provider=True)):
-    """SANDBOX checkout simulator: emits a correctly signed provider event through the normal webhook path."""
+    """SANDBOX checkout simulator: emits a correctly signed provider event through the normal webhook path.
+    Not available in production, where only a real provider's signed webhook can settle an order."""
+    from ...config import get_settings as _settings
+
+    if _settings().env == "production":
+        raise NotFound("Not found")
     o = _order_for(ctx, order_id)
     if o.provider != "sandbox":
         raise Conflict("Only sandbox orders can be simulated", code="not_sandbox")
