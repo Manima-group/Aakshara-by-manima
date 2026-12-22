@@ -28,6 +28,7 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
-    "minimatch": "^11.0.13"
+    "minimatch": "^11.0.13",
+    "plist": "^5.2.2"
   }
 }
