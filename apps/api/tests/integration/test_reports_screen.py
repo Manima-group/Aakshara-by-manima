@@ -46,3 +46,37 @@ def test_summary_sorted_by_count_descending(login):
     asc = o.post("/api/v1/reports/run", json={"spec": {**spec, "sort": [{"field": "section", "dir": "asc"}]}}).json()
     names = [x["section"] for x in asc["rows"]]
     assert names == sorted(names)
+
+
+def test_heavy_query_row_cap_and_statement_timeout(login, monkeypatch):
+    """V4-22.01.05 / V4-22.04.03: a report never returns more than ROW_CAP rows, flags `capped`, and runs under a
+    statement timeout so a slow query is cancelled by Postgres instead of holding a connection."""
+    from aakshara.modules.studios import reports as rep
+
+    principal = login("principal@school-a.example")
+    spec = {"dataset": "students", "fields": ["admission_no"], "limit": 10_000_000}
+    monkeypatch.setattr(rep, "ROW_CAP", 3)
+    r = principal.post("/api/v1/reports/run", json={"spec": spec})
+    assert r.status_code == 200, r.text
+    assert r.json()["row_count"] == 3 and r.json()["capped"] is True
+    assert principal.post("/api/v1/reports/run", json={"spec": {**spec, "limit": 0}}).status_code == 422
+
+    # a query slower than the statement timeout is cancelled and reported as fixable, not a 500/503
+    import dataclasses
+
+    monkeypatch.setattr(rep, "ROW_CAP", 5000)
+    monkeypatch.setattr(rep, "STATEMENT_TIMEOUT_MS", 20)
+    slow = dataclasses.replace(rep.DATASETS["students"], base=_slow(rep.DATASETS["students"].base))
+    monkeypatch.setitem(rep.DATASETS, "students", slow)
+    r = principal.post("/api/v1/reports/run", json={"spec": {**spec, "limit": 10}})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "report_too_heavy", r.text
+    monkeypatch.setitem(rep.DATASETS, "students", dataclasses.replace(slow, base=rep._students_base))
+    assert principal.post("/api/v1/reports/run", json={"spec": {**spec, "limit": 10}}).status_code == 200
+
+
+def _slow(base):
+    from sqlalchemy import func
+
+    def wrapped(ctx):
+        return base(ctx).where(func.pg_sleep(0.05).is_not(None))
+    return wrapped

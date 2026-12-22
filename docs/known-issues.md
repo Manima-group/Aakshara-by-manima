@@ -4,6 +4,8 @@ This is the honest state of `develop/aakshara-v4`. **Full delivery is not declar
 
 ## Known issues
 
+Items waiting on credentials or Manima authorisation are listed together in [blocked-on-manima.md](blocked-on-manima.md).
+
 | ID | Area | Issue | Impact | Next step |
 |---|---|---|---|---|
 | K1 | Performance (V4-35) | p95 < 500 ms **not met** in the shared 4-vCPU sandbox (p95 0.5–2.0 s with 300 users, high variance; 0 server errors, 0 rate-limit false positives) | Unknown on production-sized infrastructure | Rerun `scripts/load` on staging with a separate DB and load generator |

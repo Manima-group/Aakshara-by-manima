@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from sqlalchemy import Select, func, literal_column, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from ...core.access import Ctx
@@ -234,8 +235,18 @@ def build(ctx: Ctx, spec: dict) -> tuple[Select, list[str], Dataset]:
 def run(ctx: Ctx, spec: dict) -> dict:
     q, names, ds = build(ctx, spec)
     db: Session = ctx.db
-    db.execute(text(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}"))
-    rows = [dict(zip(names, [v.isoformat() if hasattr(v, "isoformat") else v for v in r], strict=True)) for r in db.execute(q)]
+    # The query runs in a savepoint under a statement timeout: a report that is too heavy is cancelled by Postgres,
+    # rolled back to the savepoint (the request transaction stays usable) and reported as a fixable 422.
+    try:
+        with db.begin_nested():
+            db.execute(text(f"SET LOCAL statement_timeout = {int(STATEMENT_TIMEOUT_MS)}"))
+            raw = db.execute(q).all()
+    except OperationalError as exc:
+        if getattr(getattr(exc, "orig", None), "sqlstate", None) != "57014":  # query_canceled
+            raise
+        raise Unprocessable("This report takes too long to run. Add filters or choose fewer fields.",
+                            code="report_too_heavy") from None
+    rows = [dict(zip(names, [v.isoformat() if hasattr(v, "isoformat") else v for v in r], strict=True)) for r in raw]
     suppressed = 0
     if ds.min_cohort and "count" in names:
         for r in rows:
