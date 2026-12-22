@@ -42,6 +42,7 @@ router = APIRouter(prefix="/api/v1/people", tags=["people"])
 HR = "people.hr"
 ONBOARDING = ["Collect signed contract", "Verify qualifications", "Issue ID card", "Create staff account", "Induction session",
               "Asset allocation"]
+YEARLY_LEAVE_DAYS = {"casual": 12, "sick": 6}
 OFFBOARDING = ["Return assets", "Clear library/stores dues", "Handover", "Full and final settlement", "Relieving letter"]
 
 
@@ -73,10 +74,27 @@ def my_employee(ctx: Ctx) -> Employee:
 
 # ---------------- Employees ----------------
 
+def _visible_employees(ctx: Ctx) -> list[Employee]:
+    return [e for e in ctx.db.scalars(select(Employee).order_by(Employee.employee_no))
+            if not ctx.principal.campus_ids or e.campus_id in ctx.principal.campus_ids or e.campus_id is None]
+
+
+def _names(ctx: Ctx) -> tuple[dict, dict]:
+    from ..academics.models import Department
+    return ({d.id: d.name for d in ctx.db.scalars(select(Designation))},
+            {d.id: d.name for d in ctx.db.scalars(select(Department))})
+
+
 @router.get("/employees")
 def list_employees(ctx: Ctx = access(HR, "people.employee.read")):
-    return [emp_out(e) for e in ctx.db.scalars(select(Employee).order_by(Employee.employee_no))
-            if not ctx.principal.campus_ids or e.campus_id in ctx.principal.campus_ids or e.campus_id is None]
+    desig, dept = _names(ctx)
+    return [emp_out(e) | {"designation": desig.get(e.designation_id), "department": dept.get(e.department_id)}
+            for e in _visible_employees(ctx)]
+
+
+@router.get("/designations")
+def list_designations(ctx: Ctx = access(HR, "people.employee.read")):
+    return [{"id": str(d.id), "code": d.code, "name": d.name} for d in ctx.db.scalars(select(Designation).order_by(Designation.name))]
 
 
 class EmployeeIn(BaseModel):
@@ -374,13 +392,38 @@ def request_leave(body: LeaveIn, ctx: Ctx = access(HR, "people.leave.create")):
     return {"id": str(lr.id), "status": "pending"}
 
 
+def _leave_out(x: StaffLeaveRequest, e: Employee | None, uid: uuid.UUID) -> dict:
+    return {"id": str(x.id), "employee_id": str(x.employee_id), "leave_type": x.leave_type, "start_date": x.start_date.isoformat(),
+            "end_date": x.end_date.isoformat(), "half_days": x.half_days, "days": x.half_days / 2, "status": x.status,
+            "reason": x.reason, "employee": e.full_name if e else None, "employee_no": e.employee_no if e else None,
+            "is_mine": bool(e and e.user_id == uid)}
+
+
 @router.get("/leave-requests")
 def list_leave(status: str | None = None, ctx: Ctx = access(HR, "people.leave.read")):
-    stmt = select(StaffLeaveRequest).order_by(StaffLeaveRequest.created_at.desc())
+    stmt = select(StaffLeaveRequest).order_by(StaffLeaveRequest.created_at.desc()).limit(300)
     if status:
         stmt = stmt.where(StaffLeaveRequest.status == status)
-    return [{"id": str(x.id), "employee_id": str(x.employee_id), "leave_type": x.leave_type, "start_date": x.start_date.isoformat(),
-             "end_date": x.end_date.isoformat(), "half_days": x.half_days, "status": x.status} for x in ctx.db.scalars(stmt)]
+    emps = {e.id: e for e in _visible_employees(ctx)}
+    return [_leave_out(x, emps[x.employee_id], ctx.user_id) for x in ctx.db.scalars(stmt) if x.employee_id in emps]
+
+
+@router.get("/me/leave-requests")
+def my_leave(ctx: Ctx = access(HR, "people.self.read")):
+    e = my_employee(ctx)
+    return [_leave_out(x, e, ctx.user_id) for x in ctx.db.scalars(select(StaffLeaveRequest).where(
+        StaffLeaveRequest.employee_id == e.id).order_by(StaffLeaveRequest.start_date.desc()).limit(100))]
+
+
+@router.get("/attendance")
+def staff_register(day: date, ctx: Ctx = access("people.attendance", "people.attendance.create")):
+    """Staff register for one day: every current employee with any status already recorded."""
+    rows = {r.employee_id: r for r in ctx.db.scalars(select(StaffAttendance).where(StaffAttendance.day == day))}
+    return {"day": day.isoformat(), "taken": bool(rows),
+            "staff": [{"employee_id": str(e.id), "employee_no": e.employee_no, "full_name": e.full_name,
+                       "status": rows[e.id].status if e.id in rows else None,
+                       "source": rows[e.id].source if e.id in rows else None}
+                      for e in _visible_employees(ctx) if e.status in ("active", "notice") and e.join_date <= day]}
 
 
 class DecisionIn(BaseModel):
@@ -400,6 +443,12 @@ def decide_leave(request_id: uuid.UUID, body: DecisionIn, ctx: Ctx = access(HR, 
         bal = ctx.db.scalar(select(LeaveBalance).where(LeaveBalance.employee_id == lr.employee_id,
                                                        LeaveBalance.leave_type == lr.leave_type,
                                                        LeaveBalance.year == lr.start_date.year).with_for_update())
+        if bal is None and lr.leave_type in YEARLY_LEAVE_DAYS:
+            # New calendar year: open the year's balance at the default entitlement (decision D-HR-01).
+            bal = LeaveBalance(tenant_id=ctx.tenant_id, employee_id=lr.employee_id, leave_type=lr.leave_type,
+                               year=lr.start_date.year, balance_half_days=YEARLY_LEAVE_DAYS[lr.leave_type] * 2)
+            ctx.db.add(bal)
+            ctx.db.flush()
         if bal is None or bal.balance_half_days < lr.half_days:
             raise Conflict("Insufficient leave balance", code="insufficient_balance")
         bal.balance_half_days -= lr.half_days
@@ -538,7 +587,12 @@ def get_run(run_id: uuid.UUID, ctx: Ctx = access("people.payroll", "people.payro
     r = _run(ctx, run_id)
     service.log_access(ctx.db, ctx.tenant_id, ctx.user_id, "payroll_run", r.id)
     out = run_out(r)
-    out["lines"] = [{"id": str(x.id), "employee_id": str(x.employee_id), "paid_days": x.paid_days, "period_days": x.period_days,
+    emps = {e.id: e for e in ctx.db.scalars(select(Employee))}
+    out["can_approve"] = r.created_by != ctx.user_id
+    out["lines"] = [{"id": str(x.id), "employee_id": str(x.employee_id),
+                     "employee": emps[x.employee_id].full_name if x.employee_id in emps else None,
+                     "employee_no": emps[x.employee_id].employee_no if x.employee_id in emps else None,
+                     "paid_days": x.paid_days, "period_days": x.period_days,
                      "gross_minor": x.gross_minor, "deductions_minor": x.deductions_minor, "net_minor": x.net_minor,
                      "exception": x.exception, "held": x.held, "detail": x.detail}
                     for x in ctx.db.scalars(select(PayrollLine).where(PayrollLine.run_id == r.id))]

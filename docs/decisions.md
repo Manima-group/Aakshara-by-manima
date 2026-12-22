@@ -40,3 +40,11 @@ institution's own request, and school-only features never for a college: the req
 button. Manima can still make an explicit compatibility grant (spec V4-18 "unless compatibility explicitly granted"),
 but the platform preview lists it under `edition_compatibility_grants` and it always needs a second platform
 approver. Reversible: change `edition_crossing()` in `modules/entitlements/service.py`.
+
+## D-HR-01 Leave balance for a new calendar year (2026-12-22)
+
+Leave balances were only created for the joining year, so staff leave in a later year always failed with
+`insufficient_balance`. When a casual or sick leave is approved for a year with no balance row, the year's balance is
+opened at the default entitlement (casual 12 days, sick 6 days) before deducting. Earned leave still needs an explicit
+balance. Reversible: `YEARLY_LEAVE_DAYS` in `modules/people/routes.py`; institution-specific leave policy is a pending
+configuration item.

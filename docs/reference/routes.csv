@@ -436,7 +436,9 @@ POST,/api/v1/people/applicants/{applicant_id}/hire,tenant,people.recruit,people.
 POST,/api/v1/people/applicants/{applicant_id}/interviews,tenant,people.recruit,people.recruit.administer,
 POST,/api/v1/people/applicants/{applicant_id}/stage,tenant,people.recruit,people.recruit.administer,
 POST,/api/v1/people/appraisals,tenant,people.hr,people.appraisal.administer,
+GET,/api/v1/people/attendance,tenant,people.attendance,people.attendance.create,
 POST,/api/v1/people/attendance,tenant,people.attendance,people.attendance.create,
+GET,/api/v1/people/designations,tenant,people.hr,people.employee.read,
 POST,/api/v1/people/designations,tenant,people.hr,people.employee.create,
 GET,/api/v1/people/employees,tenant,people.hr,people.employee.read,
 POST,/api/v1/people/employees,tenant,people.hr,people.employee.create,
@@ -452,6 +454,7 @@ GET,/api/v1/people/leave-requests,tenant,people.hr,people.leave.read,
 POST,/api/v1/people/leave-requests,tenant,people.hr,people.leave.create,
 POST,/api/v1/people/leave-requests/{request_id}/decide,tenant,people.hr,people.leave.approve,
 GET,/api/v1/people/me,tenant,people.hr,people.self.read,
+GET,/api/v1/people/me/leave-requests,tenant,people.hr,people.self.read,
 GET,/api/v1/people/me/payslips,tenant,people.payroll,people.self.read,yes
 POST,/api/v1/people/onboarding-tasks/{task_id}/done,tenant,people.hr,people.employee.update,
 GET,/api/v1/people/payroll-runs,tenant,people.payroll,people.payroll.read,yes

@@ -28099,6 +28099,46 @@
       }
     },
     "/api/v1/people/attendance": {
+      "get": {
+        "description": "Staff register for one day: every current employee with any status already recorded.",
+        "operationId": "staff_register_api_v1_people_attendance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Register",
+        "tags": [
+          "people"
+        ]
+      },
       "post": {
         "operationId": "record_attendance_api_v1_people_attendance_post",
         "requestBody": {
@@ -28138,6 +28178,23 @@
       }
     },
     "/api/v1/people/designations": {
+      "get": {
+        "operationId": "list_designations_api_v1_people_designations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Designations",
+        "tags": [
+          "people"
+        ]
+      },
       "post": {
         "operationId": "create_designation_api_v1_people_designations_post",
         "requestBody": {
@@ -28748,6 +28805,25 @@
           }
         },
         "summary": "Me",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/v1/people/me/leave-requests": {
+      "get": {
+        "operationId": "my_leave_api_v1_people_me_leave_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Leave",
         "tags": [
           "people"
         ]

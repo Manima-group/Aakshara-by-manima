@@ -6685,7 +6685,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Staff Register
+         * @description Staff register for one day: every current employee with any status already recorded.
+         */
+        get: operations["staff_register_api_v1_people_attendance_get"];
         put?: never;
         /** Record Attendance */
         post: operations["record_attendance_api_v1_people_attendance_post"];
@@ -6702,7 +6706,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Designations */
+        get: operations["list_designations_api_v1_people_designations_get"];
         put?: never;
         /** Create Designation */
         post: operations["create_designation_api_v1_people_designations_post"];
@@ -6913,6 +6918,23 @@ export interface paths {
         };
         /** Me */
         get: operations["me_api_v1_people_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/me/leave-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Leave */
+        get: operations["my_leave_api_v1_people_me_leave_requests_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -26615,6 +26637,37 @@ export interface operations {
             };
         };
     };
+    staff_register_api_v1_people_attendance_get: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_attendance_api_v1_people_attendance_post: {
         parameters: {
             query?: never;
@@ -26644,6 +26697,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_designations_api_v1_people_designations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -27100,6 +27173,26 @@ export interface operations {
         };
     };
     me_api_v1_people_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    my_leave_api_v1_people_me_leave_requests_get: {
         parameters: {
             query?: never;
             header?: never;

@@ -22,6 +22,7 @@ web,/app/receipts,Receipts,Finance,documents.receipts,documents.receipt.read,/re
 web,/app/certificates,Certificates,Documents,documents.receipts,documents.issue.read,,both,dedicated
 web,/app/documents,Document Studio,Documents,documents.studio,documents.template.read,/documents/templates,both,generic workspace
 web,/app/hr,People & HR,People,people.hr,people.employee.read,/people/employees,both,generic workspace
+web,/app/my-hr,My leave & payslips,People,people.hr,people.self.read,,both,dedicated
 web,/app/payroll,Payroll,People,people.payroll,people.payroll.read,/people/payroll-runs,both,generic workspace
 web,/app/transport,Transport,Campus,campus.transport,campus.transport.read,/campus/transport/routes,both,generic workspace
 web,/app/gate,Gate & visitors,Campus,campus.gate,campus.gate.read,/campus/gate/log,both,generic workspace

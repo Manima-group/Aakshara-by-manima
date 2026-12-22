@@ -64,6 +64,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
     endpoint: "/documents/templates", columns: [c("name", "Template"), c("doc_type", "Type"), c("page_size", "Page size")] },
   { slug: "hr", label: "People & HR", group: "People", features: ["people.hr"], permissions: ["people.employee.read"], workspace: true,
     endpoint: "/people/employees", columns: [c("employee_no", "Employee"), c("full_name", "Name"), c("join_date", "Joined", "date"), c("status", "Status", "status")] },
+  { slug: "my-hr", label: "My leave & payslips", group: "People", features: ["people.hr"], permissions: ["people.self.read"] },
   { slug: "payroll", label: "Payroll", group: "People", features: ["people.payroll"], permissions: ["people.payroll.read"], workspace: true,
     endpoint: "/people/payroll-runs", columns: [c("period", "Period"), c("gross_minor", "Gross", "money"), c("net_minor", "Net", "money"), c("status", "Status", "status")] },
   { slug: "transport", label: "Transport", group: "Campus", features: ["campus.transport"], permissions: ["campus.transport.read"], workspace: true,
