@@ -157,7 +157,7 @@ def take_attendance(body: SessionIn, ctx: Ctx = access(FA, "academics.attendance
             st = ctx.db.get(Student, m.student_id)
             emit(ctx.db, "connect.notification_requested", f"absence:{s.id}:{m.student_id}",
                  {"template": "absence_alert", "audience": "guardians", "student_id": str(m.student_id),
-                  "student": st.full_name if st else "", "date": body.on_date.isoformat()}, tenant_id=ctx.tenant_id)
+                  "student": st.full_name if st else "", "date": body.on_date.strftime("%d %b %Y")}, tenant_id=ctx.tenant_id)
             alerts += 1
     ctx.audit("attendance.taken", "attendance_session", s.id, after={"count": len(body.records), "alerts": alerts})
     out = _session_out(ctx, s)

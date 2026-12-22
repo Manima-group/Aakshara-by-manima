@@ -51,7 +51,8 @@ def test_register_mark_absent_alerts_guardian_and_correction(login, owner_db):
     g = login("parent@school-a.example", mfa=False)
     msgs = g.get("/api/v1/connect/my-messages")
     assert msgs.status_code == 200, msgs.text
-    assert any(m["event"] == "absence_alert" and day in (m["text"] or "") for m in msgs.json()["items"])
+    pretty = date.fromisoformat(day).strftime("%d %b %Y")
+    assert any(m["event"] == "absence_alert" and pretty in (m["text"] or "") for m in msgs.json()["items"])
 
     # correction: requester sees names; cannot approve own; principal approves
     c = owner.post(f"{A}/attendance/records/{mine['record_id']}/corrections",
