@@ -11711,6 +11711,25 @@
         ]
       }
     },
+    "/api/v1/academics/rollover": {
+      "get": {
+        "operationId": "rollover_runs_api_v1_academics_rollover_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Rollover Runs",
+        "tags": [
+          "academic-ops"
+        ]
+      }
+    },
     "/api/v1/academics/rollover/preview": {
       "post": {
         "operationId": "rollover_preview_api_v1_academics_rollover_preview_post",

@@ -985,9 +985,35 @@ class RolloverIn(BaseModel):
     to_year_id: uuid.UUID
 
 
-def _run_out(run: RolloverRun) -> dict:
-    return {"id": str(run.id), "status": run.status, "counts": run.preview.get("counts"),
-            "rows": ro.effective_rows(run), "section_map": run.section_map, "executed_count": run.executed_count}
+def _run_out(run: RolloverRun, ctx: Ctx | None = None) -> dict:
+    rows = [dict(r) for r in ro.effective_rows(run)]
+    out = {"id": str(run.id), "status": run.status, "counts": run.preview.get("counts"),
+           "rows": rows, "section_map": run.section_map, "executed_count": run.executed_count}
+    if ctx is None:
+        return out
+    # names for the review screen; counts reflect exceptions
+    ids = [uuid.UUID(r["student_id"]) for r in rows]
+    names = {st.id: st.full_name for st in ctx.db.scalars(select(Student).where(Student.id.in_(ids)))} if ids else {}
+    sec_ids = {uuid.UUID(x) for r in rows for x in (r["from_section_id"], r.get("target_section_id")) if x}
+    secs = {sc.id: sc.name for sc in ctx.db.scalars(select(Section).where(Section.id.in_(sec_ids)))} if sec_ids else {}
+    fy, ty = ctx.db.get(AcademicYear, run.from_year_id), ctx.db.get(AcademicYear, run.to_year_id)
+    eff = {k: 0 for k in ro.OUTCOMES}
+    for r in rows:
+        eff[r["outcome"]] += 1
+        r["full_name"] = names.get(uuid.UUID(r["student_id"]))
+        r["from_section"] = secs.get(uuid.UUID(r["from_section_id"]))
+        r["target_section"] = secs.get(uuid.UUID(r["target_section_id"])) if r.get("target_section_id") else None
+    out.update({"counts": eff, "from_year": fy.code if fy else None, "to_year": ty.code if ty else None,
+                "created_by_me": run.created_by == ctx.user_id, "created_at": run.created_at.isoformat()})
+    return out
+
+
+@router.get("/rollover")
+def rollover_runs(ctx: Ctx = access(FR, "academics.rollover.read")):
+    years = {y.id: y.code for y in ctx.db.scalars(select(AcademicYear))}
+    return [{"id": str(r.id), "status": r.status, "from_year": years.get(r.from_year_id), "to_year": years.get(r.to_year_id),
+             "counts": r.preview.get("counts"), "executed_count": r.executed_count, "created_at": r.created_at.isoformat()}
+            for r in ctx.db.scalars(select(RolloverRun).order_by(RolloverRun.created_at.desc()))]
 
 
 @router.post("/rollover/preview", status_code=201)
@@ -998,7 +1024,7 @@ def rollover_preview(body: RolloverIn, ctx: Ctx = access(FR, "academics.rollover
     run = ctx.db.scalar(select(RolloverRun).where(RolloverRun.from_year_id == fy.id, RolloverRun.to_year_id == ty.id,
                                                   RolloverRun.status.in_(("previewed", "approved", "executed"))))
     if run is not None and run.status != "previewed":
-        return _run_out(run)
+        return _run_out(run, ctx)
     preview, smap = ro.build_preview(ctx.db, ctx.tenant_id, fy, ty)
     if run is None:
         run = RolloverRun(tenant_id=ctx.tenant_id, from_year_id=fy.id, to_year_id=ty.id, status="previewed",
@@ -1008,7 +1034,7 @@ def rollover_preview(body: RolloverIn, ctx: Ctx = access(FR, "academics.rollover
         run.preview, run.section_map = preview, smap
     ctx.db.flush()
     ctx.audit("rollover.previewed", "rollover_run", run.id, after=preview["counts"])
-    return _run_out(run)
+    return _run_out(run, ctx)
 
 
 class ExceptionIn(BaseModel):
@@ -1034,7 +1060,7 @@ def rollover_exception(run_id: uuid.UUID, body: ExceptionIn, ctx: Ctx = access(F
     run.exceptions = {**run.exceptions, str(body.student_id): {"outcome": body.outcome, "reason": body.reason,
                                                                "target_section_id": target}}
     ctx.audit("rollover.exception", "rollover_run", run.id, after=body.model_dump(mode="json"), reason=body.reason)
-    return _run_out(run)
+    return _run_out(run, ctx)
 
 
 @router.post("/rollover/{run_id}/approve")
@@ -1048,7 +1074,7 @@ def rollover_approve(run_id: uuid.UUID, ctx: Ctx = access(FR, "academics.rollove
         raise Forbidden("Preparer cannot approve the rollover", code="separation_of_duties")
     run.status, run.approved_by = "approved", ctx.user_id
     ctx.audit("rollover.approved", "rollover_run", run.id)
-    return _run_out(run)
+    return _run_out(run, ctx)
 
 
 @router.post("/rollover/{run_id}/execute")
@@ -1058,7 +1084,7 @@ def rollover_execute(run_id: uuid.UUID, ctx: Ctx = access(FR, "academics.rollove
         raise NotFound("Rollover run not found")
     created = ro.execute(ctx.db, ctx.tenant_id, run, ctx.user_id)
     ctx.audit("rollover.executed", "rollover_run", run.id, after={"created": created})
-    return {**_run_out(run), "created_now": created}
+    return {**_run_out(run, ctx), "created_now": created}
 
 
 @router.get("/rollover/{run_id}")
@@ -1066,4 +1092,4 @@ def rollover_get(run_id: uuid.UUID, ctx: Ctx = access(FR, "academics.rollover.re
     run = ctx.db.get(RolloverRun, run_id)
     if run is None:
         raise NotFound("Rollover run not found")
-    return _run_out(run)
+    return _run_out(run, ctx)

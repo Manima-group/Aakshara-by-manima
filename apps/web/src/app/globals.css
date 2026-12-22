@@ -316,3 +316,5 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
 .input-marks { width: 72px; text-align: center; }
 .input-error { border-color: #a3261b; background: #fff6f4; }
 label.check { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #e3e5ea; border-radius: 999px; background: #fff; cursor: pointer; }
+.s360-kpis button.s360-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.s360-kpis button.s360-kpi:hover { background: #fff3c4; }

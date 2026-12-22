@@ -260,6 +260,12 @@ def test_rollover_preview_exception_approve_execute_rerun(login, owner_db):
     r = p.post(f"{A}/rollover/{run['id']}/exceptions", json={"student_id": studs[2], "outcome": "retained",
                                                               "reason": "Parent requested repeat year"})
     assert r.status_code == 200
+    rv = r.json()  # review screen: effective counts, names, section names, preparer flag
+    assert rv["counts"]["promoted"] == 2 and rv["counts"]["retained"] == 1 and rv["created_by_me"] is True
+    row = next(x for x in rv["rows"] if x["student_id"] == studs[2])
+    assert row["full_name"] == "Roll2 Test" and row["from_section"] == "Class 7-Z" and row["target_section"] == "Class 7-Z"
+    assert any(x["id"] == run["id"] and x["from_year"] == "2030-31" for x in p.get(f"{A}/rollover").json())
+    assert o.get(f"{A}/rollover/{run['id']}").json()["created_by_me"] is False
     assert p.post(f"{A}/rollover/{run['id']}/execute").json()["error"]["code"] == "rollover_not_approved"
     assert p.post(f"{A}/rollover/{run['id']}/approve").status_code == 403  # preparer cannot approve
     assert o.post(f"{A}/rollover/{run['id']}/approve").json()["status"] == "approved"
