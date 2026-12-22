@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 
+from aakshara.core.clock import institution_today
+
 from ...core.errors import Unprocessable
 from ...core.outbox import handler
 from ..entitlements.service import obligation_probe
@@ -37,7 +39,7 @@ def on_charge_requested(db, tenant_id, payload):
                      campus_id=st.campus_id, provenance={"source_key": payload["source_key"], "module": payload.get("module")},
                      lines=[{"fee_head": payload.get("fee_head", "MISC"), "description": payload.get("description"),
                              "amount_minor": int(payload["amount_minor"]),
-                             "due_date": date.fromisoformat(payload["due_date"]) if payload.get("due_date") else date.today()}])
+                             "due_date": date.fromisoformat(payload["due_date"]) if payload.get("due_date") else institution_today()}])
 
 
 @handler("finance.payroll_posting_requested")
@@ -58,7 +60,7 @@ def on_admission_fee_due(db, tenant_id, payload):
     S.create_invoice(db, student_id=sid, applicant_ref=payload.get("applicant_ref"), number=number, source="admission",
                      currency=payload.get("currency", "INR"), provenance={"source_key": payload["source_key"]},
                      lines=[{"fee_head": ln.get("fee_head", "ADMISSION"), "description": ln.get("description"),
-                             "amount_minor": int(ln["amount_minor"]), "due_date": date.today()} for ln in payload["lines"]])
+                             "amount_minor": int(ln["amount_minor"]), "due_date": institution_today()} for ln in payload["lines"]])
 
 
 @handler("migration.opening_balance")
@@ -68,7 +70,7 @@ def on_opening_balance(db, tenant_id, payload):
     st = db.get(Student, uuid.UUID(payload["student_id"]))
     if st is None or amount == 0:
         raise Unprocessable("Invalid opening balance", code="opening_balance_invalid")
-    as_of = date.fromisoformat(payload["as_of"]) if payload.get("as_of") else date.today()
+    as_of = date.fromisoformat(payload["as_of"]) if payload.get("as_of") else institution_today()
     key = S.stable_key(payload["source_key"])
     if amount > 0:
         number = f"OPB-{key}"

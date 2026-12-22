@@ -9,6 +9,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from aakshara.core.clock import institution_today
+
 from ...core.access import Ctx, access
 from ...core.errors import Forbidden
 from ...core.outbox import emit
@@ -83,7 +85,7 @@ def student_health(student_id: uuid.UUID, ctx: Ctx = access(HEALTH, "students.he
     _clinic_only(ctx)
     s = get_student(ctx, student_id)
     ctx.audit("clinic.record.viewed", "student", s.id)
-    today = date.today()
+    today = institution_today()
     return {
         "student_id": str(s.id),
         "allergies": [{"id": str(a.id), "allergen": a.allergen, "severity": a.severity}
@@ -151,7 +153,7 @@ def visits_on(on_date: date | None = None, ctx: Ctx = access(HEALTH, "students.h
     """Clinic day book: visits on a date and follow-ups due that day. Clinic staff only."""
     _clinic_only(ctx)
     from datetime import UTC, datetime, time, timedelta
-    d = on_date or date.today()
+    d = on_date or institution_today()
     start = datetime.combine(d, time.min, tzinfo=UTC) - timedelta(hours=5, minutes=30)  # IST day
     end = start + timedelta(days=1)
     scope = student_scope(ctx)

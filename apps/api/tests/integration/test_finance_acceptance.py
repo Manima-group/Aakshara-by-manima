@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import text
 
+from aakshara.core.clock import institution_today
 from tests.integration.test_w1_finance import ACC, _q, _tid
 
 F = "/api/v1/finance"
@@ -80,7 +81,7 @@ def test_closed_period_rejects_postings_and_reopen_is_scoped_and_audited(login, 
         with pytest.raises(Conflict) as e:
             S.assert_period_open(owner_db, date(2019, 6, 1))
         assert e.value.code == "period_closed"
-        until = (date.today() + timedelta(days=2)).isoformat()
+        until = (institution_today() + timedelta(days=2)).isoformat()
         assert a.post(f"{F}/periods/{pid}/reopen", json={"until": until, "reason": "fix"}).status_code == 409
         o = login("owner@school-a.example")
         assert o.post(f"{F}/periods/{pid}/reopen", json={"until": until, "reason": "Audit fix"}).status_code == 200
@@ -124,3 +125,42 @@ def test_cashier_cannot_approve_own_shift_variance(login, owner_db):
     assert closed["status"] in ("closed", "pending_approval")
     assert c.post(f"{F}/shifts/{shift['id']}/approve").status_code in (403, 409)
     assert login(ACC).post(f"{F}/shifts/{shift['id']}/approve").json()["status"] == "approved"
+
+
+def test_auto_allocation_by_due_date_then_head_priority_and_excess_kept_as_advance(login, owner_db):
+    """V4-11.01.05: without explicit allocations a collection pays the oldest due first, then by fee-head priority
+    (TUITION 10 before EXAM 40); anything beyond all dues stays on the payment as an unallocated advance."""
+    from tests.integration.test_w1_finance import _student
+
+    sid = _student(owner_db, "school-a", 9)
+    a = login(ACC)
+    inv = a.post(f"{F}/invoices", json={"student_id": sid, "lines": [
+        {"fee_head": "EXAM", "amount_minor": 30000, "description": "Exam fee", "due_date": "2001-01-01"},
+        {"fee_head": "TUITION", "amount_minor": 50000, "description": "Tuition", "due_date": "2001-01-01"},
+        {"fee_head": "MISC", "amount_minor": 10000, "description": "Older misc", "due_date": "2000-06-01"}]})
+    assert inv.status_code == 201, inv.text
+    lines = {ln["fee_head"]: ln["id"] for ln in inv.json()["lines"]}
+    c = login("cashier@school-a.example")
+    cur = c.get(f"{F}/shifts/current").json()
+    shift = cur if (cur and cur.get("id")) else c.post(f"{F}/shifts", json={"opening_float_minor": 0}).json()
+    try:
+        _collect_and_check(a, c, owner_db, sid, lines)
+    finally:  # leave no open shift behind (other tests expect the cashier to start with none)
+        c.post(f"{F}/shifts/{shift['id']}/close", json={"counted_cash_minor": 0})
+        a.post(f"{F}/shifts/{shift['id']}/approve")
+
+
+def _collect_and_check(a, c, owner_db, sid, lines):
+    r = c.post(f"{F}/collections", json={"student_id": sid, "tenders": [{"mode": "cash", "amount_minor": 40000}]},
+               headers={"Idempotency-Key": uuid.uuid4().hex})
+    assert r.status_code == 201, r.text
+    pid = r.json()["payments"][0]["payment_id"]
+    alloc = dict(_q(owner_db, "SELECT invoice_line_id::text, amount_minor FROM payment_allocation WHERE payment_id=:p", p=pid).all())
+    assert alloc == {lines["MISC"]: 10000, lines["TUITION"]: 30000}  # oldest first, then priority; EXAM untouched
+    due = a.get(f"{F}/students/{sid}/balance").json()["due_minor"]
+    r = c.post(f"{F}/collections", json={"student_id": sid, "tenders": [{"mode": "cash", "amount_minor": due + 777}]},
+               headers={"Idempotency-Key": uuid.uuid4().hex})
+    assert r.status_code == 201, r.text
+    pid2 = r.json()["payments"][0]["payment_id"]
+    assert _q(owner_db, "SELECT unallocated_minor FROM payment WHERE id=:p", p=pid2).scalar() == 777
+    assert a.get(f"{F}/students/{sid}/balance").json()["due_minor"] == 0

@@ -69,6 +69,17 @@ def test_payroll_run_lifecycle(login, owner_db):
     assert o.post(f"/api/v1/people/payroll-runs/{run['id']}/approve").json()["status"] == "approved"
     locked = o.post(f"/api/v1/people/payroll-runs/{run['id']}/lock").json()
     assert locked["status"] == "locked"
+    # V4-14.02.05: generating the bank file is not payment; confirmation needs the export and a bank reference
+    rid = run["id"]
+    assert locked["payment_confirmed"] is False
+    r = o.post(f"/api/v1/people/payroll-runs/{rid}/confirm-payment", json={"bank_reference": "UTR-PAY-1"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "invalid_transition"
+    assert o.get(f"/api/v1/people/payroll-runs/{rid}/bank-export").status_code == 200
+    after = o.get(f"/api/v1/people/payroll-runs/{rid}").json()
+    after = after.get("run", after)
+    assert after["bank_export_generated"] is True and after["payment_confirmed"] is False
+    assert o.post(f"/api/v1/people/payroll-runs/{rid}/confirm-payment", json={"bank_reference": "UTR-PAY-1"}).json() == {
+        "payment_confirmed": True}
     assert p.post(f"/api/v1/people/payroll-runs/{run['id']}/lines/{lines[mid]['id']}/hold",
                   json={"held": True, "reason": "too late now"}).status_code == 409
     owner_db.expire_all()

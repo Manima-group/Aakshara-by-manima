@@ -8,6 +8,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from aakshara.core.clock import institution_today
+
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.scope import campus_allowed, get_student
@@ -41,7 +43,7 @@ def year_or_404(ctx: Ctx, yid: uuid.UUID) -> AcademicYear:
 def assert_year_editable(y: AcademicYear) -> None:
     """Locked/archived years reject edits unless an approved, time-bound reopen is active (V4-07)."""
     if y.status in ("locked", "archived"):
-        if not (y.reopen_until and y.reopen_until >= date.today()):
+        if not (y.reopen_until and y.reopen_until >= institution_today()):
             raise Conflict("Academic year is locked", code="year_locked")
 
 
@@ -109,7 +111,7 @@ def reopen_year(year_id: uuid.UUID, body: ReopenIn, ctx: Ctx = access(F, "academ
     m = ctx.db.scalar(select(Membership).where(Membership.user_id == body.approver_user_id))
     if m is None or not ({"institution_owner", "principal"} & set(m.roles)):
         raise Forbidden("Approver lacks authority", code="approver_invalid")
-    y.reopen_until = date.today() + timedelta(days=body.days)
+    y.reopen_until = institution_today() + timedelta(days=body.days)
     y.reopen_reason = body.reason
     ctx.audit("academic_year.reopened", "academic_year", y.id, after={"until": y.reopen_until.isoformat(),
               "approver": str(body.approver_user_id)}, reason=body.reason)

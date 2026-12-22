@@ -8,6 +8,8 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from aakshara.core.clock import institution_today
+
 from ..academics.models import AcademicYear, Enrollment, Section, Subject, TeachingAssignment
 from ..identity.models import User
 from ..tenancy.models import Campus
@@ -16,7 +18,7 @@ from .timetable_solver import LessonSpec, RoomSpec, solve
 
 
 def last_school_days(n: int, today: date | None = None) -> list[date]:
-    d = (today or date.today()) - timedelta(days=1)
+    d = (today or institution_today()) - timedelta(days=1)
     out: list[date] = []
     while len(out) < n:
         if d.weekday() < 5:

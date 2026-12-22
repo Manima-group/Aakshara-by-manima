@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from aakshara.core.clock import institution_today
+
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.outbox import emit
@@ -118,7 +120,7 @@ def take_attendance(body: SessionIn, ctx: Ctx = access(FA, "academics.attendance
     sec = _section(ctx, body.section_id)
     _require_teaches(ctx, sec)
     _editable(ctx, sec)
-    if body.on_date > date.today():
+    if body.on_date > institution_today():
         raise Unprocessable("Attendance cannot be taken for a future date", code="future_date")
     if body.period and body.subject_id is None:
         raise Unprocessable("Period attendance needs a subject", code="subject_required")
@@ -194,14 +196,14 @@ def attendance_register(section_id: uuid.UUID, on_date: date, period: int = 0,
     counts = {k: sum(1 for x in students if x["status"] == k) for k in ("present", "absent", "late", "excused", "leave")}
     return {"section": {"id": str(sec.id), "name": sec.name}, "on_date": on_date.isoformat(), "period": period,
             "session": {"id": str(sess.id), "status": sess.status} if sess else None,
-            "editable": on_date <= date.today(), "counts": counts, "students": students}
+            "editable": on_date <= institution_today(), "counts": counts, "students": students}
 
 
 @router.get("/my-day")
 def my_day(on_date: date | None = None, ctx: Ctx = access(FA, "academics.attendance.create")):
     """A teacher's day on one screen: today's periods, every section they teach with its register status, leave
     waiting in those sections, and their recent homework. Built from data the teacher can already see."""
-    day = on_date or date.today()
+    day = on_date or institution_today()
     uid = ctx.user_id
     v = _published(ctx)
     slots = []

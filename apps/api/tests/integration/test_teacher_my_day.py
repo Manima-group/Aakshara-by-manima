@@ -1,12 +1,14 @@
 """Teacher daily dashboard: sections the teacher teaches with register status, pending leave, homework."""
-from datetime import date, timedelta
+from datetime import timedelta
+
+from aakshara.core.clock import institution_today
 
 A = "/api/v1/academics"
 
 
 def test_teacher_my_day_shows_only_own_sections(login):
     t = login("teacher@school-a.example")
-    day = (date.today() - timedelta(days=90)).isoformat()
+    day = (institution_today() - timedelta(days=90)).isoformat()
     r = t.get(f"{A}/my-day", params={"on_date": day})
     assert r.status_code == 200, r.text
     body = r.json()

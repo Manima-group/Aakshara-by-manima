@@ -103,10 +103,21 @@ V4-12.02.02,partial,test_refund_cap_and_maker_checker;test_concession_maker_chec
 V4-06.02.02,full,test_t03_concurrent_last_seat_exactly_one_succeeds;test_offer_approval_decline_release_and_idempotent_conversion,
 V4-06.02.05,full,test_public_applicant_sees_only_their_own_application,
 V4-06.05.03,full,test_public_applicant_sees_only_their_own_application;test_public_application_draft_resume_submit_and_fee_event,
-V4-06.02.07,partial,test_offer_approval_decline_release_and_idempotent_conversion,single identity tested; preservation of the original application not asserted
+V4-06.02.07,full,test_offer_approval_decline_release_and_idempotent_conversion,
 V4-08.03.02,full,test_attendance_correction_needs_reason_and_valid_clean_evidence;test_correction_requires_other_approver_and_version,
 V4-08.03.03,partial,test_device_events_deduped_and_never_overwrite_manual,events arrive through a staff session; no per-device credential yet
 V4-08.03.06,partial,test_offline_sync_idempotent_and_version_conflict,client-side encrypted queue not tested
 V4-08.02.04,partial,test_timetable_solver_publish_versions_and_infeasibility,deterministic + infeasible reasons tested; alternatives not offered
 V4-09.03.05,full,test_marks_scope_versioning_release_and_ranking;test_guardian_notification_and_results_embargo,
 V4-09.02.03,full,test_vault_author_reviewer_separation_and_access_log,
+V4-11.01.05,partial,test_auto_allocation_by_due_date_then_head_priority_and_excess_kept_as_advance;test_split_tender_shift_and_cheque_bounce,"priority, partial, advance and split tested; applying an advance to a later invoice not asserted"
+V4-09.05.04,full,test_results_and_receipts_stay_readable_when_online_payments_are_off,
+V4-14.02.04,full,test_salary_is_confidential_and_access_logged,
+V4-14.02.05,full,test_payroll_run_lifecycle,
+V4-16.02.03,full,test_concurrent_bed_allocation_no_double_booking,
+V4-16.04.03,partial,test_procurement_requester_cannot_approve,requester/approver separation tested; receiver and accountant separation not
+V4-10.01.04,full,test_guardian_summary_scope_and_adult_privacy,
+V4-15.01.05,full,test_parent_sees_only_own_child_bus;test_gps_requires_its_own_entitlement;test_unauthenticated_requests_denied,
+V4-15.03.03,full,test_clinic_records_isolated_to_clinic_role,
+V4-15.02.04,partial,test_revoked_or_expired_pickup_never_accepted,revoked/expired refusal tested; offline gate fallback not built
+V4-23.02.07,full,test_kokila_refuses_forbidden_actions;test_kokila_prompt_injection_is_data_only,

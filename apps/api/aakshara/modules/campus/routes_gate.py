@@ -10,6 +10,8 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import or_, select
 
+from aakshara.core.clock import institution_today
+
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, NotFound, Unprocessable
 from ...core.scope import campus_allowed, get_student, student_scope
@@ -131,7 +133,7 @@ def verify_pickup(body: PickupVerifyIn, ctx: Ctx = access(GATE, "campus.gate.ope
     reason = None
     if p.revoked_at is not None:
         reason = "authorisation_revoked"
-    elif p.valid_to is not None and p.valid_to < date.today():
+    elif p.valid_to is not None and p.valid_to < institution_today():
         reason = "authorisation_expired"
     elif p.phone_last4 and body.phone_last4 and p.phone_last4 != body.phone_last4:
         reason = "identity_mismatch"
@@ -149,7 +151,7 @@ def verify_pickup(body: PickupVerifyIn, ctx: Ctx = access(GATE, "campus.gate.ope
 def gate_pickups(student_id: uuid.UUID, ctx: Ctx = access(GATE, "campus.gate.read")):
     """Currently valid pickup persons only (names + relation); no contact or address data."""
     s = get_student(ctx, student_id)
-    today = date.today()
+    today = institution_today()
     rows = ctx.db.scalars(select(AuthorizedPickup).where(AuthorizedPickup.student_id == s.id,
                                                          AuthorizedPickup.revoked_at.is_(None)))
     return {"student": f"{s.first_name} {s.last_name[:1]}".strip(),
@@ -185,7 +187,7 @@ def gate_student_search(q: str = Query(min_length=2, max_length=60), ctx: Ctx = 
 @router.get("/visitor-passes")
 def list_passes(on_date: date | None = None, ctx: Ctx = access(VISITORS, "campus.gate.administer")):
     """Passes valid on a day (default today), for the front office."""
-    d = on_date or date.today()
+    d = on_date or institution_today()
     tz = ZoneInfo("Asia/Kolkata")  # institution day (all tenants are India-based in V4)
     start = datetime(d.year, d.month, d.day, tzinfo=tz)
     end = datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=tz)

@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import text
+
+from aakshara.core.clock import institution_today
 
 ACC = "accounts@school-a.example"
 
@@ -229,7 +231,7 @@ def test_period_close_and_reopen_needs_second_person(login, owner_db):
     a = login(ACC)
     p = a.post(f"/api/v1/finance/periods/{pid}/close", json={}).json()
     assert p["status"] == "closed" and "trial_balance_balanced" in p["checklist"]
-    until = (date.today() + timedelta(days=3)).isoformat()
+    until = (institution_today() + timedelta(days=3)).isoformat()
     assert a.post(f"/api/v1/finance/periods/{pid}/reopen", json={"until": until, "reason": "fix"}).status_code == 409
     o = login("owner@school-a.example")
     assert o.post(f"/api/v1/finance/periods/{pid}/reopen", json={"until": until, "reason": "Audit fix"}).json()["reopen_until"] == until

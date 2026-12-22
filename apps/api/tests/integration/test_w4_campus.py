@@ -1,7 +1,8 @@
 """V4-15/16/17 campus operations: transport scope + entitlements, gate pickup, clinic isolation,
 concurrent library issue / bed allocation, facility double-booking, procurement maker-checker."""
-from datetime import date, timedelta
+from datetime import timedelta
 
+from aakshara.core.clock import institution_today
 from aakshara.modules.students.models import AuthorizedPickup
 
 from .w4_support import add_member, children_of, race, set_features, students, tenant_id
@@ -49,7 +50,7 @@ def test_transport_capacity_and_boarding_dedupe(login, owner_db):
     assert tm.post(f"{T}/allocations", json={"student_id": sids[0], "route_id": route["id"], "stop_id": stop}).status_code == 201
     full = tm.post(f"{T}/allocations", json={"student_id": sids[1], "route_id": route["id"], "stop_id": stop})
     assert full.status_code == 409 and full.json()["error"]["code"] == "route_capacity_full"
-    trip = tm.post(f"{T}/trips", json={"route_id": route["id"], "day": date.today().isoformat(), "direction": "pickup"}).json()
+    trip = tm.post(f"{T}/trips", json={"route_id": route["id"], "day": institution_today().isoformat(), "direction": "pickup"}).json()
     ev = {"student_id": sids[0], "kind": "board", "event_ref": "dev1-evt-0001", "occurred_at": "2026-12-14T07:10:00Z"}
     assert tm.post(f"{T}/trips/{trip['id']}/boarding", json=ev).json()["duplicate"] is False
     assert tm.post(f"{T}/trips/{trip['id']}/boarding", json=ev).json()["duplicate"] is True
@@ -87,9 +88,9 @@ def test_revoked_or_expired_pickup_never_accepted(login, owner_db):
     child = children_of(owner_db, "school-a", "parent@school-a.example")[0]
     tid = tenant_id(owner_db, "school-a")
     revoked = AuthorizedPickup(tenant_id=tid, student_id=child, full_name="Revoked Uncle", relation="uncle", phone_last4="1111",
-                               revoked_at=date.today(), revoked_reason="Court order (synthetic)")
+                               revoked_at=institution_today(), revoked_reason="Court order (synthetic)")
     expired = AuthorizedPickup(tenant_id=tid, student_id=child, full_name="Expired Driver", relation="driver", phone_last4="2222",
-                               valid_to=date.today() - timedelta(days=1))
+                               valid_to=institution_today() - timedelta(days=1))
     owner_db.add_all([revoked, expired])
     owner_db.commit()
     g = login("gate@school-a.example")

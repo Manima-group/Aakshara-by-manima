@@ -74,3 +74,33 @@ def test_public_applicant_sees_only_their_own_application(login, app, owner_db):
                                                     "contact_email": "anika.parent@example.org"})
     assert r.status_code == 201
     assert c.get(f"/api/v1/public/applications/{b['token']}").json()["student_first_name"] == "Bhavya"
+
+
+def test_results_and_receipts_stay_readable_when_online_payments_are_off(login, owner_db):
+    """V4-09.05.04: switching off a payment feature never locks a student or guardian out of academic records."""
+    def change(mode):
+        o = login("owner@manima.example", portal="platform")
+        t = next(t for t in o.get("/api/v1/platform/tenants").json() if t["slug"] == "school-a")
+        pv = o.post(f"/api/v1/platform/tenants/{t['id']}/entitlement-changes/preview",
+                    json={"changes": [{"feature_key": "finance.pay", "mode": mode}], "expected_version": t["config_version"]}).json()
+        r = o.post(f"/api/v1/platform/tenants/{t['id']}/entitlement-changes", json={"preview_id": pv["preview_id"],
+                                                                                     "reason": "V4-09.05.04 records test"})
+        assert r.status_code == 200, (pv, r.text)
+        if r.json()["status"] == "pending_approval":
+            login("approver@manima.example", portal="platform").post(f"/api/v1/platform/entitlement-changes/{pv['preview_id']}/approve")
+
+    stu = login("student@school-a.example", mfa=False)
+    g = login("parent@school-a.example", mfa=False)
+    sid = str(owner_db.execute(text("SELECT s.id FROM student s JOIN app_user u ON u.id=s.user_id "
+                                    "WHERE u.email='student@school-a.example'")).scalar())
+    before = stu.get(f"/api/v1/exams/students/{sid}/results")
+    assert before.status_code == 200
+    change("off")
+    try:
+        assert stu.get(f"/api/v1/exams/students/{sid}/results").json() == before.json()
+        assert stu.get(f"{A}/attendance/students/{sid}").status_code == 200
+        assert g.get("/api/v1/receipts").status_code == 200
+        r = g.post("/api/v1/finance/orders", json={"student_id": sid}, headers={"Idempotency-Key": uuid.uuid4().hex})
+        assert r.status_code == 403 and r.json()["error"]["code"] == "feature_not_enabled"
+    finally:
+        change("inherit")

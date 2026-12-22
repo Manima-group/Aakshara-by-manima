@@ -1,5 +1,7 @@
 """Inventory & procurement, Facilities & maintenance, Events & sports screens: list endpoints and the flows they drive."""
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
+
+from aakshara.core.clock import institution_today
 
 from .w4_support import add_member, set_features, students
 
@@ -45,7 +47,7 @@ def test_facility_day_and_maintenance_assignee(login):
     o, t = login("owner@school-a.example"), login("teacher@school-a.example")
     rid = o.post(f"{CP}/facilities/resources", json={"name": f"Hall {datetime.now(UTC).microsecond}", "kind": "auditorium",
                                                     "capacity": 200}).json()["id"]
-    day = date.today() + timedelta(days=3)
+    day = institution_today() + timedelta(days=3)
     start = datetime.combine(day, datetime.min.time(), tzinfo=UTC) + timedelta(hours=5)
     b = t.post(f"{CP}/facilities/bookings", json={"resource_id": rid, "starts_at": start.isoformat(),
                                                   "ends_at": (start + timedelta(hours=1)).isoformat(), "purpose": "Debate practice"}).json()

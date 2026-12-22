@@ -21,6 +21,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from aakshara.core.clock import institution_today
+
 from ...core.errors import Unprocessable
 from ...core.models import Job
 from ...core.outbox import emit, handler
@@ -344,7 +346,7 @@ def normalise(raw: dict, rules: dict, lookups: dict, guardians_by_sid: dict, sec
             out[target] = None
     if out.get("date_of_birth"):
         dob = date.fromisoformat(out["date_of_birth"])
-        if dob > date.today() or dob.year < 1950:
+        if dob > institution_today() or dob.year < 1950:
             issues.append(("date_of_birth", "error", "Date of birth is out of range"))
     if out.get("gender") == "unknown":
         issues.append(("gender", "warning", "Gender value not recognised; stored as unknown"))

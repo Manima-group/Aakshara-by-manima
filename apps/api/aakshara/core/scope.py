@@ -7,9 +7,10 @@ Inaccessible records return 404 (not 403) so IDs cannot be probed.
 from __future__ import annotations
 
 import uuid
-from datetime import date
 
 from sqlalchemy import Select, exists, or_, select
+
+from aakshara.core.clock import institution_today
 
 from .access import Ctx
 from .errors import NotFound
@@ -37,7 +38,7 @@ def student_scope(ctx: Ctx) -> Select:
             Enrollment.student_id == Student.id, Enrollment.status == "active",
             or_(Enrollment.section_id.in_(assigned_sections), Enrollment.section_id.in_(class_teacher)))))
     if "guardian" in roles:
-        today = date.today()
+        today = institution_today()
         conds.append(exists(select(GuardianStudent.id).join(Guardian, Guardian.id == GuardianStudent.guardian_id).where(
             GuardianStudent.student_id == Student.id, Guardian.user_id == p.user_id, GuardianStudent.can_view.is_(True),
             GuardianStudent.verified.is_(True),

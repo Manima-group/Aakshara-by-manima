@@ -140,6 +140,13 @@ def test_offer_approval_decline_release_and_idempotent_conversion(login, owner_d
     assert n == 1
     row = owner_db.execute(text("SELECT reserved, filled FROM adm_seat_pool WHERE id=:p"), {"p": pool}).one()
     assert tuple(row) == (0, 1)
+    # V4-06.02.07: the original application and its versions are preserved and linked, not replaced
+    kept = owner_db.execute(text("SELECT status, student_id, student_first_name FROM adm_application WHERE id=:a"), {"a": a2}).one()
+    assert kept.status == "enrolled" and str(kept.student_id) == r1.json()["student_id"] and kept.student_first_name
+    assert owner_db.execute(text("SELECT count(*) FROM adm_application_version WHERE application_id=:a"), {"a": a2}).scalar() >= 1
+    ev = owner_db.execute(text("SELECT detail FROM student_event WHERE student_id=:s AND kind='admitted'"),
+                          {"s": r1.json()["student_id"]}).scalar()
+    assert ev["application_id"] == str(a2)
     # unconverted application without accepted offer cannot convert
     r = p.post(f"/api/v1/admissions/applications/{a1}/convert", json={"section_id": sec, "admission_no": "SVA-2026-9003"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "offer_not_accepted"

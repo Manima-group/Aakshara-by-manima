@@ -1,5 +1,7 @@
 """Timetable screen: named grids for a teacher and a class, version list, substitution with candidate names."""
-from datetime import date, timedelta
+from datetime import timedelta
+
+from aakshara.core.clock import institution_today
 
 A = "/api/v1/academics"
 
@@ -15,7 +17,7 @@ def test_named_grids_versions_and_substitution(login):
     assert s["subject"] and s["section"] and s["teacher"] and mine["periods_per_day"] >= 1
     sec = t.get(f"{A}/timetable/sections/{s['section_id']}").json()
     assert any(x["teacher"] for x in sec["slots"])
-    d = date.today() + timedelta(days=7)
+    d = institution_today() + timedelta(days=7)
     d += timedelta(days=(s["day"] - d.weekday()) % 7)
     r = p.post(f"{A}/timetable/substitutions", json={"slot_id": s["id"], "on_date": d.isoformat()})
     assert r.status_code == 201, r.text

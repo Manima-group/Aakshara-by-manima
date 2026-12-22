@@ -1,6 +1,8 @@
 """Gate screen: minimal student lookup for pickup, today's passes, check-in by token, log with names."""
 from datetime import UTC, datetime, timedelta
 
+from aakshara.core.clock import institution_today
+
 from .w4_support import set_features
 
 G = "/api/v1/campus/gate"
@@ -27,14 +29,13 @@ def test_gate_desk_flow(login):
 
 
 def test_clinic_day_book_is_clinic_only(login, owner_db):
-    from datetime import date
 
     from .w4_support import children_of
     set_features(login, "school-a", {"student.health": "on"})
     child = children_of(owner_db, "school-a", "parent@school-a.example")[0]
     c = login("clinic@school-a.example")
     assert c.post("/api/v1/campus/clinic/visits", json={"student_id": child, "complaint": "Headache",
-                                                        "follow_up_on": date.today().isoformat()}).status_code == 201
+                                                        "follow_up_on": institution_today().isoformat()}).status_code == 201
     book = c.get("/api/v1/campus/clinic/visits").json()
     assert any(v["student_id"] == child and v["student"] and v["complaint"] == "Headache" for v in book["visits"])
     assert any(v["student_id"] == child for v in book["follow_ups"])

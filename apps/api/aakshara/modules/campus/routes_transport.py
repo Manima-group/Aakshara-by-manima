@@ -8,6 +8,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from aakshara.core.clock import institution_today
+
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, NotFound, Unprocessable
 from ...core.scope import campus_allowed, get_student, student_scope
@@ -121,7 +123,7 @@ def create_vehicle(body: VehicleIn, ctx: Ctx = access(T, "campus.transport.admin
 
 @router.get("/vehicles")
 def list_vehicles(ctx: Ctx = access(T, "campus.transport.administer")):
-    today = date.today()
+    today = institution_today()
     return [{"id": str(v.id), "registration_no": v.registration_no, "capacity": v.capacity, "status": v.status,
              "compliance_alerts": [k for k, d in (("fitness", v.fitness_valid_until), ("insurance", v.insurance_valid_until))
                                    if d is None or d < today + timedelta(days=30)]}
@@ -300,7 +302,7 @@ def _status_for(ctx: Ctx, student: Student, gps_on: bool) -> dict:
         return base | {"allocated": False}
     r = ctx.db.get(TransportRoute, a.route_id)
     stop = ctx.db.get(TransportStop, a.stop_id)
-    today = date.today()
+    today = institution_today()
     trips = ctx.db.scalars(select(Trip).where(Trip.route_id == r.id, Trip.day == today)).all()
     last = ctx.db.scalar(select(BoardingEvent).where(BoardingEvent.student_id == student.id)
                          .order_by(BoardingEvent.occurred_at.desc()).limit(1))

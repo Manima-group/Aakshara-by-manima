@@ -16,6 +16,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from aakshara.core.clock import institution_today
+
 from ...core.errors import AppError, Conflict, NotFound, Unprocessable
 from ...core.outbox import emit
 from ...core.text import csv_safe
@@ -676,7 +678,7 @@ def accept_quotation(db: Session, q: FeeQuotation, actor) -> Invoice:
     q.accepted_at = datetime.now(UTC)
     return S.create_invoice(db, student_id=None, applicant_ref=q.applicant_ref, source="admission", currency=q.currency,
                             template_version_id=None, provenance={"quotation": q.number},
-                            lines=[{**ln, "due_date": date.today()} for ln in q.lines], actor=actor)
+                            lines=[{**ln, "due_date": institution_today()} for ln in q.lines], actor=actor)
 
 
 # --------------------------------------------------------------------------------------------- flex plans
@@ -692,7 +694,7 @@ def create_plan(db: Session, *, invoice: Invoice, deposit_minor: int, count: int
     each, rem = divmod(total - deposit_minor, count)
     seq = 0
     if deposit_minor:
-        db.add(Installment(tenant_id=plan.tenant_id, plan_id=plan.id, seq=0, due_date=date.today(), amount_minor=deposit_minor,
+        db.add(Installment(tenant_id=plan.tenant_id, plan_id=plan.id, seq=0, due_date=institution_today(), amount_minor=deposit_minor,
                            status="due"))
     for i in range(count):
         seq = i + 1
@@ -770,7 +772,7 @@ def reopen_period(db: Session, p: FiscalPeriod, actor, until: date) -> FiscalPer
         raise Conflict("Period is already open", code="invalid_state")
     if p.closed_by == actor:
         raise Conflict("Reopening needs approval by someone other than the closer", code="self_approval")
-    if until > date.today() + timedelta(days=30):
+    if until > institution_today() + timedelta(days=30):
         raise Unprocessable("Reopen window is limited to 30 days", code="reopen_window")
     p.reopen_until, p.status = until, "closed"
     return p

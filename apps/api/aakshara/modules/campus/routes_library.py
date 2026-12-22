@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+
+from aakshara.core.clock import institution_today
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -115,7 +117,7 @@ def issue(body: IssueIn, ctx: Ctx = access(LIB, "campus.library.operate")):
     if open_loans >= MAX_OPEN_LOANS:
         raise Conflict("Borrower has reached the loan limit", code="loan_limit_reached")
     loan = insert_or_conflict(ctx, Loan(copy_id=copy.id, borrower_type=body.borrower_type, borrower_id=body.borrower_id,
-                                        issued_at=now(), due_on=date.today() + timedelta(days=body.days)),
+                                        issued_at=now(), due_on=institution_today() + timedelta(days=body.days)),
                               "copy_unavailable", "This copy is already on loan")
     copy.status = "loaned"
     ctx.audit("library.issued", "library_copy", copy.id, after={"loan_id": str(loan.id)})
@@ -134,7 +136,7 @@ def return_loan(loan_id: uuid.UUID, body: ReturnIn, ctx: Ctx = access(LIB, "camp
     if body.waive_fine and "campus.library.administer" not in ctx.principal.permissions:
         raise Forbidden("Fine waiver needs library administrator permission", code="permission_denied")
     copy = ctx.db.scalar(select(BookCopy).where(BookCopy.id == loan.copy_id).with_for_update())
-    today = date.today()
+    today = institution_today()
     late_days = max(0, (today - loan.due_on).days)
     loan.fine_minor = late_days * FINE_PER_DAY_MINOR
     loan.fine_waived = body.waive_fine
@@ -181,7 +183,7 @@ def reserve(body: ReserveIn, ctx: Ctx = access(LIB, "campus.library.operate")):
 
 @router.get("/overdue")
 def overdue(ctx: Ctx = access(LIB, "campus.library.operate")):
-    today = date.today()
+    today = institution_today()
     rows = ctx.db.scalars(select(Loan).where(Loan.returned_at.is_(None), Loan.due_on < today).order_by(Loan.due_on))
     return [{"loan_id": str(x.id), "borrower_type": x.borrower_type, "borrower_id": str(x.borrower_id),
              "due_on": x.due_on.isoformat(), "late_days": (today - x.due_on).days,
@@ -220,7 +222,7 @@ def list_loans(status: str = "open", borrower_id: uuid.UUID | None = None,
         q = q.where(Loan.borrower_id == borrower_id)
     rows = ctx.db.execute(q.order_by(Loan.due_on if status == "open" else Loan.returned_at.desc()).limit(200)).all()
     names = _borrowers(ctx, [r[0] for r in rows])
-    today = date.today()
+    today = institution_today()
     out = []
     for loan, copy, book in rows:
         late = max(0, (today - loan.due_on).days) if loan.returned_at is None else 0

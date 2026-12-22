@@ -14,6 +14,8 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from aakshara.core.clock import institution_today
+
 from ...core.errors import Conflict, NotFound, Unprocessable
 from ...core.models import NumberingSequence
 from .models import (
@@ -82,7 +84,7 @@ def assert_period_open(db: Session, d: date) -> str:
     p = db.scalar(select(FiscalPeriod).where(FiscalPeriod.start_date <= d, FiscalPeriod.end_date >= d))
     if p is None:
         return fiscal_code(d)
-    if p.status != "open" and not (p.reopen_until and p.reopen_until >= date.today()):
+    if p.status != "open" and not (p.reopen_until and p.reopen_until >= institution_today()):
         raise Conflict(f"Fiscal period {p.code} is {p.status}", code="period_closed")
     return p.code
 
@@ -101,7 +103,7 @@ def post_journal(db: Session, *, ref: str, lines: list[tuple], memo: str, source
         raise Unprocessable("Journal does not balance", code="unbalanced_journal")
     if any(ln[1] < 0 or ln[2] < 0 for ln in lines):
         raise Unprocessable("Negative journal amount", code="negative_amount")
-    entry_date = entry_date or date.today()
+    entry_date = entry_date or institution_today()
     period = assert_period_open(db, entry_date)
     j = Journal(tenant_id=db.info["tenant_id"], ref=ref, entry_date=entry_date, period=period, memo=memo[:300],
                 source_type=source_type, source_id=str(source_id) if source_id else None, reverses_journal_id=reverses,
@@ -273,7 +275,7 @@ def post_payment(db: Session, payment: Payment, explicit: list[dict] | None, *, 
 
 def student_balance(db: Session, student_id: uuid.UUID) -> dict:
     lines = db.scalars(select(InvoiceLine).where(InvoiceLine.student_id == student_id, InvoiceLine.status != "cancelled")).all()
-    today = date.today()
+    today = institution_today()
     advance = db.scalar(select(func.coalesce(func.sum(Payment.unallocated_minor), 0)).where(
         Payment.student_id == student_id, Payment.status == "captured")) or 0
     return {

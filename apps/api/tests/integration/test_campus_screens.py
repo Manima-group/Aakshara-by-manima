@@ -1,4 +1,6 @@
 """Library desk and hostel screens as the web uses them: lists with names, copies, returns."""
+from aakshara.core.clock import institution_today
+
 from .w4_support import students
 
 L = "/api/v1/campus/library"
@@ -49,7 +51,6 @@ T = "/api/v1/campus/transport"
 
 
 def test_transport_riders_and_trip_board(login, owner_db):
-    from datetime import date
     tm = login("transport@school-a.example")
     camp = owner_db.execute(__import__("sqlalchemy").text(
         "SELECT c.id FROM campus c JOIN tenant t ON t.id=c.tenant_id WHERE t.slug='school-a' ORDER BY c.code LIMIT 1")).scalar()
@@ -64,11 +65,11 @@ def test_transport_riders_and_trip_board(login, owner_db):
     assert tm.post(f"{T}/allocations", json={"student_id": s, "route_id": route["id"], "stop_id": market}).status_code == 201
     riders = tm.get(f"{T}/routes/{route['id']}/riders").json()
     assert riders[0]["student_id"] == s and riders[0]["stop"] == "Market" and riders[0]["last_event"] is None
-    trip = tm.post(f"{T}/trips", json={"route_id": route["id"], "day": date.today().isoformat(), "direction": "pickup"}).json()
+    trip = tm.post(f"{T}/trips", json={"route_id": route["id"], "day": institution_today().isoformat(), "direction": "pickup"}).json()
     ev = {"student_id": s, "kind": "board", "event_ref": "scr-evt-0001", "occurred_at": "2026-12-22T07:06:00Z"}
     assert tm.post(f"{T}/trips/{trip['id']}/boarding", json=ev).status_code == 200
     assert tm.get(f"{T}/routes/{route['id']}/riders", params={"trip_id": trip["id"]}).json()[0]["last_event"] == "board"
-    trips = tm.get(f"{T}/trips", params={"day": date.today().isoformat()}).json()
+    trips = tm.get(f"{T}/trips", params={"day": institution_today().isoformat()}).json()
     row = next(x for x in trips if x["id"] == trip["id"])
     assert row["boarded"] == 1 and row["status"] == "running"
     assert login("parent@school-a.example").get(f"{T}/routes/{route['id']}/riders").status_code == 403

@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import text
 
+from aakshara.core.clock import institution_today
 from aakshara.core.outbox import dispatch_tenant
 
 from .w4_support import children_of, tenant_id
@@ -22,7 +23,7 @@ def test_register_mark_absent_alerts_guardian_and_correction(login, owner_db):
     owner = login("owner@school-a.example")
     day = None
     for back in range(5, 60):  # a past school day nobody has marked yet
-        d = (date.today() - timedelta(days=back)).isoformat()
+        d = (institution_today() - timedelta(days=back)).isoformat()
         reg = owner.get(f"{A}/attendance/register", params={"section_id": sec, "on_date": d})
         assert reg.status_code == 200, reg.text
         if reg.json()["session"] is None:
@@ -73,5 +74,5 @@ def test_teacher_not_assigned_cannot_open_register(login, owner_db):
     sec = str(owner_db.execute(text("SELECT s.id FROM section s JOIN tenant t ON t.id=s.tenant_id "
                                     "WHERE t.slug='school-a' AND s.name='Class 8-A'")).scalar())
     t2 = login("teacher2@school-a.example", mfa=False)
-    r = t2.get(f"{A}/attendance/register", params={"section_id": sec, "on_date": date.today().isoformat()})
+    r = t2.get(f"{A}/attendance/register", params={"section_id": sec, "on_date": institution_today().isoformat()})
     assert r.status_code == 403

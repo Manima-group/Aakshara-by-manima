@@ -1,6 +1,7 @@
 """Inbox: 'waiting for my decision' across modules (never counting my own requests) and links to the source record."""
-from datetime import date, timedelta
+from datetime import timedelta
 
+from aakshara.core.clock import institution_today
 from aakshara.modules.inbox.routes import source_link
 
 A = "/api/v1/academics"
@@ -11,7 +12,7 @@ def test_approvals_count_others_requests_and_link_to_screen(login, owner_db):
     sec = next(s for s in o.get(f"{A}/sections").json() if s["name"] == "Class 7-B")
     day = None
     for back in range(70, 120):
-        d = (date.today() - timedelta(days=back)).isoformat()
+        d = (institution_today() - timedelta(days=back)).isoformat()
         reg = o.get(f"{A}/attendance/register", params={"section_id": sec["id"], "on_date": d}).json()
         if reg["session"] is None and reg["students"]:
             day = d

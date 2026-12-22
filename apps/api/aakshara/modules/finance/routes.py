@@ -12,6 +12,8 @@ from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import case, func, or_, select
 
+from aakshara.core.clock import institution_today
+
 from ...core import idempotency as idem
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, NotFound, ProviderUnavailable, Unprocessable
@@ -283,7 +285,7 @@ def list_invoices(student_id: uuid.UUID | None = None, status: str | None = Quer
 @router.get("/dues")
 def dues(overdue_only: bool = False, ctx: Ctx = access("finance.fees", "finance.invoice.read", history=True)):
     """Who owes what: one row per student with an open balance, largest first."""
-    today = date.today()
+    today = institution_today()
     open_amt = InvoiceLine.amount_minor - InvoiceLine.concession_minor - InvoiceLine.paid_minor - InvoiceLine.refunded_minor
     q = (select(InvoiceLine.student_id, func.sum(open_amt).label("due"),
                 func.sum(case((InvoiceLine.due_date < today, open_amt), else_=0)).label("overdue"),
@@ -334,7 +336,7 @@ def create_invoice(body: InvoiceIn, ctx: Ctx = access("finance.fees", "finance.i
     st = _scoped_student(ctx, body.student_id)
     lines = [{"fee_head": ln.fee_head, "amount_minor": ln.amount_minor,
               "description": clean_plain(ln.description) if ln.description else None,
-              "due_date": ln.due_date or date.today()} for ln in body.lines]
+              "due_date": ln.due_date or institution_today()} for ln in body.lines]
     for ln in lines:
         if not ctx.db.scalar(select(FeeHead.id).where(FeeHead.code == ln["fee_head"])):
             raise Unprocessable("Unknown fee head", code="fee_head_unknown", details=ln["fee_head"])

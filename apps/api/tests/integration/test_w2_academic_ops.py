@@ -5,6 +5,8 @@ from datetime import date, timedelta
 
 from sqlalchemy import text
 
+from aakshara.core.clock import institution_today
+
 A = "/api/v1/academics"
 
 
@@ -35,7 +37,7 @@ def test_teacher_takes_attendance_only_for_assigned_section(login, owner_db):
     sec = _sec(owner_db, "school-a", "Class 8-A")
     roster = _roster(owner_db, sec)
     t2 = login("teacher2@school-a.example", mfa=False)
-    body = {"section_id": sec, "on_date": date.today().isoformat(),
+    body = {"section_id": sec, "on_date": institution_today().isoformat(),
             "records": [{"student_id": s, "status": "present"} for s in roster]}
     r = t2.post(f"{A}/attendance/sessions", json=body)
     assert r.status_code == 403 and r.json()["error"]["code"] == "not_assigned"
@@ -46,7 +48,7 @@ def test_teacher_takes_attendance_only_for_assigned_section(login, owner_db):
     assert len(r.json()["records"]) == len(roster)
     r = t.post(f"{A}/attendance/sessions", json=body)
     assert r.status_code == 409 and r.json()["error"]["code"] == "attendance_already_taken"
-    fut = t.post(f"{A}/attendance/sessions", json={**body, "on_date": (date.today() + timedelta(days=2)).isoformat()})
+    fut = t.post(f"{A}/attendance/sessions", json={**body, "on_date": (institution_today() + timedelta(days=2)).isoformat()})
     assert fut.status_code == 422
 
 
@@ -99,7 +101,7 @@ def test_device_events_deduped_and_never_overwrite_manual(login, owner_db):
     p = login("principal@school-a.example")
     for i, s in enumerate(roster[:2]):
         assert p.post(f"{A}/attendance/device-map", json={"subject_ref": f"RFID-W2-{i}", "student_id": s}).status_code == 201
-    day = date.today() - timedelta(days=45)
+    day = institution_today() - timedelta(days=45)
     ev = {"device_id": "gate-1", "events": [{"external_event_id": "E-1", "subject_ref": "RFID-W2-0", "occurred_at": f"{day}T08:01:00+05:30"},
                                             {"external_event_id": "E-2", "subject_ref": "UNKNOWN", "occurred_at": f"{day}T08:02:00+05:30"}]}
     r = p.post(f"{A}/attendance/device-events", json=ev)
@@ -127,7 +129,7 @@ def test_offline_sync_idempotent_and_version_conflict(login, owner_db):
     sec = _sec(owner_db, "school-a", "Class 8-A")
     st = _roster(owner_db, sec)[3]
     t = login("teacher@school-a.example")
-    day = (date.today() - timedelta(days=60)).isoformat()
+    day = (institution_today() - timedelta(days=60)).isoformat()
     op = {"op_id": f"op-{uuid.uuid4()}", "section_id": sec, "on_date": day, "student_id": st, "status": "present", "base_version": 0}
     r = t.post(f"{A}/attendance/sync", json={"ops": [op]}).json()["results"][0]
     assert r["result"] == "applied" and r["version"] == 1

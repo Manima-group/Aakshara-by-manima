@@ -8,6 +8,8 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import or_, select
 
+from aakshara.core.clock import institution_today
+
 from ...config import get_settings
 from ...core.access import Ctx, access, new_token, token_hash
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -242,7 +244,7 @@ def lifecycle(student_id: uuid.UUID, body: LifecycleIn, ctx: Ctx = access("stude
         emit(ctx.db, "documents.issue_requested", f"tc:{s.id}:{s.version}",
              {"doc_type": "transfer_certificate", "subject_type": "student", "subject_id": str(s.id),
               "source_key": f"tc:{s.id}:{s.version}", "requested_by": str(ctx.user_id),
-              "data": {"reason": body.reason, "leaving_date": date.today().isoformat(), "admission_no": s.admission_no}},
+              "data": {"reason": body.reason, "leaving_date": institution_today().isoformat(), "admission_no": s.admission_no}},
              tenant_id=ctx.tenant_id)
         detail["tc_requested"] = True
     ctx.db.add(StudentEvent(tenant_id=ctx.tenant_id, student_id=s.id, kind=body.action, reason=body.reason,
@@ -358,7 +360,7 @@ class PickupIn(BaseModel):
 @router.get("/{student_id}/pickups")
 def pickups(student_id: uuid.UUID, ctx: Ctx = access("campus.gate", "campus.gate.read")):
     s = get_student(ctx, student_id)
-    today = date.today()
+    today = institution_today()
     return [{"id": str(p.id), "full_name": p.full_name, "relation": p.relation,
              "active": p.revoked_at is None and (p.valid_to is None or p.valid_to >= today)}
             for p in ctx.db.scalars(select(AuthorizedPickup).where(AuthorizedPickup.student_id == s.id))]

@@ -57,3 +57,10 @@ bucket (Terraform). Choosing a replacement local S3-compatible image is deferred
 
 When the malware scanner errors or is unreachable, uploads are refused with 503 `scan_unavailable` instead of being
 stored as usable or reported as malware. Reversible in `core/uploads.require_clean`.
+
+## D-CLOCK-01 Institution day is the IST calendar date (2026-12-22)
+
+All V4 tenants are India-based, so "today" for attendance, gate passes, clinic day books, fees, periods and
+rollover is `aakshara.core.clock.institution_today()` (Asia/Kolkata), not the server's UTC date. Before this,
+between 18:30 and 24:00 UTC the gate and clinic day books showed the previous day. Reversible: when a tenant
+outside IST is onboarded, read the tenant's `timezone` instead of the constant.
