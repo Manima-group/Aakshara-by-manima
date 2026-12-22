@@ -330,29 +330,60 @@ function Pickups({ id, canEdit }: { id: string; canEdit: boolean }) {
   );
 }
 
+type Clear = { clear: boolean; can_override: boolean; items: { dept: string; label: string; status: string; detail: string }[] };
+const NEEDS_CLEARANCE = ["graduate", "transfer_out", "withdraw"];
+
 function Lifecycle({ st, onDone }: { st: Student; onDone: () => void }) {
   const actions = ACTIONS[st.status] ?? [];
   const [action, setAction] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [override, setOverride] = useState(false);
+  const [tc, setTc] = useState(true);
+  const [sectionId, setSectionId] = useState("");
   const [err, setErr] = useState<unknown>(null);
-  if (!actions.length) return null;
+  const [msg, setMsg] = useState("");
+  const cl = useApi<Clear>(action && NEEDS_CLEARANCE.includes(action) ? `/students/${st.id}/clearance?action=${action}` : null);
+  const secs = useApi<{ id: string; name: string }[]>(action === "readmit" ? "/academics/sections" : null);
+  if (!actions.length) return msg ? <p role="status">{msg}</p> : null;
+  const pending = cl.data?.items.filter((i) => i.status === "pending") ?? [];
   async function go() {
+    setErr(null);
     try {
-      await api(`/students/${st.id}/lifecycle`, { body: { action, reason } });
-      setAction(null); setReason(""); onDone();
-    } catch (x) { setErr(x); setAction(null); }
+      const r = await api<{ status: string; tc_requested?: boolean; clearance_overridden?: string[] }>(`/students/${st.id}/lifecycle`, { body: { action, reason, override_clearance: override, issue_tc: tc, section_id: sectionId || null } });
+      setMsg(`Status is now ${humanize(r.status)}.${r.tc_requested ? " A Transfer Certificate was requested; approve it in Document Studio." : ""}${r.clearance_overridden?.length ? ` Clearance overridden: ${r.clearance_overridden.join(", ")}.` : ""}`);
+      setAction(null); setReason(""); setOverride(false); onDone();
+    } catch (x) { setErr(x); }
   }
+  const blocked = !!action && NEEDS_CLEARANCE.includes(action) && (cl.loading || (pending.length > 0 && !override));
   return (
     <>
       <label htmlFor="lc" className="sr-only">Change status</label>
-      <select id="lc" className="select" value="" onChange={(e) => e.target.value && setAction(e.target.value)} style={{ width: "auto" }}>
+      <select id="lc" className="select" value="" onChange={(e) => { if (e.target.value) { setAction(e.target.value); setErr(null); setOverride(false); } }} style={{ width: "auto" }}>
         <option value="">Change status…</option>
         {actions.map((a) => <option key={a} value={a}>{humanize(a)}</option>)}
       </select>
-      {err ? <ApiErrorView error={err} /> : null}
-      <ConfirmDialog open={!!action} title={`${humanize(action ?? "")} ${st.full_name}?`} destructive={action !== "readmit"} confirmLabel={humanize(action ?? "Confirm")}
-        body="This changes the student's status and enrolments. It is recorded on the timeline and in the audit history." onCancel={() => setAction(null)} onConfirm={go}>
+      {msg && <p role="status">{msg}</p>}
+      <ConfirmDialog open={!!action} title={`${humanize(action ?? "")} ${st.full_name}?`} destructive={action !== "readmit"} confirmLabel={blocked ? "Clearance pending" : humanize(action ?? "Confirm")}
+        body="This changes the student's status and enrolments. It is recorded on the timeline and in the audit history." onCancel={() => setAction(null)} onConfirm={() => { if (!blocked) go(); }}>
+        {action && NEEDS_CLEARANCE.includes(action) && (
+          <div className="stack">
+            <strong>Department clearance (no dues)</strong>
+            {cl.loading ? <LoadingState /> : cl.error ? <ApiErrorView error={cl.error} /> : (
+              <ul className="clearance">
+                {cl.data?.items.map((i) => <li key={i.dept} className={i.status}><StatusBadge status={i.status} /> <strong>{i.label}</strong> <span className="meta">{i.detail}</span></li>)}
+              </ul>
+            )}
+            {pending.length > 0 && (cl.data?.can_override
+              ? <label className="check"><input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} /> Override pending clearance (reason is recorded)</label>
+              : <p className="error-text">Clear the pending departments first, or ask the principal to override.</p>)}
+            {action !== "graduate" && <label className="check"><input type="checkbox" checked={tc} onChange={(e) => setTc(e.target.checked)} /> Request a Transfer Certificate</label>}
+          </div>
+        )}
+        {action === "readmit" && (
+          <Field id="lc_sec" label="Rejoin class" required>{(a) => <select {...a} className="select" value={sectionId} onChange={(e) => setSectionId(e.target.value)}><option value="">Choose…</option>{secs.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
+        )}
         <Field id="lc_reason" label="Reason" required hint="At least 5 characters">{(a) => <textarea {...a} className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+        {err ? <ApiErrorView error={err} /> : null}
       </ConfirmDialog>
     </>
   );

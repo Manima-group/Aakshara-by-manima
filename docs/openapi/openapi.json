@@ -10128,11 +10128,33 @@
             "title": "Action",
             "type": "string"
           },
+          "issue_tc": {
+            "default": true,
+            "title": "Issue Tc",
+            "type": "boolean"
+          },
+          "override_clearance": {
+            "default": false,
+            "title": "Override Clearance",
+            "type": "boolean"
+          },
           "reason": {
             "maxLength": 1000,
             "minLength": 5,
             "title": "Reason",
             "type": "string"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
           }
         },
         "required": [
@@ -31570,6 +31592,58 @@
           }
         },
         "summary": "Update Student",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{student_id}/clearance": {
+      "get": {
+        "operationId": "clearance_api_v1_students__student_id__clearance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "default": "graduate",
+              "pattern": "^(graduate|transfer_out|withdraw)$",
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clearance",
         "tags": [
           "students"
         ]

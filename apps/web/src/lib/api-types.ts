@@ -8063,6 +8063,23 @@ export interface paths {
         patch: operations["update_student_api_v1_students__student_id__patch"];
         trace?: never;
     };
+    "/api/v1/students/{student_id}/clearance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clearance */
+        get: operations["clearance_api_v1_students__student_id__clearance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/{student_id}/guardians": {
         parameters: {
             query?: never;
@@ -12840,8 +12857,20 @@ export interface components {
         aakshara__modules__students__routes__LifecycleIn: {
             /** Action */
             action: string;
+            /**
+             * Issue Tc
+             * @default true
+             */
+            issue_tc: boolean;
+            /**
+             * Override Clearance
+             * @default false
+             */
+            override_clearance: boolean;
             /** Reason */
             reason: string;
+            /** Section Id */
+            section_id?: string | null;
         };
         /** PreviewIn */
         aakshara__modules__studios__routes__PreviewIn: {
@@ -29113,6 +29142,39 @@ export interface operations {
                 "application/json": components["schemas"]["StudentPatch"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clearance_api_v1_students__student_id__clearance_get: {
+        parameters: {
+            query?: {
+                action?: string;
+            };
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -10,7 +10,7 @@ from sqlalchemy import or_, select
 
 from ...config import get_settings
 from ...core.access import Ctx, access, new_token, token_hash
-from ...core.errors import Conflict, NotFound, Unprocessable
+from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.outbox import emit
 from ...core.pagination import paginate
 from ...core.scope import campus_allowed, get_student, mask_student, student_scope
@@ -144,6 +144,58 @@ def update_student(student_id: uuid.UUID, body: StudentPatch, ctx: Ctx = access(
 class LifecycleIn(BaseModel):
     action: str = Field(pattern=r"^(withdraw|readmit|graduate|alumni|defer|transfer_out)$")
     reason: str = Field(min_length=5, max_length=1000)
+    section_id: uuid.UUID | None = None  # readmit: the class/section to rejoin
+    override_clearance: bool = False  # principal/owner only; reason is recorded
+    issue_tc: bool = True  # transfer_out/withdraw: request a Transfer Certificate for approval
+
+
+CLEARANCE_ACTIONS = {"graduate", "transfer_out", "withdraw"}
+OVERRIDE_ROLES = {"principal", "institution_owner"}
+
+
+def clearance_items(ctx: Ctx, s: Student, action: str) -> list[dict]:
+    """No-dues check across departments. Each item: dept, label, status clear|pending, detail."""
+    from ..campus.models import BedAllocation, Loan, TransportAllocation
+    from ..finance.service import student_balance
+
+    due = student_balance(ctx.db, s.id)["due_minor"]
+    items = [{"dept": "fees", "label": "Fees", "status": "pending" if due > 0 else "clear",
+              "detail": f"\u20b9{due / 100:,.2f} due" if due > 0 else "No dues", "amount_minor": due}]
+    loans = ctx.db.scalars(select(Loan).where(Loan.borrower_type == "student", Loan.borrower_id == s.id,
+                                              Loan.returned_at.is_(None))).all()
+    fines = sum(x.fine_minor for x in ctx.db.scalars(select(Loan).where(
+        Loan.borrower_type == "student", Loan.borrower_id == s.id, Loan.fine_waived.is_(False))))
+    lib = ([f"{len(loans)} book(s) not returned"] if loans else []) + (["fines due"] if fines else [])
+    items.append({"dept": "library", "label": "Library", "status": "pending" if lib else "clear",
+                  "detail": " · ".join(lib) or "No books out"})
+    bed = ctx.db.scalar(select(BedAllocation.id).where(BedAllocation.student_id == s.id, BedAllocation.active.is_(True)))
+    items.append({"dept": "hostel", "label": "Hostel", "status": "pending" if bed else "clear",
+                  "detail": "Room not vacated" if bed else "No room"})
+    bus = ctx.db.scalar(select(TransportAllocation.id).where(TransportAllocation.student_id == s.id,
+                                                             TransportAllocation.active.is_(True)))
+    items.append({"dept": "transport", "label": "Transport", "status": "pending" if bus else "clear",
+                  "detail": "Bus seat still allotted" if bus else "No bus seat"})
+    if action == "graduate":
+        prog = ctx.db.scalar(select(Program).join(Section, Section.program_id == Program.id).join(
+            Enrollment, Enrollment.section_id == Section.id).where(Enrollment.student_id == s.id))
+        if prog is not None:  # college: credits and backlogs from the transcript
+            from ..exams.routes import graduation_audit
+
+            au = graduation_audit(s.id, ctx)
+            bl = f", backlogs: {', '.join(au['open_backlogs'])}" if au["open_backlogs"] else ""
+            items.append({"dept": "academics", "label": "Credits & backlogs",
+                          "status": "clear" if au["eligible"] else "pending",
+                          "detail": f"{au['credits_earned']} of {au['credits_required']} credits{bl}"})
+    return items
+
+
+@router.get("/{student_id}/clearance")
+def clearance(student_id: uuid.UUID, action: str = Query(default="graduate", pattern=r"^(graduate|transfer_out|withdraw)$"),
+              ctx: Ctx = access("student.master", "students.student.transfer")):
+    s = get_student(ctx, student_id)
+    items = clearance_items(ctx, s, action)
+    return {"student_id": str(s.id), "action": action, "clear": all(i["status"] != "pending" for i in items),
+            "items": items, "can_override": bool(set(ctx.principal.roles) & OVERRIDE_ROLES)}
 
 
 @router.post("/{student_id}/lifecycle")
@@ -155,16 +207,49 @@ def lifecycle(student_id: uuid.UUID, body: LifecycleIn, ctx: Ctx = access("stude
                "graduate": {"active"}, "alumni": {"graduated"}, "defer": {"active"}, "transfer_out": {"active"}}
     if s.status not in allowed[body.action]:
         raise Conflict(f"Cannot {body.action} a student with status {s.status}", code="invalid_transition")
+    detail: dict = {}
+    if body.action in CLEARANCE_ACTIONS:
+        pending = [i for i in clearance_items(ctx, s, body.action) if i["status"] == "pending"]
+        if pending and not body.override_clearance:
+            raise Conflict("Departments have not cleared this student yet", code="clearance_pending", details=pending)
+        if pending:
+            if not set(ctx.principal.roles) & OVERRIDE_ROLES:
+                raise Forbidden("Only the principal or owner can override clearance", code="override_not_allowed")
+            detail["clearance_overridden"] = [i["dept"] for i in pending]
+    target = None
+    if body.action == "readmit":
+        if body.section_id is None:
+            raise Unprocessable("Choose the class to rejoin", code="section_required")
+        target = ctx.db.get(Section, body.section_id)
+        if target is None or not campus_allowed(ctx, target.campus_id):
+            raise NotFound("Section not found")
     before = s.status
     s.status = new
     s.version += 1
-    if new in ("withdrawn", "transferred", "deferred"):
+    if new in ("withdrawn", "transferred", "deferred", "graduated"):
         for e in ctx.db.scalars(select(Enrollment).where(Enrollment.student_id == s.id, Enrollment.status == "active")):
-            e.status = "withdrawn" if new != "transferred" else "transferred"
+            e.status = {"transferred": "transferred", "graduated": "completed"}.get(new, "withdrawn")
+    if target is not None:
+        existing = ctx.db.scalar(select(Enrollment).where(Enrollment.student_id == s.id,
+                                                          Enrollment.academic_year_id == target.academic_year_id))
+        if existing is None:
+            ctx.db.add(Enrollment(tenant_id=ctx.tenant_id, student_id=s.id, academic_year_id=target.academic_year_id,
+                                  section_id=target.id, status="active", source="readmission", created_by=ctx.user_id))
+        else:
+            existing.section_id, existing.status = target.id, "active"
+        detail["section"] = target.name
+    if body.action in ("transfer_out", "withdraw") and body.issue_tc:
+        emit(ctx.db, "documents.issue_requested", f"tc:{s.id}:{s.version}",
+             {"doc_type": "transfer_certificate", "subject_type": "student", "subject_id": str(s.id),
+              "source_key": f"tc:{s.id}:{s.version}", "requested_by": str(ctx.user_id),
+              "data": {"reason": body.reason, "leaving_date": date.today().isoformat(), "admission_no": s.admission_no}},
+             tenant_id=ctx.tenant_id)
+        detail["tc_requested"] = True
     ctx.db.add(StudentEvent(tenant_id=ctx.tenant_id, student_id=s.id, kind=body.action, reason=body.reason,
-                            detail={"from": before, "to": new}))
-    ctx.audit("student.lifecycle", "student", s.id, before={"status": before}, after={"status": new}, reason=body.reason)
-    return {"status": new}
+                            detail={"from": before, "to": new, **detail}))
+    ctx.audit("student.lifecycle", "student", s.id, before={"status": before}, after={"status": new, **detail},
+              reason=body.reason)
+    return {"status": new, **detail}
 
 
 @router.get("/{student_id}/timeline")

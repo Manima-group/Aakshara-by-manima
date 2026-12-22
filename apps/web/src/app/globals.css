@@ -318,3 +318,6 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
 label.check { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #e3e5ea; border-radius: 999px; background: #fff; cursor: pointer; }
 .s360-kpis button.s360-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .s360-kpis button.s360-kpi:hover { background: #fff3c4; }
+ul.clearance { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+ul.clearance li { padding: 8px 10px; border: 1px solid #e3e5ea; border-radius: 10px; background: #fff; }
+ul.clearance li.pending { border-color: #f0d27a; background: #fffdf3; }
