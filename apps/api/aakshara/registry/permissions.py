@@ -191,7 +191,7 @@ TENANT_ROLES: dict[str, list[str]] = {
                 "exams.vault.author", "lms.course.read", "lms.course.author", "lms.assignment.*", "lms.quiz.create",
                 "lms.quiz.read", "lms.quiz.grade", "lms.gradebook.read", "lms.gradebook.publish",
                 "lms.discussion.*", "lms.enrollment.read", "studio.workflow.decide", "studio.form.respond",
-                "people.self.*", "people.leave.create", "connect.ticket.create", "studio.report.run",
+                "people.self.*", "people.leave.create", "connect.ticket.create", "connect.ticket.read", "studio.report.run",
                 "studio.report.read"],
     "exam_controller": ["exams.*", "academics.structure.read", "students.student.read", "documents.issue.create",
                         "documents.issue.read", "lms.gradebook.sync"],

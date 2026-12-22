@@ -82,6 +82,8 @@ def approve_template(tid: uuid.UUID, ctx: Ctx = access(None, "connect.template.a
         raise NotFound("Template not found")
     if t.status != "draft":
         raise Conflict("Only draft templates can be approved", code="template_state")
+    if t.created_by == ctx.user_id:
+        raise Forbidden("A second person must approve message wording", code="self_approval_denied")
     for old in ctx.db.scalars(select(MessageTemplate).where(
             MessageTemplate.key == t.key, MessageTemplate.channel == t.channel, MessageTemplate.language == t.language,
             MessageTemplate.status == "approved")):
@@ -243,6 +245,33 @@ def bulk_preview(body: BulkIn, ctx: Ctx = access(None, "connect.message.send")):
     return {"id": str(b.id), "status": b.status, "preview": b.preview}
 
 
+@router.get("/bulk")
+def list_bulk(status: str | None = "pending_approval", ctx: Ctx = access(None, "connect.message.read")):
+    """Bulk sends with their preview, for the approver's queue and the sender's history."""
+    from ..academics.models import Section
+    from ..identity.models import User
+    q = select(BulkMessage).order_by(BulkMessage.created_at.desc()).limit(100)
+    if status:
+        q = q.where(BulkMessage.status == status)
+    rows = list(ctx.db.scalars(q))
+    users = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_({b.created_by for b in rows})))}
+    out = []
+    for b in rows:
+        a = b.audience or {}
+        label = "All guardians"
+        if a.get("type") == "guardians_of_section":
+            try:
+                sec = ctx.db.get(Section, uuid.UUID(str(a.get("section_id"))))
+            except ValueError:
+                sec = None
+            label = f"Guardians of {sec.name}" if sec else "Guardians of a class"
+        out.append({"id": str(b.id), "template_key": b.template_key, "channel": b.channel, "audience": label,
+                    "purpose": a.get("purpose"), "status": b.status, "preview": b.preview, "reason": b.reason,
+                    "requested_by": users.get(b.created_by), "requested_by_me": b.created_by == ctx.user_id,
+                    "created_at": b.created_at.isoformat()})
+    return {"items": out}
+
+
 @router.post("/bulk/{bid}/approve")
 def bulk_approve(bid: uuid.UUID, ctx: Ctx = access(None, "connect.message.approve_bulk")):
     b = ctx.db.get(BulkMessage, bid, with_for_update=True)
@@ -348,7 +377,8 @@ def _ticket(ctx: Ctx, t: Ticket) -> dict:
     return {"id": str(t.id), "category": t.category, "subject": t.subject if full else "Sensitive ticket",
             "status": t.status, "priority": t.priority, "sensitive": t.sensitive,
             "assigned_to": str(t.assigned_to) if t.assigned_to else None, "sla_due_at": t.sla_due_at.isoformat(),
-            "escalated": t.escalated, "redacted": not full}
+            "escalated": t.escalated, "redacted": not full, "created_at": t.created_at.isoformat(),
+            "raised_by_me": t.created_by == ctx.user_id, "assigned_to_me": t.assigned_to == ctx.user_id}
 
 
 def _visible_tickets(ctx: Ctx):
@@ -395,8 +425,26 @@ def get_ticket(tid: uuid.UUID, ctx: Ctx = access("connect.helpdesk", "connect.ti
     t = _get_ticket(ctx, tid, content=True)
     msgs = ctx.db.scalars(select(TicketMessage).where(TicketMessage.ticket_id == t.id).order_by(TicketMessage.created_at))
     mine = t.created_by == ctx.user_id and not ctx.principal.has("connect.ticket.update")
-    return {**_ticket(ctx, t), "messages": [{"body": m.body, "internal": m.internal, "at": m.created_at.isoformat()}
-                                            for m in msgs if not (mine and m.internal)]}
+    from ..identity.models import User
+    msgs = list(msgs)
+    names = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(
+        User.id.in_({m.author_user_id for m in msgs} | {t.created_by} | ({t.assigned_to} if t.assigned_to else set()))))}
+    return {**_ticket(ctx, t), "raised_by": names.get(t.created_by), "assignee": names.get(t.assigned_to),
+            "raised_by_me": t.created_by == ctx.user_id,
+            "messages": [{"body": m.body, "internal": m.internal, "at": m.created_at.isoformat(),
+                          "author": names.get(m.author_user_id), "mine": m.author_user_id == ctx.user_id}
+                         for m in msgs if not (mine and m.internal)]}
+
+
+@router.get("/ticket-assignees")
+def ticket_assignees(ctx: Ctx = access("connect.helpdesk", "connect.ticket.administer")):
+    """Active staff of this institution (no guardians or students) who can take a ticket."""
+    from ..identity.models import User
+    from ..tenancy.models import Membership
+    rows = ctx.db.execute(select(Membership, User).join(User, User.id == Membership.user_id)
+                          .where(Membership.status == "active").order_by(User.full_name)).all()
+    return [{"user_id": str(u.id), "name": u.full_name} for m, u in rows
+            if set(m.roles or []) - {"guardian", "student"}]
 
 
 class TicketMsgIn(BaseModel):

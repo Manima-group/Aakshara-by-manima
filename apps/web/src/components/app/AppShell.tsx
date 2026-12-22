@@ -110,8 +110,11 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 function TopBar({ onMenu }: { onMenu: () => void }) {
-  const { me, logout } = useSession();
+  const { me, caps, logout } = useSession();
   const router = useRouter();
+  const perms = caps?.permissions ?? [];
+  const canCampuses = perms.includes("tenancy.campus.read");
+  const canYears = perms.includes("academics.structure.read");
   const [campuses, setCampuses] = useState<{ id: string; name: string }[]>([]);
   const [years, setYears] = useState<{ id: string; code: string; status: string }[]>([]);
   const [campus, setCampus] = useState("");
@@ -119,14 +122,14 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   const [q, setQ] = useState("");
 
   useEffect(() => {
-    if (me.is_platform) return;
-    api<{ id: string; name: string }[]>("/institution/campuses").then(setCampuses).catch(() => setCampuses([]));
-    api<{ id: string; code: string; status: string }[]>("/academics/years").then((y) => {
+    if (me.is_platform || !caps) return;
+    if (canCampuses) api<{ id: string; name: string }[]>("/institution/campuses").then(setCampuses).catch(() => setCampuses([]));
+    if (canYears) api<{ id: string; code: string; status: string }[]>("/academics/years").then((y) => {
       setYears(y);
       const active = y.find((x) => x.status === "active");
       if (active) setYear(active.id);
     }).catch(() => setYears([]));
-  }, [me.is_platform]);
+  }, [me.is_platform, caps, canCampuses, canYears]);
 
   return (
     <header className="topbar">

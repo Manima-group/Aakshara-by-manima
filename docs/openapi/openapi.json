@@ -19020,6 +19020,55 @@
         ]
       }
     },
+    "/api/v1/connect/bulk": {
+      "get": {
+        "description": "Bulk sends with their preview, for the approver's queue and the sender's history.",
+        "operationId": "list_bulk_api_v1_connect_bulk_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "pending_approval",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Bulk",
+        "tags": [
+          "connect"
+        ]
+      }
+    },
     "/api/v1/connect/bulk/preview": {
       "post": {
         "operationId": "bulk_preview_api_v1_connect_bulk_preview_post",
@@ -19633,6 +19682,26 @@
           }
         },
         "summary": "Approve Template",
+        "tags": [
+          "connect"
+        ]
+      }
+    },
+    "/api/v1/connect/ticket-assignees": {
+      "get": {
+        "description": "Active staff of this institution (no guardians or students) who can take a ticket.",
+        "operationId": "ticket_assignees_api_v1_connect_ticket_assignees_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ticket Assignees",
         "tags": [
           "connect"
         ]

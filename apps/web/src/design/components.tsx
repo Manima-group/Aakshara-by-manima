@@ -14,6 +14,8 @@ const STATUS_TONE: Record<string, [string, string]> = {
   not_configured: ["badge-muted", "○"], campus_disabled: ["badge-muted", "○"], void: ["badge-muted", "○"], locked: ["badge-info", "🔒"],
   closed: ["badge-warn", "…"], clear: ["badge-ok", "✓"], promoted: ["badge-ok", "↑"], retained: ["badge-warn", "↺"], completed: ["badge-info", "✓"], backlog: ["badge-warn", "↑!"], executed: ["badge-ok", "✓"], passed: ["badge-ok", "✓"], withheld: ["badge-warn", "!"], registration: ["badge-info", "•"], marks_entry: ["badge-warn", "✎"], moderation: ["badge-warn", "…"], open: ["badge-info", "•"], captured: ["badge-ok", "✓"], pending_clearance: ["badge-warn", "…"],
   present: ["badge-ok", "✓"], taken: ["badge-ok", "✓"], absent: ["badge-bad", "✕"], late: ["badge-warn", "⏱"], excused: ["badge-muted", "○"], leave: ["badge-muted", "L"], submitted: ["badge-info", "•"], enrolled: ["badge-ok", "✓"],
+  sent: ["badge-ok", "✓"], delivered: ["badge-ok", "✓"], queued: ["badge-info", "⏱"], suppressed: ["badge-muted", "○"], retired: ["badge-muted", "○"],
+  assigned: ["badge-info", "•"], resolved: ["badge-ok", "✓"], reopened: ["badge-warn", "↺"], expired: ["badge-muted", "○"],
 };
 
 /** Status label with text + icon; colour is never the only signal. */
