@@ -107,3 +107,14 @@ def test_cross_edition_grant_needs_second_platform_approver(login):
     c = p.post(f"/api/v1/platform/tenants/{t['id']}/entitlement-changes",
                json={"preview_id": body["preview_id"], "reason": "Pilot: credits for junior college wing"})
     assert c.json()["status"] == "pending_approval"
+
+
+def test_unknown_feature_keys_and_modes_are_denied(login):
+    """V4-04.09.03: the control plane refuses feature keys that are not in the registry, and unknown modes."""
+    p = login("operator@manima.example", portal="platform")
+    t = _tid(p, "school-b")
+    for change in ({"feature_key": "finance.free_money", "mode": "on"}, {"feature_key": "../../admin", "mode": "on"},
+                   {"feature_key": "academics.diary", "mode": "maybe"}):
+        r = p.post(f"/api/v1/platform/tenants/{t['id']}/entitlement-changes/preview",
+                   json={"changes": [change], "expected_version": t["config_version"]})
+        assert r.status_code == 422, (change, r.text)

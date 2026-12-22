@@ -137,3 +137,15 @@ V4-23.01.03,partial,test_delivery_pipeline_and_signed_callback,status and signed
 V4-21.03.06,full,test_automation_dedupe_recursion_stop_and_no_http;test_bulk_send_needs_different_approver_and_marketing_consent;test_refund_cap_and_maker_checker;test_marks_scope_versioning_release_and_ranking,
 V4-17.02.02,full,test_public_routes_are_explicitly_approved;test_unauthenticated_requests_denied;test_website_publish_rollback_and_public,
 V4-17.01.01,partial,test_facility_double_booking_fails,overlap and concurrency tested; capacity and equipment rules not asserted
+V4-04.08.05,full,test_tenant_admin_can_request_not_grant,
+V4-04.08.03,full,test_enable_commit_audit_and_capabilities;test_stale_version_rejected,
+V4-04.08.04,partial,test_sensitive_change_needs_different_approver;test_t02_disable_pay_blocks_new_orders_keeps_callbacks_and_refunds,impacts and second approver tested; approver before/after view not asserted
+V4-04.09.03,full,test_unknown_feature_keys_and_modes_are_denied,
+V4-04.09.01,full,test_gps_blocked_without_transport_and_core_protected,
+V4-04.09.05,partial,test_stale_version_rejected;test_automation_feature_recheck_at_execution;test_sla_sweep_escalates_only_entitled_tenants_and_is_idempotent,version check and worker recheck tested; cache invalidation not asserted
+V4-20.01.04,full,test_form_schema_validation_rejects_bad_expressions;test_expr_rejects_code,
+V4-20.03.05,full,test_public_form_captcha_idempotency_xss_and_hidden_fields,
+V4-20.01.05,partial,test_public_form_captcha_idempotency_xss_and_hidden_fields,"captcha, consent and idempotency tested; form file uploads and expiry not"
+V4-20.01.06,partial,test_public_form_captcha_idempotency_xss_and_hidden_fields,publish/pause/resume tested; mobile preview and retire not
+V4-13.04.05,full,test_reprint_marked_copy_and_receipt_immutable;test_delivery_failure_never_touches_payment;test_split_tender_shift_and_cheque_bounce;test_refund_cap_and_maker_checker,
+V4-13.04.04,full,test_guardian_receipt_access_only_own_child_and_verify,
