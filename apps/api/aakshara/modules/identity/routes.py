@@ -18,7 +18,7 @@ from ...registry.features import BY_KEY
 from ...registry.permissions import PRIVILEGED_TENANT_ROLES
 from ...security import mfa, ratelimit
 from ...security.passwords import hash_password, verify_password
-from ..entitlements.resolver import resolve
+from ..entitlements.resolver import resolve_for_member
 from ..tenancy.models import Membership, Tenant
 from .models import AuthSession, PasswordResetToken, User
 
@@ -277,7 +277,7 @@ def capabilities(ctx: Ctx = authenticated(allow_unverified_mfa=True)):
     if p.is_platform or not p.tenant_id:
         return {"config_version": None, "features": {}, "permissions": sorted(p.permissions)}
     t = ctx.db.get(Tenant, p.tenant_id)
-    eff = resolve(ctx.db, p.tenant_id)
+    eff = resolve_for_member(ctx.db, p.tenant_id, p.campus_ids)
     return {
         "config_version": t.config_version,
         "edition": t.edition,

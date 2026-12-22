@@ -29,6 +29,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "settings": ("read", "update"),
         "branding": ("read", "update", "publish"),
         "entitlement": ("read", "request"),
+        "data": ("export",),
     },
     "audit": {"event": ("read", "export")},
     "students": {

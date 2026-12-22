@@ -1015,6 +1015,42 @@
         "title": "CampusIn",
         "type": "object"
       },
+      "CampusPolicyIn": {
+        "properties": {
+          "campus_id": {
+            "format": "uuid",
+            "title": "Campus Id",
+            "type": "string"
+          },
+          "feature_key": {
+            "maxLength": 80,
+            "title": "Feature Key",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "inherit"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campus_id",
+          "feature_key",
+          "mode",
+          "reason"
+        ],
+        "title": "CampusPolicyIn",
+        "type": "object"
+      },
       "CapacityIn": {
         "properties": {
           "capacity": {
@@ -10150,6 +10186,26 @@
           "reason"
         ],
         "title": "BlockIn",
+        "type": "object"
+      },
+      "aakshara__modules__platform__routes__CancelIn": {
+        "properties": {
+          "at_period_end": {
+            "default": true,
+            "title": "At Period End",
+            "type": "boolean"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "CancelIn",
         "type": "object"
       },
       "aakshara__modules__platform__routes__CreditIn": {
@@ -26117,6 +26173,26 @@
         ]
       }
     },
+    "/api/v1/institution/data-export": {
+      "get": {
+        "description": "Controlled export of the institution's own records (A-02.03.04, A-13.05.03). Core capability, so it\nstays available while the tenant is suspended or cancelled; row-level security scopes every query.",
+        "operationId": "data_export_api_v1_institution_data_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Data Export",
+        "tags": [
+          "institution"
+        ]
+      }
+    },
     "/api/v1/institution/entitlement-requests": {
       "post": {
         "description": "Institution admins can request, never grant (V4-04).",
@@ -26259,6 +26335,26 @@
           }
         },
         "summary": "Set Roles",
+        "tags": [
+          "institution"
+        ]
+      }
+    },
+    "/api/v1/institution/subscription": {
+      "get": {
+        "description": "The institution's own Manima subscription and Manima invoices (V4-05.05.03). Core: stays available\nwhile the tenant is in grace, suspended or cancelled so it can see and settle what it owes.",
+        "operationId": "my_subscription_api_v1_institution_subscription_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Subscription",
         "tags": [
           "institution"
         ]
@@ -31990,6 +32086,58 @@
         ]
       }
     },
+    "/api/v1/platform/tenants/{tenant_id}/campus-policies": {
+      "put": {
+        "description": "Campus policy narrows a tenant grant for one campus; it has no 'on' mode, so it can never widen (A-24.03.05).",
+        "operationId": "set_campus_policy_api_v1_platform_tenants__tenant_id__campus_policies_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampusPolicyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Campus Policy",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/api/v1/platform/tenants/{tenant_id}/entitlement-changes": {
       "post": {
         "operationId": "entitlement_commit_api_v1_platform_tenants__tenant_id__entitlement_changes_post",
@@ -32312,6 +32460,58 @@
           }
         },
         "summary": "Set Readiness",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/subscription/cancel": {
+      "post": {
+        "description": "Schedule cancellation (default: at period end). Issued invoices keep their numbers and stay payable;\nthe daily lifecycle job moves the subscription and tenant to cancelled when cancel_at passes.",
+        "operationId": "cancel_subscription_api_v1_platform_tenants__tenant_id__subscription_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__platform__routes__CancelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Subscription",
         "tags": [
           "platform"
         ]

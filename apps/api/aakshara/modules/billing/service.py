@@ -19,6 +19,8 @@ from .models import (
     SaasPayment,
 )
 
+GRACE_DAYS = 7  # default policy; a signed contract may set another (V4-05.02.06)
+
 
 def next_number(db: Session, series: str, prefix: str) -> str:
     seq = db.scalar(select(PlatformSequence).where(PlatformSequence.series == series).with_for_update())
@@ -46,7 +48,7 @@ def amount_for(pv: PlanVersion, quantity: int) -> int:
 
 
 def issue_invoice(db: Session, sub: Subscription, *, kind: str = "subscription", lines: list[tuple[str, int, int]] | None = None,
-                  tax_bps: int = 0) -> SaasInvoice:
+                  tax_bps: int = 0, at: datetime | None = None) -> SaasInvoice:
     pv = db.get(PlanVersion, sub.plan_version_id)
     if lines is None:
         lines = [(f"Subscription {sub.current_period_start:%d %b %Y} - {sub.current_period_end:%d %b %Y}",
@@ -56,7 +58,7 @@ def issue_invoice(db: Session, sub: Subscription, *, kind: str = "subscription",
     inv = SaasInvoice(number=next_number(db, "saas_invoice", "MAN-INV-"), tenant_id=sub.tenant_id, subscription_id=sub.id,
                       period_start=sub.current_period_start, period_end=sub.current_period_end, currency=pv.currency,
                       subtotal_minor=subtotal, tax_minor=tax, total_minor=subtotal + tax, status="issued",
-                      due_at=datetime.now(UTC) + timedelta(days=15), kind=kind)
+                      due_at=(at or datetime.now(UTC)) + timedelta(days=15), kind=kind)
     db.add(inv)
     db.flush()
     for d, q, u in lines:
@@ -152,7 +154,16 @@ def run_lifecycle(db: Session, now: datetime | None = None) -> dict:
         t = db.get(Tenant, sub.tenant_id)
         tz = lambda d: d.replace(tzinfo=d.tzinfo or UTC) if d else None  # noqa: E731
         if sub.status == "trial" and sub.trial_ends_at and tz(sub.trial_ends_at) <= now:
-            sub.status, sub.grace_ends_at = "grace", now + timedelta(days=7)
+            sub.status, sub.grace_ends_at = "grace", now + timedelta(days=GRACE_DAYS)
+            t.lifecycle = "grace"
+            t.config_version += 1
+            out["grace"] += 1
+        elif sub.status == "active" and db.scalar(
+                select(SaasInvoice.id).where(SaasInvoice.subscription_id == sub.id,
+                                             SaasInvoice.status.in_(("issued", "partially_paid")),
+                                             SaasInvoice.due_at <= now).limit(1)):
+            # Failed or missing recurring payment: an overdue invoice moves the customer to grace, never to paid.
+            sub.status, sub.grace_ends_at = "grace", now + timedelta(days=GRACE_DAYS)
             t.lifecycle = "grace"
             t.config_version += 1
             out["grace"] += 1
@@ -168,7 +179,7 @@ def run_lifecycle(db: Session, now: datetime | None = None) -> dict:
         if sub.status == "active" and tz(sub.current_period_end) <= now and not sub.cancel_at:
             length = tz(sub.current_period_end) - tz(sub.current_period_start)
             sub.current_period_start, sub.current_period_end = tz(sub.current_period_end), tz(sub.current_period_end) + length
-            issue_invoice(db, sub)
+            issue_invoice(db, sub, at=now)
             out["renewed"] += 1
         if sub.cancel_at and tz(sub.cancel_at) <= now and sub.status != "cancelled":
             sub.status = "cancelled"

@@ -5867,6 +5867,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institution/data-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data Export
+         * @description Controlled export of the institution's own records (A-02.03.04, A-13.05.03). Core capability, so it
+         *     stays available while the tenant is suspended or cancelled; row-level security scopes every query.
+         */
+        get: operations["data_export_api_v1_institution_data_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institution/entitlement-requests": {
         parameters: {
             query?: never;
@@ -5915,6 +5936,27 @@ export interface paths {
         get?: never;
         /** Set Roles */
         put: operations["set_roles_api_v1_institution_members__membership_id__roles_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institution/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Subscription
+         * @description The institution's own Manima subscription and Manima invoices (V4-05.05.03). Core: stays available
+         *     while the tenant is in grace, suspended or cancelled so it can see and settle what it owes.
+         */
+        get: operations["my_subscription_api_v1_institution_subscription_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8062,6 +8104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/tenants/{tenant_id}/campus-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Campus Policy
+         * @description Campus policy narrows a tenant grant for one campus; it has no 'on' mode, so it can never widen (A-24.03.05).
+         */
+        put: operations["set_campus_policy_api_v1_platform_tenants__tenant_id__campus_policies_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/tenants/{tenant_id}/entitlement-changes": {
         parameters: {
             query?: never;
@@ -8175,6 +8237,27 @@ export interface paths {
         /** Set Readiness */
         put: operations["set_readiness_api_v1_platform_tenants__tenant_id__provider_readiness_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_id}/subscription/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Subscription
+         * @description Schedule cancellation (default: at period end). Issued invoices keep their numbers and stay payable;
+         *     the daily lifecycle job moves the subscription and tenant to cancelled when cancel_at passes.
+         */
+        post: operations["cancel_subscription_api_v1_platform_tenants__tenant_id__subscription_cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9973,6 +10056,23 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** CampusPolicyIn */
+        CampusPolicyIn: {
+            /**
+             * Campus Id
+             * Format: uuid
+             */
+            campus_id: string;
+            /** Feature Key */
+            feature_key: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "inherit";
+            /** Reason */
+            reason: string;
         };
         /** CapacityIn */
         CapacityIn: {
@@ -13601,6 +13701,16 @@ export interface components {
             active: boolean;
             /** Feature Key */
             feature_key: string;
+            /** Reason */
+            reason: string;
+        };
+        /** CancelIn */
+        aakshara__modules__platform__routes__CancelIn: {
+            /**
+             * At Period End
+             * @default true
+             */
+            at_period_end: boolean;
             /** Reason */
             reason: string;
         };
@@ -25701,6 +25811,26 @@ export interface operations {
             };
         };
     };
+    data_export_api_v1_institution_data_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     request_entitlement_api_v1_institution_entitlement_requests_post: {
         parameters: {
             query?: never;
@@ -25818,6 +25948,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_subscription_api_v1_institution_subscription_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -30126,6 +30276,41 @@ export interface operations {
             };
         };
     };
+    set_campus_policy_api_v1_platform_tenants__tenant_id__campus_policies_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampusPolicyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     entitlement_commit_api_v1_platform_tenants__tenant_id__entitlement_changes_post: {
         parameters: {
             query?: never;
@@ -30336,6 +30521,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReadinessIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_subscription_api_v1_platform_tenants__tenant_id__subscription_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__platform__routes__CancelIn"];
             };
         };
         responses: {

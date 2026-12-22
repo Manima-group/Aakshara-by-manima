@@ -20,6 +20,7 @@ from ..billing.models import CrmLead, SaasInvoice, SaasPayment, SupportCase
 from ..entitlements import resolver
 from ..entitlements import service as ent
 from ..entitlements.models import (
+    CampusFeaturePolicy,
     EntitlementVersion,
     FeatureChangeRequest,
     Plan,
@@ -298,6 +299,39 @@ def emergency_block(body: BlockIn, ctx: Ctx = platform_access("platform.feature.
     return {"ok": True}
 
 
+class CampusPolicyIn(BaseModel):
+    campus_id: uuid.UUID
+    feature_key: str = Field(max_length=80)
+    mode: Literal["off", "inherit"]
+    reason: str = Field(min_length=5, max_length=500)
+
+
+@router.put("/tenants/{tenant_id}/campus-policies")
+def set_campus_policy(tenant_id: uuid.UUID, body: CampusPolicyIn, ctx: Ctx = platform_access("platform.feature.administer")):
+    """Campus policy narrows a tenant grant for one campus; it has no 'on' mode, so it can never widen (A-24.03.05)."""
+    t = _tenant(ctx, tenant_id)
+    if body.feature_key not in BY_KEY:
+        raise Unprocessable("Unknown feature", code="feature_unknown")
+    if BY_KEY[body.feature_key].core:
+        raise Unprocessable("Core capabilities cannot be narrowed", code="core_protected")
+    with as_tenant(ctx.db, t.id):
+        if ctx.db.scalar(select(Campus.id).where(Campus.id == body.campus_id, Campus.tenant_id == t.id)) is None:
+            raise NotFound("Campus not found")
+    pol = ctx.db.scalar(select(CampusFeaturePolicy).where(CampusFeaturePolicy.tenant_id == t.id,
+                                                         CampusFeaturePolicy.campus_id == body.campus_id,
+                                                         CampusFeaturePolicy.feature_key == body.feature_key))
+    before = pol.mode if pol else "inherit"
+    if body.mode == "off" and pol is None:
+        ctx.db.add(CampusFeaturePolicy(tenant_id=t.id, campus_id=body.campus_id, feature_key=body.feature_key, mode="off"))
+    elif body.mode == "inherit" and pol is not None:
+        ctx.db.delete(pol)
+    t.config_version += 1
+    resolver.invalidate(t.id)
+    ctx.audit("feature.campus_policy_changed", "campus", body.campus_id, before={body.feature_key: before},
+              after={body.feature_key: body.mode}, reason=body.reason, tenant_scoped=False)
+    return {"feature_key": body.feature_key, "campus_id": str(body.campus_id), "mode": body.mode}
+
+
 class ReadinessIn(BaseModel):
     provider: str = Field(pattern=r"^[a-z_]{2,40}$")
     adapter: str = Field(max_length=60)
@@ -415,6 +449,28 @@ def plan_change(tenant_id: uuid.UUID, body: PlanChangeIn, ctx: Ctx = platform_ac
     resolver.invalidate(t.id)
     ctx.audit("saas.plan_changed", "subscription", sub.id, after={"plan_version_id": str(pv.id), **out}, tenant_scoped=False)
     return out
+
+
+class CancelIn(BaseModel):
+    at_period_end: bool = True
+    reason: str = Field(min_length=5, max_length=500)
+
+
+@router.post("/tenants/{tenant_id}/subscription/cancel")
+def cancel_subscription(tenant_id: uuid.UUID, body: CancelIn, ctx: Ctx = platform_access("platform.billing.administer")):
+    """Schedule cancellation (default: at period end). Issued invoices keep their numbers and stay payable;
+    the daily lifecycle job moves the subscription and tenant to cancelled when cancel_at passes."""
+    t = _tenant(ctx, tenant_id)
+    sub = ctx.db.scalars(select(Subscription).where(Subscription.tenant_id == t.id).order_by(Subscription.created_at.desc())).first()
+    if sub is None:
+        raise NotFound("Subscription not found")
+    if sub.status == "cancelled":
+        raise Conflict("Subscription is already cancelled", code="already_cancelled")
+    before = {"status": sub.status, "cancel_at": sub.cancel_at.isoformat() if sub.cancel_at else None}
+    sub.cancel_at = sub.current_period_end if body.at_period_end else datetime.now(UTC)
+    ctx.audit("saas.subscription_cancel_scheduled", "subscription", sub.id, before=before,
+              after={"cancel_at": sub.cancel_at.isoformat()}, reason=body.reason, tenant_scoped=False)
+    return {"cancel_at": sub.cancel_at.isoformat(), "status": sub.status}
 
 
 @router.post("/billing/run-lifecycle")

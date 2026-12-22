@@ -15,6 +15,7 @@ from ...core.models import AuditEvent
 from ...core.outbox import emit
 from ...registry.features import BY_KEY
 from ...registry.permissions import PLATFORM_ROLES, TENANT_ROLES
+from ...security import ratelimit
 from ..entitlements.models import FeatureChangeRequest
 from ..identity.models import PasswordResetToken, User
 from .models import BrandingVersion, Campus, Membership, Tenant
@@ -189,3 +190,89 @@ def branding_publish(version_no: int, ctx: Ctx = access("documents.whitelabel", 
     t.branding = v.theme
     ctx.audit("branding.published", "branding_version", version_no, after=v.theme)
     return {"ok": True}
+
+
+# ---------------- Subscription (customer view) and controlled data export ----------------
+
+ISSUER = "Manima AI-Tech Solutions"
+
+
+@router.get("/subscription")
+def my_subscription(ctx: Ctx = access("saas.subscription", "tenancy.settings.read")):
+    """The institution's own Manima subscription and Manima invoices (V4-05.05.03). Core: stays available
+    while the tenant is in grace, suspended or cancelled so it can see and settle what it owes."""
+    from ..billing.models import SaasCreditNote, SaasInvoice, SaasInvoiceLine, SaasPayment
+    from ..entitlements.models import Plan, PlanVersion, Subscription
+
+    t = ctx.db.get(Tenant, ctx.tenant_id)
+    sub = ctx.db.scalars(select(Subscription).where(Subscription.tenant_id == ctx.tenant_id)
+                         .order_by(Subscription.created_at.desc())).first()
+    plan = None
+    if sub is not None:
+        pv = ctx.db.get(PlanVersion, sub.plan_version_id)
+        p = ctx.db.get(Plan, pv.plan_id) if pv else None
+        plan = {"code": p.code if p else None, "name": p.name if p else None, "version_no": pv.version_no if pv else None}
+    invoices = []
+    for inv in ctx.db.scalars(select(SaasInvoice).where(SaasInvoice.tenant_id == ctx.tenant_id)
+                              .order_by(SaasInvoice.created_at.desc()).limit(200)):
+        invoices.append({
+            "number": inv.number, "issuer": ISSUER, "kind": inv.kind, "status": inv.status, "currency": inv.currency,
+            "total_minor": inv.total_minor, "paid_minor": inv.paid_minor, "credited_minor": inv.credited_minor,
+            "outstanding_minor": inv.total_minor - inv.paid_minor - inv.credited_minor,
+            "due_at": inv.due_at.isoformat() if inv.due_at else None,
+            "lines": [{"description": ln.description, "quantity": ln.quantity, "amount_minor": ln.amount_minor}
+                      for ln in ctx.db.scalars(select(SaasInvoiceLine).where(SaasInvoiceLine.invoice_id == inv.id))],
+            "receipts": [{"number": pm.receipt_number, "amount_minor": pm.amount_minor, "status": pm.status}
+                         for pm in ctx.db.scalars(select(SaasPayment).where(SaasPayment.invoice_id == inv.id))],
+            "credit_notes": [{"number": cn.number, "amount_minor": cn.amount_minor}
+                             for cn in ctx.db.scalars(select(SaasCreditNote).where(SaasCreditNote.invoice_id == inv.id))],
+        })
+    return {"lifecycle": t.lifecycle, "plan": plan,
+            "subscription": None if sub is None else {
+                "status": sub.status, "period_start": sub.current_period_start.isoformat(),
+                "period_end": sub.current_period_end.isoformat(),
+                "trial_ends_at": sub.trial_ends_at.isoformat() if sub.trial_ends_at else None,
+                "grace_ends_at": sub.grace_ends_at.isoformat() if sub.grace_ends_at else None,
+                "scheduled_change_at": sub.scheduled_change_at.isoformat() if sub.scheduled_change_at else None,
+                "cancel_at": sub.cancel_at.isoformat() if sub.cancel_at else None},
+            "invoices": invoices}
+
+
+# Tables in the controlled export, in dependency order. Bearer secrets are left out.
+EXPORT_TABLES = ("campus", "student", "guardian", "guardian_student", "enrollment", "fee_invoice", "fee_invoice_line",
+                 "payment", "payment_allocation", "receipt", "saas_invoice")
+EXPORT_EXCLUDE = {"verification_token", "token_hash", "password_hash", "secret", "secret_ref"}
+EXPORT_ROW_CAP = 100_000
+
+
+@router.get("/data-export")
+def data_export(ctx: Ctx = access("core.export", "tenancy.data.export", rate=ratelimit.EXPENSIVE_TENANT)):
+    """Controlled export of the institution's own records (A-02.03.04, A-13.05.03). Core capability, so it
+    stays available while the tenant is suspended or cancelled; row-level security scopes every query."""
+    import csv
+    import io
+    import json
+    import zipfile
+
+    from fastapi.responses import Response
+    from sqlalchemy import text
+
+    buf = io.BytesIO()
+    manifest = {"tenant_id": str(ctx.tenant_id), "generated_at": datetime.now(UTC).isoformat(), "tables": {}}
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for table in EXPORT_TABLES:
+            res = ctx.db.execute(text(f'SELECT * FROM "{table}" ORDER BY created_at, id LIMIT :n'), {"n": EXPORT_ROW_CAP + 1})  # noqa: S608 (fixed table list)
+            cols = [c for c in res.keys() if c not in EXPORT_EXCLUDE]
+            rows = res.mappings().all()
+            out = io.StringIO()
+            w = csv.writer(out)
+            w.writerow(cols)
+            for r in rows[:EXPORT_ROW_CAP]:
+                w.writerow([json.dumps(v, default=str) if isinstance(v, dict | list) else ("" if v is None else v)
+                            for v in (r[c] for c in cols)])
+            zf.writestr(f"{table}.csv", out.getvalue())
+            manifest["tables"][table] = {"rows": min(len(rows), EXPORT_ROW_CAP), "truncated": len(rows) > EXPORT_ROW_CAP}
+        zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+    ctx.audit("tenant.data_exported", "tenant", ctx.tenant_id, after={"tables": manifest["tables"]})
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="institution-export.zip"', "Cache-Control": "no-store"})

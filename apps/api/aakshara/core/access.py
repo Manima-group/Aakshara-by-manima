@@ -182,12 +182,12 @@ def _check_csrf(request: Request, p: Principal) -> None:
 
 
 def _check_feature(db: Session, p: Principal | None, key: str, *, history: bool, live_provider: bool) -> None:
-    from ..modules.entitlements.resolver import resolve
+    from ..modules.entitlements.resolver import resolve_for_member
 
     if key not in BY_KEY:
         raise FeatureDenied("Unknown feature", code="feature_unknown")
     assert p and p.tenant_id
-    eff = resolve(db, p.tenant_id).get(key)
+    eff = resolve_for_member(db, p.tenant_id, p.campus_ids).get(key)
     if eff is None:
         raise FeatureDenied(code="feature_unknown")
     if eff.enabled:

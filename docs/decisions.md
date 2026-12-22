@@ -64,3 +64,20 @@ All V4 tenants are India-based, so "today" for attendance, gate passes, clinic d
 rollover is `aakshara.core.clock.institution_today()` (Asia/Kolkata), not the server's UTC date. Before this,
 between 18:30 and 24:00 UTC the gate and clinic day books showed the previous day. Reversible: when a tenant
 outside IST is onboarded, read the tenant's `timezone` instead of the constant.
+
+## D-CAMPUS-01 Campus policy applies to campus-scoped members (2026-12-22)
+
+A campus feature policy can only turn a tenant grant off for one campus (there is no "on" mode), and Manima sets
+it from the Control Centre (`PUT /platform/tenants/{id}/campus-policies`, audited). A member whose membership
+lists campuses gets a feature only if at least one of those campuses still has it; tenant-wide members (no
+campus list, such as the institution owner) keep the tenant result. Before this, the resolver supported campus
+narrowing but no request path used it. Reversible in `entitlements.resolver.resolve_for_member`.
+
+## D-SAAS-01 SaaS billing defaults (2026-12-22)
+
+Default grace after trial expiry or an overdue Manima invoice is 7 days (`billing.service.GRACE_DAYS`); a signed
+contract may set another value (V4-05.02.06, pending Manima). An overdue renewal invoice moves an active customer
+to grace, never to paid. Cancellation is scheduled for period end by default and issued invoices keep their numbers.
+Suspended and cancelled institutions keep core access: their own subscription and Manima invoices
+(`GET /institution/subscription`) and a controlled ZIP export of their records (`GET /institution/data-export`,
+new permission `tenancy.data.export`, audited). Reversible; no data impact.

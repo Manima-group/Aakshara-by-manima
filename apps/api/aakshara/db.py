@@ -118,6 +118,7 @@ def apply_context(
     db.info["tenant_id"] = tenant_id
     db.info["user_id"] = user_id
     db.info["platform"] = platform
+    db.info["campus_ids"] = list(campus_ids or [])
 
 
 @contextmanager
@@ -136,17 +137,20 @@ def scoped_session(
 
         @event.listens_for(db, "after_begin")
         def _reapply(session, transaction, connection):
-            # A commit inside a unit of work starts a new transaction; re-apply context to it.
+            # A commit inside a unit of work starts a new transaction, and SAVEPOINTs fire this hook too.
+            # Re-apply the session's CURRENT context (apply_context/as_tenant may have changed it), not the
+            # context the session was opened with: otherwise begin_nested() silently drops a platform scope.
+            info = session.info
             connection.execute(
                 text(
                     "SELECT set_config('app.tenant_id', :t, true), set_config('app.user_id', :u, true),"
                     " set_config('app.platform', :p, true), set_config('app.campus_ids', :c, true)"
                 ),
                 {
-                    "t": str(tenant_id) if tenant_id else "",
-                    "u": str(user_id) if user_id else "",
-                    "p": "on" if platform else "",
-                    "c": ",".join(str(c) for c in campus_ids or []),
+                    "t": str(info["tenant_id"]) if info.get("tenant_id") else "",
+                    "u": str(info["user_id"]) if info.get("user_id") else "",
+                    "p": "on" if info.get("platform") else "",
+                    "c": ",".join(str(c) for c in info.get("campus_ids") or []),
                 },
             )
 

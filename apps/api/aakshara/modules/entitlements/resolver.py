@@ -150,6 +150,16 @@ def resolve(db: Session, tenant_id: uuid.UUID, campus_id: uuid.UUID | None = Non
     return out
 
 
+def resolve_for_member(db: Session, tenant_id: uuid.UUID, campus_ids: list[uuid.UUID] | None) -> dict[str, Effective]:
+    """Effective features for one member (A-24.03.05, D-CAMPUS-01). A tenant-wide member (no campus list) gets
+    the tenant result. A campus-scoped member gets a feature only where at least one of their campuses still
+    has it, so a campus policy can narrow a tenant grant but never widen it."""
+    if not campus_ids:
+        return resolve(db, tenant_id)
+    per = [resolve(db, tenant_id, c) for c in campus_ids]
+    return {k: next((m[k] for m in per if m[k].enabled), per[0][k]) for k in per[0]}
+
+
 def invalidate(tenant_id: uuid.UUID | None = None) -> None:
     if tenant_id is None:
         _CACHE.clear()

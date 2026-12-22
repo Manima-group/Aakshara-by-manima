@@ -112,3 +112,22 @@ def test_audit_log_is_append_only():
     with pytest.raises(Exception):
         with scoped_session(tenant_id=t["school-a"]) as db:
             db.execute(text("DELETE FROM audit_event"))
+
+
+def test_context_set_mid_session_survives_savepoints():
+    """apply_context()/as_tenant() inside a session must hold across begin_nested(): the SaaS billing webhook
+    scopes itself to platform after opening and then settles the invoice inside a SAVEPOINT."""
+    from aakshara.core.tenant_switch import as_tenant
+    from aakshara.db import apply_context
+
+    t = _tenants()
+    with scoped_session() as db:
+        apply_context(db, platform=True)
+        with db.begin_nested():
+            assert db.execute(text("SELECT current_setting('app.platform', true)")).scalar() == "on"
+            assert db.execute(text("SELECT count(*) FROM tenant")).scalar() >= 3
+        with as_tenant(db, t["school-b"]):
+            with db.begin_nested():
+                rows = db.execute(text("SELECT DISTINCT tenant_id FROM campus")).scalars().all()
+                assert rows == [t["school-b"]]
+        assert db.execute(text("SELECT current_setting('app.tenant_id', true)")).scalar() == ""
