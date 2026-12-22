@@ -55,7 +55,8 @@ function Entitlements() {
                 <strong>{f.name}</strong> <code className="small muted">{k}</code><br />
                 <StatusBadge status={f.state} /> <span className="small muted">{humanize(f.reason)}{f.provider_state ? ` · provider ${humanize(f.provider_state)}` : ""}</span>
               </div>
-              {canRequest && (
+              {canRequest && f.state === "blocked_edition" && <span className="small muted">Not part of your edition</span>}
+              {canRequest && f.state !== "blocked_edition" && (
                 <button className="btn btn-ghost btn-sm" onClick={() => setReq({ key: k, name: f.name, mode: f.state === "enabled" ? "off" : "on" })}>
                   Request {f.state === "enabled" ? "removal" : "access"}
                 </button>

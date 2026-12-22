@@ -125,6 +125,10 @@ def request_entitlement(body: EntReqIn, ctx: Ctx = access(None, "tenancy.entitle
     if body.feature_key not in BY_KEY:
         raise Unprocessable("Unknown feature", code="feature_unknown")
     t = ctx.db.get(Tenant, ctx.tenant_id)
+    f = BY_KEY[body.feature_key]
+    if body.mode == "on" and f.edition not in ("both", t.edition):
+        raise Unprocessable(f"This feature is part of the {f.edition} edition and is not available to a {t.edition}.",
+                            code="edition_incompatible")
     req = FeatureChangeRequest(tenant_id=ctx.tenant_id, changes=[{"feature_key": body.feature_key, "mode": body.mode}],
                                expected_version=t.config_version, status="pending_approval", reason=body.reason,
                                requested_by=ctx.user_id, origin="tenant_request", sensitive=True)

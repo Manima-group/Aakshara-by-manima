@@ -87,3 +87,23 @@ def test_edition_compatibility(login):
     assert caps["features"]["academics.credits"]["state"] == "blocked_edition"
     c = login("principal@college-c.example")
     assert c.get("/api/v1/me/capabilities").json()["features"]["academics.credits"]["state"] == "enabled"
+
+
+def test_edition_guard_on_requests_and_grants(login):
+    s = login("owner@school-a.example")
+    r = s.post("/api/v1/institution/entitlement-requests",
+               json={"feature_key": "academics.credits", "mode": "on", "reason": "We want SGPA for class 11"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "edition_incompatible"
+
+
+def test_cross_edition_grant_needs_second_platform_approver(login):
+    p = login("operator@manima.example", portal="platform")
+    t = _tid(p, "school-b")
+    r = p.post(f"/api/v1/platform/tenants/{t['id']}/entitlement-changes/preview",
+               json={"changes": [{"feature_key": "academics.credits", "mode": "on"}], "expected_version": t["config_version"]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["impacts"]["edition_compatibility_grants"] == ["academics.credits"] and body["requires_second_approval"] is True
+    c = p.post(f"/api/v1/platform/tenants/{t['id']}/entitlement-changes",
+               json={"preview_id": body["preview_id"], "reason": "Pilot: credits for junior college wing"})
+    assert c.json()["status"] == "pending_approval"

@@ -73,6 +73,14 @@ def _apply_overrides(db: Session, tenant_id: uuid.UUID, changes: list[dict], *, 
     db.flush()
 
 
+def edition_crossing(tenant: Tenant, changes: list[dict]) -> list[str]:
+    """Features switched on for a tenant of the other edition (school <-> college). Allowed only as an explicit,
+    two-person platform compatibility grant (V4-18: 'hides college-only features unless compatibility explicitly
+    granted'); never through an institution's own request."""
+    return sorted(c["feature_key"] for c in changes
+                  if c.get("mode") == "on" and BY_KEY[c["feature_key"]].edition not in ("both", tenant.edition))
+
+
 def preview(db: Session, tenant_id: uuid.UUID, changes: list[dict], expected_version: int, actor: uuid.UUID | None,
             origin: str = "platform") -> FeatureChangeRequest:
     validate_changes(changes)
@@ -101,9 +109,11 @@ def preview(db: Session, tenant_id: uuid.UUID, changes: list[dict], expected_ver
                 res = probe(db, tenant_id)
                 if any(res.values()):
                     obligations[k] = res
+    crossing = edition_crossing(tenant, changes)
     sensitive = bool(obligations) or any(k.startswith(("finance.", "documents.receipts", "people.payroll")) for k in disabling) \
-        or len(changes) > 5
+        or len(changes) > 5 or bool(crossing)
     impacts = {"changed": changed, "blocked_by_dependency": blocked, "open_obligations": obligations,
+               "edition_compatibility_grants": crossing,
                "newly_hidden_dependents": sorted({d for k in disabling for d in dependents(k)} & set(after)),
                "note": "Disabling blocks new actions; records, audit, callbacks, refunds and exports are preserved."}
     req = FeatureChangeRequest(tenant_id=tenant_id, changes=changes, expected_version=expected_version, impacts=impacts,
@@ -135,6 +145,10 @@ def commit(db: Session, req_id: uuid.UUID, *, actor: uuid.UUID, reason: str, eff
     if approve and req.requested_by == actor:
         raise Forbidden("A different administrator must approve this change", code="self_approval_forbidden")
     tenant = db.get(Tenant, req.tenant_id, with_for_update=True)
+    if req.origin == "tenant_request" and edition_crossing(tenant, req.changes):
+        raise Unprocessable("This feature belongs to the other edition; an institution request cannot enable it. "
+                            "Use a platform compatibility grant instead.", code="edition_incompatible",
+                            details=edition_crossing(tenant, req.changes))
     if tenant.config_version != req.expected_version:
         raise Conflict("Configuration changed since preview", code="stale_version",
                        details={"current_version": tenant.config_version})

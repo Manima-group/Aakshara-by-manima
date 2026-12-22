@@ -31,3 +31,12 @@ V4-40 lists the decisions that need the owner. Reversible engineering assumption
 | A9 | Public names override the PDF spellings: "Aakshara Pathashala by Manima — School Management System", "Aakshara Kalashala by Manima — College Management System" | The person's instruction | UI copy |
 | A10 | Traceability adds a status `informative` for context rows (precedence, illustrations) | V4-36 statuses do not cover non-requirement text | `scripts/traceability/rules.py` |
 | A11 | Synthetic demo password and TOTP secret are documented in the README | Reproducible demo/e2e | Must be rotated or removed before any shared deployment |
+
+## D-EDITION-01 Edition boundary for school/college features (2026-12-22)
+
+College-only features (credits/SGPA, placements, OBE, research) are never enabled for a school through the
+institution's own request, and school-only features never for a college: the request is refused with
+`edition_incompatible`, and the Modules & features screen shows "Not part of your edition" instead of a request
+button. Manima can still make an explicit compatibility grant (spec V4-18 "unless compatibility explicitly granted"),
+but the platform preview lists it under `edition_compatibility_grants` and it always needs a second platform
+approver. Reversible: change `edition_crossing()` in `modules/entitlements/service.py`.
