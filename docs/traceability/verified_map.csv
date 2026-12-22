@@ -121,3 +121,11 @@ V4-15.01.05,full,test_parent_sees_only_own_child_bus;test_gps_requires_its_own_e
 V4-15.03.03,full,test_clinic_records_isolated_to_clinic_role,
 V4-15.02.04,partial,test_revoked_or_expired_pickup_never_accepted,revoked/expired refusal tested; offline gate fallback not built
 V4-23.02.07,full,test_kokila_refuses_forbidden_actions;test_kokila_prompt_injection_is_data_only,
+V4-07.02.03,full,test_rollover_preview_exception_approve_execute_rerun,
+V4-23.01.04,full,test_migration_mode_and_preferences_suppress;test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,
+V4-15.02.02,partial,test_revoked_or_expired_pickup_never_accepted,revocation and expiry tested; guardian-relationship cross-check not asserted
+V4-07.04.01,partial,test_leave_approval_flags_absences_without_overwriting,approvals and no-overwrite tested; supporting evidence not tested
+V4-07.01.05,partial,test_clearance_blocks_then_override_tc_and_readmit;test_college_graduation_clearance_includes_credits,"transfer, readmission and graduation keep history; gap year and deferral not tested"
+V4-16.01.04,full,test_borrowing_records_restricted_to_library_staff,
+V4-15.02.03,full,test_gate_staff_see_only_operational_details,
+V4-16.02.05,full,test_warden_cannot_open_unrelated_academic_or_finance_records,
