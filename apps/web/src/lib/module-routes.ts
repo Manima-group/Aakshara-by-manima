@@ -48,7 +48,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "fees", label: "Fees & invoices", group: "Finance", features: ["finance.fees"], permissions: ["finance.invoice.read"], workspace: true,
     endpoint: "/finance/invoices", columns: [c("number", "Invoice"), c("student_name", "Student"), c("admission_no", "Admission no."), c("total_minor", "Total", "money"), c("paid_minor", "Paid", "money"), c("due_minor", "Due", "money"), c("due_date", "Due date", "date"), c("status", "Status", "status")] },
   { slug: "cashier", label: "Cashier counter", group: "Finance", features: ["finance.offline"], permissions: ["finance.cashier.operate"], workspace: true,
-    endpoint: "/finance/shifts", columns: [c("opened_at", "Opened", "date"), c("status", "Status", "status"), c("expected_minor", "Expected", "money")] },
+    endpoint: "/finance/shifts", columns: [c("created_at", "Opened", "date"), c("status", "Status", "status"), c("expected_cash_minor", "Expected", "money")] },
   { slug: "payments", label: "Payments", group: "Finance", features: ["finance.fees"], permissions: ["finance.payment.read"], workspace: true,
     endpoint: "/finance/payments", columns: [c("reference", "Reference"), c("amount_minor", "Amount", "money"), c("mode", "Mode"), c("status", "Status", "status"), c("captured_at", "Date", "date")] },
   { slug: "refunds", label: "Refunds", group: "Finance", features: ["finance.refund"], permissions: ["finance.refund.read"], workspace: true,
