@@ -80,7 +80,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "inventory", label: "Inventory & procurement", group: "Campus", features: ["campus.inventory"], permissions: ["campus.inventory.read"], workspace: true,
     endpoint: "/campus/inventory/items", columns: [c("sku", "SKU"), c("name", "Item"), c("on_hand", "On hand")] },
   { slug: "facilities", label: "Facilities & maintenance", group: "Campus", features: ["campus.facilities", "campus.maintenance"], permissions: ["campus.facility.read", "campus.maintenance.read"], workspace: true,
-    endpoint: "/campus/facilities/resources", columns: [c("name", "Resource"), c("kind", "Type"), c("status", "Status", "status")] },
+    endpoint: "/campus/facilities/resources", columns: [c("name", "Resource"), c("kind", "Type"), c("capacity", "Capacity")] },
   { slug: "events", label: "Events & sports", group: "Campus", features: ["campus.events", "campus.sports"], permissions: ["campus.event.read"], workspace: true,
     endpoint: "/campus/events", columns: [c("title", "Event"), c("starts_at", "Starts", "date"), c("status", "Status", "status")] },
   { slug: "placements", label: "Placements", group: "Career", features: ["career.placements"], permissions: ["career.placement.read"], workspace: true, edition: "college",
