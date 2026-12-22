@@ -37,6 +37,9 @@ from .models import (
     InstallmentPlan,
     Invoice,
     InvoiceLine,
+    Journal,
+    JournalLine,
+    LedgerAccount,
     Mandate,
     ManualJournalRequest,
     Payment,
@@ -866,6 +869,17 @@ class BankMatchIn(BaseModel):
     allocations: list[AllocIn] | None = None
 
 
+@router.get("/bank-lines")
+def bank_lines(status: str | None = Query(default="suspense", max_length=20),
+               ctx: Ctx = access("finance.reconcile", "finance.reconcile.read", history=True)):
+    q = select(BankStatementLine).order_by(BankStatementLine.value_date.desc()).limit(200)
+    if status:
+        q = q.where(BankStatementLine.status == status)
+    return [{"id": str(b.id), "bank_ref": b.bank_ref, "amount_minor": b.amount_minor, "currency": b.currency,
+             "value_date": b.value_date.isoformat(), "narration": b.narration, "status": b.status,
+             "matched_payment_id": str(b.matched_payment_id) if b.matched_payment_id else None} for b in ctx.db.scalars(q)]
+
+
 @router.post("/bank-lines/{line_id}/match")
 def match_bank_line(line_id: str, body: BankMatchIn, ctx: Ctx = access("finance.reconcile", "finance.reconcile.administer",
                                                                         history=True)):
@@ -884,6 +898,52 @@ def match_bank_line(line_id: str, body: BankMatchIn, ctx: Ctx = access("finance.
 def trial_balance(period: str | None = Query(default=None, max_length=20),
                   ctx: Ctx = access("finance.ledger", "finance.ledger.read", history=True)):
     return ops.trial_balance(ctx.db, period)
+
+
+@router.get("/ledger/accounts")
+def ledger_accounts(ctx: Ctx = access("finance.ledger", "finance.ledger.read", history=True)):
+    return [{"code": a.code, "name": a.name, "kind": a.kind, "active": a.active}
+            for a in ctx.db.scalars(select(LedgerAccount).order_by(LedgerAccount.code))]
+
+
+@router.get("/ledger/journals")
+def ledger_journals(period: str | None = Query(default=None, max_length=20), account: str | None = Query(default=None, max_length=20),
+                    limit: int = Query(default=50, ge=1, le=200),
+                    ctx: Ctx = access("finance.ledger", "finance.ledger.read", history=True)):
+    """Most recent journals (newest first) with their lines and account names."""
+    q = select(Journal).order_by(Journal.created_at.desc()).limit(limit)
+    if period:
+        q = q.where(Journal.period == period)
+    if account:
+        q = q.where(Journal.id.in_(select(JournalLine.journal_id).where(JournalLine.account_code == account)))
+    js = list(ctx.db.scalars(q))
+    names = {a.code: a.name for a in ctx.db.scalars(select(LedgerAccount))}
+    lines: dict = {}
+    for ln in ctx.db.scalars(select(JournalLine).where(JournalLine.journal_id.in_([j.id for j in js]))) if js else []:
+        lines.setdefault(ln.journal_id, []).append({"account": ln.account_code, "name": names.get(ln.account_code, ln.account_code),
+                                                    "debit_minor": ln.debit_minor, "credit_minor": ln.credit_minor})
+    return [{"id": str(j.id), "ref": j.ref, "entry_date": j.entry_date.isoformat(), "period": j.period, "memo": j.memo,
+             "source_type": j.source_type, "reverses": str(j.reverses_journal_id) if j.reverses_journal_id else None,
+             "lines": lines.get(j.id, [])} for j in js]
+
+
+@router.get("/ledger/journal-requests")
+def journal_requests(status: str | None = Query(default=None, max_length=20),
+                     ctx: Ctx = access("finance.accounts", "finance.ledger.read", history=True)):
+    from ..identity.models import User
+    q = select(ManualJournalRequest).order_by(ManualJournalRequest.created_at.desc()).limit(100)
+    if status:
+        q = q.where(ManualJournalRequest.status == status)
+    rows = list(ctx.db.scalars(q))
+    users = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(
+        User.id.in_({m.created_by for m in rows} | {m.decided_by for m in rows if m.decided_by})))} if rows else {}
+    names = {a.code: a.name for a in ctx.db.scalars(select(LedgerAccount))}
+    can = ctx.principal.has("finance.ledger.approve")
+    return [{"id": str(m.id), "memo": m.memo, "status": m.status, "created_at": m.created_at.isoformat(),
+             "lines": [{**ln, "name": names.get(ln["account"], ln["account"])} for ln in m.lines],
+             "total_minor": sum(ln["debit_minor"] for ln in m.lines), "requested_by": users.get(m.created_by),
+             "decided_by": users.get(m.decided_by), "requested_by_me": m.created_by == ctx.user_id,
+             "can_approve": can and m.status == "requested" and m.created_by != ctx.user_id} for m in rows]
 
 
 class JournalLineIn(BaseModel):
@@ -925,6 +985,16 @@ def approve_journal(request_id: str, ctx: Ctx = access("finance.accounts", "fina
     return _snap(m, "id", "memo", "status", "journal_id")
 
 
+@router.post("/ledger/journal-requests/{request_id}/reject")
+def reject_journal(request_id: str, body: ReasonIn, ctx: Ctx = access("finance.accounts", "finance.ledger.approve")):
+    m = _get(ctx, ManualJournalRequest, request_id)
+    if m.status != "requested":
+        raise Conflict("Journal request already decided", code="invalid_state")
+    m.status, m.decided_by = "rejected", ctx.user_id
+    ctx.audit("finance.journal_rejected", "manual_journal_request", m.id, reason=clean_plain(body.reason))
+    return _snap(m, "id", "memo", "status")
+
+
 @router.get("/ledger/export/tally")
 def tally_export(period: str | None = Query(default=None, max_length=20),
                  ctx: Ctx = access("finance.accounts", "finance.ledger.export", history=True,
@@ -942,6 +1012,13 @@ def _period_out(p: FiscalPeriod) -> dict:
 @router.get("/periods")
 def list_periods(ctx: Ctx = access("finance.ledger", "finance.close.read", history=True)):
     return [_period_out(p) for p in ctx.db.scalars(select(FiscalPeriod).order_by(FiscalPeriod.start_date))]
+
+
+@router.get("/periods/{period_id}/checklist")
+def period_checklist(period_id: str, ctx: Ctx = access("finance.ledger", "finance.close.read", history=True)):
+    """What closing this period would record, without closing it."""
+    p = _get(ctx, FiscalPeriod, period_id)
+    return ops.close_checklist(ctx.db, p)
 
 
 class CloseIn(BaseModel):

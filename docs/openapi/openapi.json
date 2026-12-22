@@ -22806,6 +22806,55 @@
         ]
       }
     },
+    "/api/v1/finance/bank-lines": {
+      "get": {
+        "operationId": "bank_lines_api_v1_finance_bank_lines_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "suspense",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bank Lines",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/bank-lines/import": {
       "post": {
         "operationId": "import_bank_lines_api_v1_finance_bank_lines_import_post",
@@ -23883,6 +23932,25 @@
         ]
       }
     },
+    "/api/v1/finance/ledger/accounts": {
+      "get": {
+        "operationId": "ledger_accounts_api_v1_finance_ledger_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ledger Accounts",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/ledger/export/tally": {
       "get": {
         "operationId": "tally_export_api_v1_finance_ledger_export_tally_get",
@@ -23932,6 +24000,52 @@
       }
     },
     "/api/v1/finance/ledger/journal-requests": {
+      "get": {
+        "operationId": "journal_requests_api_v1_finance_ledger_journal_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Journal Requests",
+        "tags": [
+          "finance"
+        ]
+      },
       "post": {
         "operationId": "request_journal_api_v1_finance_ledger_journal_requests_post",
         "requestBody": {
@@ -24005,6 +24119,134 @@
           }
         },
         "summary": "Approve Journal",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/ledger/journal-requests/{request_id}/reject": {
+      "post": {
+        "operationId": "reject_journal_api_v1_finance_ledger_journal_requests__request_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Journal",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/ledger/journals": {
+      "get": {
+        "description": "Most recent journals (newest first) with their lines and account names.",
+        "operationId": "ledger_journals_api_v1_finance_ledger_journals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ledger Journals",
         "tags": [
           "finance"
         ]
@@ -24477,6 +24719,47 @@
           }
         },
         "summary": "List Periods",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/periods/{period_id}/checklist": {
+      "get": {
+        "description": "What closing this period would record, without closing it.",
+        "operationId": "period_checklist_api_v1_finance_periods__period_id__checklist_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Period Checklist",
         "tags": [
           "finance"
         ]

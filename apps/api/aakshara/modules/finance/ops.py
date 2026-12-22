@@ -750,13 +750,17 @@ def tally_csv(db: Session, period: str | None = None) -> str:
     return buf.getvalue()
 
 
-def close_period(db: Session, p: FiscalPeriod, actor, lock: bool = False) -> FiscalPeriod:
+def close_checklist(db: Session, p: FiscalPeriod) -> dict:
     pending = db.scalar(select(func.count()).select_from(Payment).where(Payment.status == "pending_clearance",
                                                                         Payment.created_at <= datetime.combine(p.end_date, datetime.max.time(), UTC)))
     suspense = db.scalar(select(func.count()).select_from(BankStatementLine).where(BankStatementLine.status == "suspense",
                                                                                    BankStatementLine.value_date <= p.end_date))
-    p.checklist = {"pending_cheques": int(pending or 0), "unmatched_bank_lines": int(suspense or 0),
-                   "trial_balance_balanced": trial_balance(db, p.code)["balanced"]}
+    return {"pending_cheques": int(pending or 0), "unmatched_bank_lines": int(suspense or 0),
+            "trial_balance_balanced": trial_balance(db, p.code)["balanced"]}
+
+
+def close_period(db: Session, p: FiscalPeriod, actor, lock: bool = False) -> FiscalPeriod:
+    p.checklist = close_checklist(db, p)
     p.status, p.closed_by, p.reopen_until = ("locked" if lock else "closed"), actor, None
     return p
 

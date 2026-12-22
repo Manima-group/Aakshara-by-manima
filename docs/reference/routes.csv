@@ -311,6 +311,7 @@ POST,/api/v1/exams/vault/questions,tenant,exams.vault,exams.vault.author,
 GET,/api/v1/exams/vault/questions/{qid},tenant,exams.vault,exams.vault.author,
 POST,/api/v1/exams/vault/questions/{qid}/review,tenant,exams.vault,exams.vault.review,
 GET,/api/v1/files/blob,public,short-lived signed download token,,
+GET,/api/v1/finance/bank-lines,tenant,finance.reconcile,finance.reconcile.read,yes
 POST,/api/v1/finance/bank-lines/import,tenant,finance.reconcile,finance.reconcile.administer,yes
 POST,/api/v1/finance/bank-lines/{line_id}/match,tenant,finance.reconcile,finance.reconcile.administer,yes
 POST,/api/v1/finance/chargebacks/{chargeback_id}/resolve,tenant,finance.refund,finance.payment.reverse,yes
@@ -337,9 +338,13 @@ GET,/api/v1/finance/invoices,tenant,finance.fees,finance.invoice.read,yes
 POST,/api/v1/finance/invoices,tenant,finance.fees,finance.invoice.create,
 GET,/api/v1/finance/invoices/{invoice_id},tenant,finance.fees,finance.invoice.read,yes
 POST,/api/v1/finance/late-fees/apply,tenant,finance.fees,finance.invoice.create,
+GET,/api/v1/finance/ledger/accounts,tenant,finance.ledger,finance.ledger.read,yes
 GET,/api/v1/finance/ledger/export/tally,tenant,finance.accounts,finance.ledger.export,yes
+GET,/api/v1/finance/ledger/journal-requests,tenant,finance.accounts,finance.ledger.read,yes
 POST,/api/v1/finance/ledger/journal-requests,tenant,finance.accounts,finance.ledger.post,
 POST,/api/v1/finance/ledger/journal-requests/{request_id}/approve,tenant,finance.accounts,finance.ledger.approve,
+POST,/api/v1/finance/ledger/journal-requests/{request_id}/reject,tenant,finance.accounts,finance.ledger.approve,
+GET,/api/v1/finance/ledger/journals,tenant,finance.ledger,finance.ledger.read,yes
 GET,/api/v1/finance/ledger/trial-balance,tenant,finance.ledger,finance.ledger.read,yes
 POST,/api/v1/finance/orders,tenant,finance.pay,finance.order.create,
 GET,/api/v1/finance/orders/{order_id},tenant,finance.pay,finance.payment.read,yes
@@ -350,6 +355,7 @@ POST,/api/v1/finance/payments/{payment_id}/bounce-cheque,tenant,finance.offline,
 POST,/api/v1/finance/payments/{payment_id}/chargebacks,tenant,finance.refund,finance.payment.reverse,yes
 POST,/api/v1/finance/payments/{payment_id}/clear-cheque,tenant,finance.offline,finance.payment.approve,yes
 GET,/api/v1/finance/periods,tenant,finance.ledger,finance.close.read,yes
+GET,/api/v1/finance/periods/{period_id}/checklist,tenant,finance.ledger,finance.close.read,yes
 POST,/api/v1/finance/periods/{period_id}/close,tenant,finance.ledger,finance.close.administer,yes
 POST,/api/v1/finance/periods/{period_id}/reopen,tenant,finance.ledger,finance.close.reopen,yes
 POST,/api/v1/finance/quotations,tenant,finance.fees,finance.invoice.create,
