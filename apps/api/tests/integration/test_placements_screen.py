@@ -33,3 +33,4 @@ def test_placement_officer_and_student_views(login):
     assert po.post(f"{C}/drives/{did}/status", json={"status": "closed"}).json()["status"] == "closed"
     assert st.post(f"{C}/drives/{did}/status", json={"status": "open"}).status_code == 403
     assert po.get(f"{C}/me").status_code == 403
+    assert st.post(f"{C}/profile-consent/revoke").json()["revoked"] is True  # leave the shared student as other tests expect

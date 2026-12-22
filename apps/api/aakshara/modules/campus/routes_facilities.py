@@ -2,17 +2,18 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from ...core.access import Ctx, access
-from ...core.errors import Conflict, NotFound, Unprocessable
+from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.outbox import emit
-from ...core.scope import campus_allowed, get_student
+from ...core.scope import campus_allowed, get_student, student_scope
 from ...core.text import clean_plain
 from .common import aware, get_or_404, insert_or_conflict, now
 from .models import (
@@ -114,6 +115,18 @@ class VerifyIn(BaseModel):
     verified: bool
 
 
+def _names(ctx: Ctx, ids) -> dict:
+    from ..identity.models import User
+    ids = {i for i in ids if i}
+    return {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+
+
+def _ist_day(d: date | None) -> tuple[datetime, datetime]:
+    tz = ZoneInfo("Asia/Kolkata")  # institution day (all tenants are India-based in V4)
+    start = datetime.combine(d or datetime.now(tz).date(), datetime.min.time(), tzinfo=tz)
+    return start, start + timedelta(days=1)
+
+
 # ---------------- Facilities ----------------
 
 @router.post("/facilities/resources", status_code=201)
@@ -159,6 +172,25 @@ def book(body: BookingIn, ctx: Ctx = access("campus.facilities", "campus.facilit
     return {"id": str(b.id), "status": b.status}
 
 
+@router.get("/facilities/bookings")
+def list_bookings(on_date: date | None = None, resource_id: uuid.UUID | None = None,
+                  ctx: Ctx = access("campus.facilities", "campus.facility.read")):
+    """Confirmed bookings on one institution day (default today), with resource and booker names."""
+    start, end = _ist_day(on_date)
+    q = (select(FacilityBooking, FacilityResource).join(FacilityResource, FacilityResource.id == FacilityBooking.resource_id)
+         .where(FacilityBooking.status == "confirmed", FacilityBooking.starts_at < end, FacilityBooking.ends_at > start)
+         .order_by(FacilityBooking.starts_at))
+    if resource_id:
+        q = q.where(FacilityBooking.resource_id == resource_id)
+    rows = [(b, r) for b, r in ctx.db.execute(q).all() if not r.campus_id or campus_allowed(ctx, r.campus_id)]
+    names = _names(ctx, [b.created_by for b, _ in rows])
+    admin = "campus.facility.administer" in ctx.principal.permissions
+    return [{"id": str(b.id), "resource_id": str(r.id), "resource": r.name, "starts_at": b.starts_at.isoformat(),
+             "ends_at": b.ends_at.isoformat(), "purpose": b.purpose, "attendees": b.attendees,
+             "booked_by": names.get(b.created_by), "mine": b.created_by == ctx.user_id,
+             "can_cancel": admin or b.created_by == ctx.user_id} for b, r in rows]
+
+
 @router.post("/facilities/bookings/{booking_id}/cancel")
 def cancel_booking(booking_id: uuid.UUID, ctx: Ctx = access("campus.facilities", "campus.facility.book")):
     b = get_or_404(ctx, FacilityBooking, booking_id, "Booking")
@@ -192,14 +224,35 @@ def raise_ticket(body: TicketIn, ctx: Ctx = access("campus.maintenance", "campus
 def list_tickets(ctx: Ctx = access("campus.maintenance", "campus.maintenance.read")):
     stmt = select(MaintenanceTicket).order_by(MaintenanceTicket.sla_due_at)
     if "campus.maintenance.administer" not in ctx.principal.permissions:
-        stmt = stmt.where(MaintenanceTicket.created_by == ctx.user_id)
-    return [_ticket_out(t) for t in ctx.db.scalars(stmt)]
+        stmt = stmt.where(or_(MaintenanceTicket.created_by == ctx.user_id, MaintenanceTicket.assigned_to == ctx.user_id))
+    rows = [t for t in ctx.db.scalars(stmt) if not t.campus_id or campus_allowed(ctx, t.campus_id)]
+    names = _names(ctx, [t.created_by for t in rows] + [t.assigned_to for t in rows])
+    return [{**_ticket_out(t), "location": t.location, "description": t.description, "created_at": t.created_at.isoformat(),
+             "raised_by": names.get(t.created_by), "assignee": names.get(t.assigned_to),
+             "assigned_to": str(t.assigned_to) if t.assigned_to else None, "mine": t.created_by == ctx.user_id}
+            for t in rows]
+
+
+@router.get("/maintenance/assignees")
+def maintenance_assignees(ctx: Ctx = access("campus.maintenance", "campus.maintenance.administer")):
+    """Active staff (no guardians or students) a maintenance job can be given to."""
+    from ..identity.models import User
+    from ..tenancy.models import Membership
+    rows = ctx.db.execute(select(Membership, User).join(User, User.id == Membership.user_id)
+                          .where(Membership.status == "active").order_by(User.full_name)).all()
+    return [{"user_id": str(u.id), "name": u.full_name} for m, u in rows if set(m.roles or []) - {"guardian", "student"}]
 
 
 @router.post("/maintenance/tickets/{ticket_id}")
 def update_ticket(ticket_id: uuid.UUID, body: TicketUpdateIn,
-                  ctx: Ctx = access("campus.maintenance", "campus.maintenance.administer")):
+                  ctx: Ctx = access("campus.maintenance", "campus.maintenance.read")):
+    """Administrators route and close jobs; the person a job is assigned to may start it and mark it resolved."""
     t = get_or_404(ctx, MaintenanceTicket, ticket_id, "Ticket")
+    if "campus.maintenance.administer" not in ctx.principal.permissions:
+        if t.assigned_to != ctx.user_id:
+            raise NotFound("Ticket not found")
+        if body.status not in ("in_progress", "resolved") or body.assigned_to:
+            raise Forbidden("Only an administrator can reassign or close a job", code="permission_denied")
     before = t.status
     t.status = body.status
     if body.assigned_to:
@@ -243,8 +296,21 @@ def list_events(ctx: Ctx = access("campus.events", "campus.event.read")):
         taken = ctx.db.scalar(select(func.count()).select_from(EventRegistration).where(
             EventRegistration.event_id == e.id, EventRegistration.status == "registered"))
         out.append({"id": str(e.id), "title": e.title, "starts_at": e.starts_at.isoformat(), "status": e.status,
-                    "fee_minor": e.fee_minor, "seats_left": max(0, e.capacity - taken)})
+                    "fee_minor": e.fee_minor, "seats_left": max(0, e.capacity - taken), "capacity": e.capacity,
+                    "registered": taken, "requires_permission": e.requires_permission})
     return out
+
+
+@router.get("/events/{event_id}/registrations")
+def event_registrations(event_id: uuid.UUID, ctx: Ctx = access("campus.events", "campus.event.read")):
+    """Who is registered. Staff see everyone they may see; a guardian or student sees only their own children/self."""
+    from ..students.models import Student
+    e = get_or_404(ctx, CampusEvent, event_id, "Event")
+    rows = ctx.db.execute(select(EventRegistration, Student).join(Student, Student.id == EventRegistration.student_id)
+                          .where(EventRegistration.event_id == e.id, EventRegistration.student_id.in_(student_scope(ctx)))
+                          .order_by(Student.first_name)).all()
+    return [{"id": str(r.id), "student_id": str(s.id), "student": s.full_name, "admission_no": s.admission_no,
+             "status": r.status, "paid_minor": r.paid_minor} for r, s in rows]
 
 
 @router.post("/events/{event_id}/registrations", status_code=201)
@@ -326,6 +392,17 @@ def award_points(club_id: uuid.UUID, body: PointsIn, ctx: Ctx = access("campus.s
     c.points += body.points
     ctx.audit("club.points", "club", c.id, after={"delta": body.points, "total": c.points}, reason=body.reason)
     return {"id": str(c.id), "points": c.points}
+
+
+@router.get("/clubs/{club_id}/members")
+def club_members(club_id: uuid.UUID, ctx: Ctx = access("campus.sports", "campus.event.read")):
+    from ..students.models import Student
+    c = get_or_404(ctx, Club, club_id, "Club")
+    rows = ctx.db.execute(select(ClubMember, Student).join(Student, Student.id == ClubMember.student_id)
+                          .where(ClubMember.club_id == c.id, ClubMember.student_id.in_(student_scope(ctx)))
+                          .order_by(Student.first_name)).all()
+    return [{"student_id": str(s.id), "student": s.full_name, "admission_no": s.admission_no, "role": m.role}
+            for m, s in rows]
 
 
 @router.get("/clubs")

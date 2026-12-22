@@ -155,6 +155,16 @@ def adjust(item_id: uuid.UUID, body: AdjustIn, ctx: Ctx = access(INV, "campus.in
     return {"id": str(item.id), "stock_qty": item.stock_qty}
 
 
+@router.get("/inventory/items/{item_id}/movements")
+def item_movements(item_id: uuid.UUID, ctx: Ctx = access(INV, "campus.inventory.read")):
+    """Stock ledger for one item, newest first."""
+    get_or_404(ctx, InventoryItem, item_id, "Item")
+    rows = ctx.db.scalars(select(StockMovement).where(StockMovement.item_id == item_id)
+                          .order_by(StockMovement.created_at.desc()).limit(200))
+    return [{"qty": m.qty, "kind": m.kind, "reason": m.reason, "ref_type": m.ref_type, "at": m.created_at.isoformat()}
+            for m in rows]
+
+
 @router.get("/inventory/reorder")
 def reorder(ctx: Ctx = access(INV, "campus.inventory.read")):
     rows = ctx.db.scalars(select(InventoryItem).where(InventoryItem.stock_qty <= InventoryItem.reorder_level))
@@ -224,6 +234,90 @@ def add_vendor(body: VendorIn, ctx: Ctx = access(PROC, "campus.procurement.appro
     ctx.db.flush()
     ctx.audit("procurement.vendor.created", "vendor", v.id)
     return {"id": str(v.id)}
+
+
+@router.get("/procurement/vendors")
+def list_vendors(ctx: Ctx = access(PROC, "campus.procurement.read")):
+    return [{"id": str(v.id), "name": v.name, "gstin": v.gstin, "bank_account_last4": v.bank_account_last4, "status": v.status}
+            for v in ctx.db.scalars(select(Vendor).order_by(Vendor.name))]
+
+
+def _item_names(ctx: Ctx) -> dict[str, dict]:
+    return {str(i.id): {"code": i.code, "name": i.name, "unit": i.unit} for i in ctx.db.scalars(select(InventoryItem))}
+
+
+def _user_names(ctx: Ctx, ids) -> dict:
+    from ..identity.models import User
+    ids = {i for i in ids if i}
+    return {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+
+
+def _named_lines(lines: list, items: dict) -> list:
+    return [{**ln, **items.get(ln["item_id"], {"code": "?", "name": "Unknown item", "unit": ""})} for ln in lines]
+
+
+@router.get("/procurement/requests")
+def list_prs(status: str | None = None, ctx: Ctx = access(PROC, "campus.procurement.read")):
+    """Purchase requests with item names, quotations (vendor, amount) and the order raised from them."""
+    q = select(PurchaseRequest).order_by(PurchaseRequest.created_at.desc()).limit(200)
+    if status:
+        q = q.where(PurchaseRequest.status == status)
+    prs = list(ctx.db.scalars(q))
+    items = _item_names(ctx)
+    vendors = {v.id: v.name for v in ctx.db.scalars(select(Vendor))}
+    ids = [p.id for p in prs]
+    quotes: dict = {}
+    for qt in ctx.db.scalars(select(Quotation).where(Quotation.request_id.in_(ids)).order_by(Quotation.amount_minor)) if ids else []:
+        quotes.setdefault(qt.request_id, []).append({"id": str(qt.id), "vendor": vendors.get(qt.vendor_id),
+                                                     "amount_minor": qt.amount_minor, "lines": _named_lines(qt.lines, items)})
+    pos = {po.request_id: {"id": str(po.id), "number": po.number, "status": po.status}
+           for po in ctx.db.scalars(select(PurchaseOrder).where(PurchaseOrder.request_id.in_(ids)))} if ids else {}
+    names = _user_names(ctx, [p.created_by for p in prs])
+    can_approve = ctx.principal.has("campus.procurement.approve")
+    return [{"id": str(p.id), "title": p.title, "status": p.status, "estimate_minor": p.estimate_minor,
+             "lines": _named_lines(p.lines, items), "quotations": quotes.get(p.id, []), "order": pos.get(p.id),
+             "requested_by": names.get(p.created_by), "requested_by_me": p.created_by == ctx.user_id,
+             "can_approve": can_approve and p.status == "submitted" and p.created_by != ctx.user_id,
+             "created_at": p.created_at.isoformat()} for p in prs]
+
+
+class RejectIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+@router.post("/procurement/requests/{pr_id}/reject")
+def reject_pr(pr_id: uuid.UUID, body: RejectIn, ctx: Ctx = access(PROC, "campus.procurement.approve")):
+    pr = get_or_404(ctx, PurchaseRequest, pr_id, "Purchase request", lock=True)
+    if pr.status not in ("submitted", "approved"):
+        raise Conflict("Request is not open", code="invalid_state")
+    pr.status, pr.approved_by = "rejected", ctx.user_id
+    ctx.audit("procurement.pr.rejected", "purchase_request", pr.id, reason=clean_plain(body.reason))
+    return {"id": str(pr.id), "status": pr.status}
+
+
+@router.get("/procurement/orders")
+def list_pos(ctx: Ctx = access(PROC, "campus.procurement.read")):
+    """Purchase orders with vendor, ordered vs received per item, and supplier bills."""
+    pos = list(ctx.db.scalars(select(PurchaseOrder).order_by(PurchaseOrder.created_at.desc()).limit(200)))
+    items = _item_names(ctx)
+    vendors = {v.id: v.name for v in ctx.db.scalars(select(Vendor))}
+    ids = [p.id for p in pos]
+    bills: dict = {}
+    for b in ctx.db.scalars(select(SupplierBill).where(SupplierBill.po_id.in_(ids)).order_by(SupplierBill.created_at)) if ids else []:
+        bills.setdefault(b.po_id, []).append(b)
+    names = _user_names(ctx, [b.created_by for bs in bills.values() for b in bs])
+    can_approve = ctx.principal.has("campus.procurement.approve")
+    out = []
+    for p in pos:
+        got = _received(ctx, p.id)
+        lines = [{**ln, "received": got.get(uuid.UUID(ln["item_id"]), 0)} for ln in _named_lines(p.lines, items)]
+        out.append({"id": str(p.id), "number": p.number, "vendor": vendors.get(p.vendor_id), "status": p.status,
+                    "amount_minor": p.amount_minor, "lines": lines, "created_at": p.created_at.isoformat(),
+                    "bills": [{"id": str(b.id), "bill_no": b.bill_no, "amount_minor": b.amount_minor,
+                               "match_status": b.match_status, "status": b.status, "recorded_by": names.get(b.created_by),
+                               "can_approve": can_approve and b.status == "pending" and b.match_status == "matched"
+                               and b.created_by != ctx.user_id} for b in bills.get(p.id, [])]})
+    return out
 
 
 @router.post("/procurement/requests", status_code=201)

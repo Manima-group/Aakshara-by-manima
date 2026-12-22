@@ -81,7 +81,7 @@ campus.maintenance.read,,,Y,Y,,,,,Y,,,,,,Y,,,,,,,,,,,,Y,,,,,,
 campus.procurement.approve,,,,Y,,,,,,,,,,,Y,,,,,,,,,,,,,,,,,,
 campus.procurement.read,,,Y,Y,,,,,,,,,,,Y,,,,,,,,,,,,Y,,,Y,,,
 campus.procurement.receive,,,,Y,,,,,,,,,,,Y,,,,,,,,,,,,,,,Y,,,
-campus.procurement.request,,,,Y,,,,,,,,,,,Y,,,,,,,,,,,,,,,,,,
+campus.procurement.request,,,,Y,,,,,,,,,,,Y,,,,,,,,,,,,,,,Y,,,
 campus.transport.administer,,,,Y,,,,,,,,,,,Y,,,,,,,,,,,,,,,,,,Y
 campus.transport.operate,,,,Y,,,,,,,,,,,Y,,,,,,,,,,,,,,,,,,Y
 campus.transport.read,,,Y,Y,,,,,,,Y,,,,Y,,,,,,,,,,,,Y,,,,,,Y

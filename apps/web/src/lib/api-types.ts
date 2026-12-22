@@ -1787,7 +1787,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Club Members */
+        get: operations["club_members_api_v1_campus_clubs__club_id__members_get"];
         put?: never;
         /** Add Member */
         post: operations["add_member_api_v1_campus_clubs__club_id__members_post"];
@@ -1856,7 +1857,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Event Registrations
+         * @description Who is registered. Staff see everyone they may see; a guardian or student sees only their own children/self.
+         */
+        get: operations["event_registrations_api_v1_campus_events__event_id__registrations_get"];
         put?: never;
         /** Register */
         post: operations["register_api_v1_campus_events__event_id__registrations_post"];
@@ -1873,7 +1878,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Bookings
+         * @description Confirmed bookings on one institution day (default today), with resource and booker names.
+         */
+        get: operations["list_bookings_api_v1_campus_facilities_bookings_get"];
         put?: never;
         /** Book */
         post: operations["book_api_v1_campus_facilities_bookings_post"];
@@ -2284,7 +2293,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Item Movements
+         * @description Stock ledger for one item, newest first.
+         */
+        get: operations["item_movements_api_v1_campus_inventory_items__item_id__movements_get"];
         put?: never;
         /** Adjust */
         post: operations["adjust_api_v1_campus_inventory_items__item_id__movements_post"];
@@ -2521,6 +2534,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/maintenance/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Maintenance Assignees
+         * @description Active staff (no guardians or students) a maintenance job can be given to.
+         */
+        get: operations["maintenance_assignees_api_v1_campus_maintenance_assignees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/maintenance/escalate": {
         parameters: {
             query?: never;
@@ -2568,7 +2601,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Update Ticket */
+        /**
+         * Update Ticket
+         * @description Administrators route and close jobs; the person a job is assigned to may start it and mark it resolved.
+         */
         post: operations["update_ticket_api_v1_campus_maintenance_tickets__ticket_id__post"];
         delete?: never;
         options?: never;
@@ -2587,6 +2623,26 @@ export interface paths {
         put?: never;
         /** Approve Bill */
         post: operations["approve_bill_api_v1_campus_procurement_bills__bill_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/procurement/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pos
+         * @description Purchase orders with vendor, ordered vs received per item, and supplier bills.
+         */
+        get: operations["list_pos_api_v1_campus_procurement_orders_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2637,7 +2693,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Prs
+         * @description Purchase requests with item names, quotations (vendor, amount) and the order raised from them.
+         */
+        get: operations["list_prs_api_v1_campus_procurement_requests_get"];
         put?: never;
         /** Create Pr */
         post: operations["create_pr_api_v1_campus_procurement_requests_post"];
@@ -2698,7 +2758,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/campus/procurement/vendors": {
+    "/api/v1/campus/procurement/requests/{pr_id}/reject": {
         parameters: {
             query?: never;
             header?: never;
@@ -2706,6 +2766,24 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        /** Reject Pr */
+        post: operations["reject_pr_api_v1_campus_procurement_requests__pr_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/procurement/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Vendors */
+        get: operations["list_vendors_api_v1_campus_procurement_vendors_get"];
         put?: never;
         /** Add Vendor */
         post: operations["add_vendor_api_v1_campus_procurement_vendors_post"];
@@ -11391,6 +11469,11 @@ export interface components {
              */
             student_id: string;
         };
+        /** RejectIn */
+        RejectIn: {
+            /** Reason */
+            reason: string;
+        };
         /** ReleaseIn */
         ReleaseIn: {
             /**
@@ -16936,6 +17019,37 @@ export interface operations {
             };
         };
     };
+    club_members_api_v1_campus_clubs__club_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                club_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_member_api_v1_campus_clubs__club_id__members_post: {
         parameters: {
             query?: never;
@@ -17094,6 +17208,37 @@ export interface operations {
             };
         };
     };
+    event_registrations_api_v1_campus_events__event_id__registrations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_api_v1_campus_events__event_id__registrations_post: {
         parameters: {
             query?: never;
@@ -17111,6 +17256,38 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bookings_api_v1_campus_facilities_bookings_get: {
+        parameters: {
+            query?: {
+                on_date?: string | null;
+                resource_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17974,6 +18151,37 @@ export interface operations {
             };
         };
     };
+    item_movements_api_v1_campus_inventory_items__item_id__movements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     adjust_api_v1_campus_inventory_items__item_id__movements_post: {
         parameters: {
             query?: never;
@@ -18482,6 +18690,26 @@ export interface operations {
             };
         };
     };
+    maintenance_assignees_api_v1_campus_maintenance_assignees_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     escalate_api_v1_campus_maintenance_escalate_post: {
         parameters: {
             query?: never;
@@ -18621,6 +18849,26 @@ export interface operations {
             };
         };
     };
+    list_pos_api_v1_campus_procurement_orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     record_bill_api_v1_campus_procurement_orders__po_id__bills_post: {
         parameters: {
             query?: never;
@@ -18673,6 +18921,37 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_prs_api_v1_campus_procurement_requests_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18821,6 +19100,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_pr_api_v1_campus_procurement_requests__pr_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pr_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_vendors_api_v1_campus_procurement_vendors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

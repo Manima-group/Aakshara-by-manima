@@ -214,7 +214,7 @@ TENANT_ROLES: dict[str, list[str]] = {
     "librarian": ["campus.library.*", "students.student.read"],
     "hostel_warden": ["campus.hostel.*", "students.student.read"],
     "store_manager": ["campus.inventory.*", "campus.canteen.*", "campus.procurement.receive",
-                      "campus.procurement.read"],
+                      "campus.procurement.read", "campus.procurement.request"],
     "placement_officer": ["career.placement.*", "career.internship.*", "career.alumni.*", "students.student.read"],
     "research_coordinator": ["career.research.*", "career.accreditation.*", "academics.obe.read"],
     "lms_coordinator": ["lms.*"],

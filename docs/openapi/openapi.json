@@ -5818,6 +5818,21 @@
         "title": "RegisterIn",
         "type": "object"
       },
+      "RejectIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RejectIn",
+        "type": "object"
+      },
       "ReleaseIn": {
         "properties": {
           "release_at": {
@@ -15144,6 +15159,45 @@
       }
     },
     "/api/v1/campus/clubs/{club_id}/members": {
+      "get": {
+        "operationId": "club_members_api_v1_campus_clubs__club_id__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "club_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Club Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Club Members",
+        "tags": [
+          "campus-facilities"
+        ]
+      },
       "post": {
         "operationId": "add_member_api_v1_campus_clubs__club_id__members_post",
         "parameters": [
@@ -15353,6 +15407,46 @@
       }
     },
     "/api/v1/campus/events/{event_id}/registrations": {
+      "get": {
+        "description": "Who is registered. Staff see everyone they may see; a guardian or student sees only their own children/self.",
+        "operationId": "event_registrations_api_v1_campus_events__event_id__registrations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Event Registrations",
+        "tags": [
+          "campus-facilities"
+        ]
+      },
       "post": {
         "operationId": "register_api_v1_campus_events__event_id__registrations_post",
         "parameters": [
@@ -15404,6 +15498,70 @@
       }
     },
     "/api/v1/campus/facilities/bookings": {
+      "get": {
+        "description": "Confirmed bookings on one institution day (default today), with resource and booker names.",
+        "operationId": "list_bookings_api_v1_campus_facilities_bookings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resource Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Bookings",
+        "tags": [
+          "campus-facilities"
+        ]
+      },
       "post": {
         "operationId": "book_api_v1_campus_facilities_bookings_post",
         "requestBody": {
@@ -16448,6 +16606,46 @@
       }
     },
     "/api/v1/campus/inventory/items/{item_id}/movements": {
+      "get": {
+        "description": "Stock ledger for one item, newest first.",
+        "operationId": "item_movements_api_v1_campus_inventory_items__item_id__movements_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Item Movements",
+        "tags": [
+          "campus-stores"
+        ]
+      },
       "post": {
         "operationId": "adjust_api_v1_campus_inventory_items__item_id__movements_post",
         "parameters": [
@@ -17106,6 +17304,26 @@
         ]
       }
     },
+    "/api/v1/campus/maintenance/assignees": {
+      "get": {
+        "description": "Active staff (no guardians or students) a maintenance job can be given to.",
+        "operationId": "maintenance_assignees_api_v1_campus_maintenance_assignees_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Maintenance Assignees",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
     "/api/v1/campus/maintenance/escalate": {
       "post": {
         "description": "SLA sweep (also callable by scheduler): overdue unresolved tickets are escalated once.",
@@ -17184,6 +17402,7 @@
     },
     "/api/v1/campus/maintenance/tickets/{ticket_id}": {
       "post": {
+        "description": "Administrators route and close jobs; the person a job is assigned to may start it and mark it resolved.",
         "operationId": "update_ticket_api_v1_campus_maintenance_tickets__ticket_id__post",
         "parameters": [
           {
@@ -17269,6 +17488,26 @@
           }
         },
         "summary": "Approve Bill",
+        "tags": [
+          "campus-stores"
+        ]
+      }
+    },
+    "/api/v1/campus/procurement/orders": {
+      "get": {
+        "description": "Purchase orders with vendor, ordered vs received per item, and supplier bills.",
+        "operationId": "list_pos_api_v1_campus_procurement_orders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pos",
         "tags": [
           "campus-stores"
         ]
@@ -17378,6 +17617,52 @@
       }
     },
     "/api/v1/campus/procurement/requests": {
+      "get": {
+        "description": "Purchase requests with item names, quotations (vendor, amount) and the order raised from them.",
+        "operationId": "list_prs_api_v1_campus_procurement_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Prs",
+        "tags": [
+          "campus-stores"
+        ]
+      },
       "post": {
         "operationId": "create_pr_api_v1_campus_procurement_requests_post",
         "requestBody": {
@@ -17559,7 +17844,75 @@
         ]
       }
     },
+    "/api/v1/campus/procurement/requests/{pr_id}/reject": {
+      "post": {
+        "operationId": "reject_pr_api_v1_campus_procurement_requests__pr_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pr_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pr Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Pr",
+        "tags": [
+          "campus-stores"
+        ]
+      }
+    },
     "/api/v1/campus/procurement/vendors": {
+      "get": {
+        "operationId": "list_vendors_api_v1_campus_procurement_vendors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Vendors",
+        "tags": [
+          "campus-stores"
+        ]
+      },
       "post": {
         "operationId": "add_vendor_api_v1_campus_procurement_vendors_post",
         "requestBody": {

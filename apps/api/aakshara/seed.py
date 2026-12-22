@@ -88,6 +88,7 @@ TENANT_USERS = {
     "librarian": ("library", "Librarian"),
     "hostel_warden": ("hostel", "Hostel Warden"),
     "placement_officer": ("placements", "Placement Officer"),
+    "store_manager": ("store", "Store Manager"),
     "gate_security": ("gate", "Gate Security"),
     "clinic": ("clinic", "Clinic Nurse"),
     "auditor": ("auditor", "Internal Auditor"),
@@ -178,8 +179,10 @@ def seed(db: Session) -> dict:
             for code, cname in campuses:
                 db.add(Campus(tenant_id=t.id, code=code, name=f"{cname}"))
             db.flush()
-            for role, (local, label) in TENANT_USERS.items():
-                u = ensure_user(db, f"{local}@{slug}.example", f"{label} ({slug})", mfa=True)
+        # demo staff for every role; roles added in later releases reach existing demo tenants too
+        for role, (local, label) in TENANT_USERS.items():
+            u = ensure_user(db, f"{local}@{slug}.example", f"{label} ({slug})", mfa=True)
+            if not db.scalar(select(Membership.id).where(Membership.tenant_id == t.id, Membership.user_id == u.id)):
                 db.add(Membership(tenant_id=t.id, user_id=u.id, roles=[role]))
         out[slug] = t.id
     db.flush()
