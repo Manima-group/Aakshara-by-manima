@@ -21,6 +21,7 @@ from ...core.text import clean_plain
 from ...security import ratelimit
 from ..finance import ops as F
 from ..finance.models import Payment
+from ..students.models import Student
 from . import service as D
 from .models import (
     BulkJobItem,
@@ -321,6 +322,7 @@ def _issue(ctx: Ctx, issue_id) -> DocumentIssue:
 
 @router.get("/api/v1/documents/issues")
 def list_issues(doc_type: str | None = Query(default=None, max_length=40), subject_id: uuid.UUID | None = None,
+                status: str | None = Query(default=None, max_length=20),
                 ctx: Ctx = access("documents.receipts", "documents.issue.read", history=True)):
     stmt = select(DocumentIssue).where((DocumentIssue.subject_type != "student")
                                        | DocumentIssue.subject_id.in_(student_scope(ctx)))
@@ -328,7 +330,17 @@ def list_issues(doc_type: str | None = Query(default=None, max_length=40), subje
         stmt = stmt.where(DocumentIssue.doc_type == doc_type)
     if subject_id:
         stmt = stmt.where(DocumentIssue.subject_id == subject_id)
-    return [D.issue_out(di) for di in ctx.db.scalars(stmt.order_by(DocumentIssue.created_at.desc()).limit(200))]
+    if status:
+        stmt = stmt.where(DocumentIssue.status == status)
+    rows = list(ctx.db.scalars(stmt.order_by(DocumentIssue.created_at.desc()).limit(200)))
+    ids = [di.subject_id for di in rows if di.subject_type == "student"]
+    names = {st.id: (st.full_name, st.admission_no) for st in ctx.db.scalars(select(Student).where(Student.id.in_(ids)))} if ids else {}
+    out = []
+    for di in rows:
+        n = names.get(di.subject_id)
+        out.append({**D.issue_out(di), "subject_name": n[0] if n else None, "admission_no": n[1] if n else None,
+                    "requested_by_me": di.created_by == ctx.user_id})
+    return out
 
 
 @router.post("/api/v1/documents/issues", status_code=201)

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
 import { Field, PageHead, StatusBadge, Tabs } from "@/design/components";
@@ -46,7 +46,7 @@ function usePools() {
 }
 
 function Applications({ canCreate }: { canCreate: boolean }) {
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(useSearchParams().get("status") ?? "");
   const list = useApi<AppRow[]>(`/admissions/applications${status ? `?status=${status}` : ""}`);
   const { label } = usePools();
   const [creating, setCreating] = useState(false);

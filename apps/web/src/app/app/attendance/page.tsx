@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
 import { ConfirmDialog, Field, PageHead, StatusBadge, Tabs } from "@/design/components";
@@ -23,7 +24,7 @@ const today = () => new Date().toLocaleDateString("en-CA");
 function Attendance() {
   const { caps } = useSession();
   const can = (p: string) => !!caps?.permissions.includes(p);
-  const [tab, setTab] = useState("register");
+  const [tab, setTab] = useState(useSearchParams().get("tab") || "register");
   const tabs = [
     { id: "register", label: "Take attendance" },
     { id: "absent", label: "Absent today" },

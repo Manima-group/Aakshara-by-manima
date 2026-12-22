@@ -19546,6 +19546,23 @@
               ],
               "title": "Subject Id"
             }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
           }
         ],
         "responses": {
@@ -23882,6 +23899,26 @@
           }
         },
         "summary": "List Items",
+        "tags": [
+          "inbox"
+        ]
+      }
+    },
+    "/api/v1/inbox/approvals": {
+      "get": {
+        "description": "Live count of things waiting for the caller's decision across modules, each with the screen to act on.\nCounts exclude items the caller raised (maker-checker: they cannot approve their own).",
+        "operationId": "approvals_api_v1_inbox_approvals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Approvals",
         "tags": [
           "inbox"
         ]

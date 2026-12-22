@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
 import { MoneyText, PageHead, StatusBadge, Tabs } from "@/design/components";
@@ -11,7 +12,24 @@ import { useApi } from "@/lib/useApi";
 type Item = {
   id: string; kind: string; title: string; detail: string | null; assignee_role: string | null; status: string;
   amount_minor: number | null; currency: string | null; created_at: string | null; resolution: string | null;
+  link?: { href: string; label: string } | null;
 };
+type Approvals = { items: { key: string; label: string; count: number; href: string }[]; total: number };
+
+function Waiting() {
+  const a = useApi<Approvals>("/inbox/approvals");
+  if (a.loading || a.error || !a.data) return null;
+  return (
+    <section className="card next-step" aria-labelledby="wait-h">
+      <h2 id="wait-h" className="h3">Waiting for your decision{a.data.total ? ` (${a.data.total})` : ""}</h2>
+      {!a.data.items.length ? <p className="meta">Nothing needs your approval right now.</p> : (
+        <ul className="pick-list">
+          {a.data.items.map((i) => <li key={i.key}><Link className="btn btn-primary btn-sm" href={i.href}>{i.label} · {i.count}</Link></li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function CloseForm({ item, onDone }: { item: Item; onDone: () => void }) {
   const [resolution, setResolution] = useState("");
@@ -44,6 +62,7 @@ function Inbox() {
       <PageHead title="Inbox" crumbs={[{ href: "/app", label: "Home" }, { label: "Inbox" }]}>
         <p className="muted">Requests from other modules that need someone in your role: refund reviews, payables, grade mapping and automation tasks. Nothing here moves money on its own.</p>
       </PageHead>
+      <Waiting />
       <Tabs label="Inbox status" active={tab} onChange={setTab} tabs={[{ id: "open", label: "Open" }, { id: "done", label: "Done" }, { id: "dismissed", label: "Dismissed" }]} />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {loading ? <LoadingState /> : error ? <ApiErrorView error={error} onRetry={reload} /> :
@@ -58,6 +77,7 @@ function Inbox() {
                   <p className="muted">{humanize(w.kind)} · for {humanize(w.assignee_role ?? "you")} · {formatDateTime(w.created_at)}
                     {w.amount_minor != null && <> · <MoneyText minor={w.amount_minor} currency={w.currency ?? "INR"} /></>}</p>
                   {w.detail && <p>{w.detail}</p>}
+                  {w.link && <p><Link href={w.link.href}>{w.link.label} →</Link></p>}
                   {w.resolution && <p><strong>Resolution:</strong> {w.resolution}</p>}
                   {w.status === "open" && <CloseForm item={w} onDone={reload} />}
                 </li>

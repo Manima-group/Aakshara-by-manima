@@ -59,6 +59,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
     endpoint: "/finance/reconciliation/variance", columns: [c("reference", "Reference"), c("variance_minor", "Variance", "money"), c("status", "Status", "status")] },
   { slug: "receipts", label: "Receipts", group: "Finance", features: ["documents.receipts"], permissions: ["documents.receipt.read"], workspace: true,
     endpoint: "/receipts", columns: [c("number", "Receipt"), c("student_name", "Student"), c("admission_no", "Admission no."), c("amount_minor", "Amount", "money"), c("financial_status", "Status", "status"), c("issued_at", "Issued", "date")] },
+  { slug: "certificates", label: "Certificates", group: "Documents", features: ["documents.receipts"], permissions: ["documents.issue.read"] },
   { slug: "documents", label: "Document Studio", group: "Documents", features: ["documents.studio"], permissions: ["documents.template.read"], workspace: true,
     endpoint: "/documents/templates", columns: [c("name", "Template"), c("doc_type", "Type"), c("page_size", "Page size")] },
   { slug: "hr", label: "People & HR", group: "People", features: ["people.hr"], permissions: ["people.employee.read"], workspace: true,

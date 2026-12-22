@@ -28,7 +28,7 @@ async function openReceipt(id: string) {
 function Cashier() {
   const { caps } = useSession();
   const can = (p: string) => !!caps?.permissions.includes(p);
-  const [tab, setTab] = useState("counter");
+  const [tab, setTab] = useState(useSearchParams().get("tab") || "counter");
   const tabs = [{ id: "counter", label: "Counter" }, { id: "shifts", label: can("finance.cashier.approve") ? "Shifts to approve" : "My shifts" }];
   return (
     <>

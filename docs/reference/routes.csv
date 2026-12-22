@@ -338,6 +338,7 @@ POST,/api/v1/finance/shifts/{shift_id}/approve,tenant,finance.offline,finance.ca
 POST,/api/v1/finance/shifts/{shift_id}/close,tenant,finance.offline,finance.cashier.operate,yes
 GET,/api/v1/finance/students/{student_id}/balance,tenant,finance.fees,finance.invoice.read,yes
 GET,/api/v1/inbox,authenticated,,,
+GET,/api/v1/inbox/approvals,authenticated,,,
 POST,/api/v1/inbox/{item_id}/close,authenticated,,,
 GET,/api/v1/institution/audit-events,tenant,core.audit,audit.event.read,
 POST,/api/v1/institution/branding/drafts,tenant,documents.whitelabel,tenancy.branding.update,
