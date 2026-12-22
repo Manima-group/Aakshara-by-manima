@@ -16,9 +16,10 @@ This is the honest state of `develop/aakshara-v4`. **Full delivery is not declar
 | K8 | Migration / admissions | OCR and external migration connectors not built; Kokila real model adapter is a placeholder | Manual entry and file imports only | Provider decisions (V4-40) |
 | K9 | Mobile | Native store builds, push notifications and device tests (airplane mode, device loss) not run | Mobile is verified by typecheck and audit only | EAS builds + device test plan |
 | K10 | Rollback drill | Rehearsed with the same image retagged as `previous` (mechanism only) | Not a cross-version rollback | Repeat on staging between two real releases |
-| K11 | UI coverage | Several modules use the generic workspace (list views); many create/approve flows exist only as API endpoints | Staff must use the API for some actions | Build dedicated screens per V4-33 inventory |
+| K11 | UI coverage | Resolved 2026-12-22: every nav module now has a dedicated screen (last batch b49db99 to 4c1499f). Generic workspace remains only as a fallback for new modules | — | Keep the per-module screen tests and the CI page sweep |
 | K12 | Accessibility | axe checks on public pages, the module sweep and the parent portal; full keyboard and screen-reader journeys not scripted | WCAG 2.2 AA not claimed | Manual assistive-technology audit |
 | K14 | Dependencies | pillow 13.0.0 (pulled in by reportlab for PDF rendering) has CVE-2026-137940 (integer overflow) with no fixed release yet; the CI audit ignores only this ID | Image decoding inside PDF rendering (e.g. an uploaded branding logo) | Bump pillow and drop `--ignore-vuln` in `.github/workflows/security.yml` when a fix ships (Dependabot will open the PR) |
+| K15 | Object storage image | The compose `s3` profile pins `minio/minio`, which is no longer pullable from Docker Hub ("repository does not exist", 2026-12-22). The S3 code path is verified against moto in `test_sec13_s3_storage.py`; the deployed target is AWS S3 (Terraform, private bucket) | Local `--profile s3` does not start | Use AWS S3 in staging; for local S3 pick a maintained S3-compatible image (decision recorded in decisions.md) |
 | K13 | Demo secrets | The README documents the synthetic demo password and TOTP secret | Unsafe on any shared deployment | Disable `SEED_DEMO` and rotate before staging |
 
 ## Deployment readiness checklist (V4-38 release criteria)

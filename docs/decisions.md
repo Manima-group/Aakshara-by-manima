@@ -48,3 +48,12 @@ Leave balances were only created for the joining year, so staff leave in a later
 opened at the default entitlement (casual 12 days, sick 6 days) before deducting. Earned leave still needs an explicit
 balance. Reversible: `YEARLY_LEAVE_DAYS` in `modules/people/routes.py`; institution-specific leave policy is a pending
 configuration item.
+
+## D-STORAGE-01 Local S3 profile and malware-scan outage behaviour (2026-12-22)
+
+The `minio/minio` image pinned in the compose `s3` profile can no longer be pulled from Docker Hub. The S3 storage code
+path is now tested against moto (in-process S3) on every CI run, and the deployment target stays AWS S3 with a private
+bucket (Terraform). Choosing a replacement local S3-compatible image is deferred; reversible, no data impact.
+
+When the malware scanner errors or is unreachable, uploads are refused with 503 `scan_unavailable` instead of being
+stored as usable or reported as malware. Reversible in `core/uploads.require_clean`.

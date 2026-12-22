@@ -99,7 +99,12 @@ def scan(data: bytes) -> str:
                 sock.sendall(struct.pack("!L", len(chunk)) + chunk)
             sock.sendall(struct.pack("!L", 0))
             reply = sock.recv(4096)
-        return "clean" if reply.strip(b"\0").endswith(b"OK") else "infected"
+        reply = reply.strip(b"\0").strip()
+        if reply.endswith(b" OK"):
+            return "clean"
+        if reply.endswith(b" FOUND"):
+            return "infected"
+        return "error"  # e.g. "INSTREAM size limit exceeded. ERROR": never treat as clean, never mislabel as malware
     except OSError:
         return "error"
 
@@ -129,4 +134,15 @@ def accept_upload(db: Session, tenant_id: uuid.UUID, *, purpose: str, filename: 
     db.flush()
     if scan_now:
         f.scan_status = scan(data)
+    return f
+
+
+def require_clean(f: StoredFile) -> StoredFile:
+    """Refuse a file that is not scanned clean. Infected -> 422; scanner error/unreachable -> 503 (retry later)."""
+    from .errors import ProviderUnavailable
+
+    if f.scan_status == "infected":
+        raise Unprocessable("File failed the malware scan", code="upload_infected")
+    if f.scan_status != "clean":
+        raise ProviderUnavailable("The malware scanner is not available; try again shortly", code="scan_unavailable")
     return f

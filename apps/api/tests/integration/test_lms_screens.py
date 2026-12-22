@@ -38,3 +38,25 @@ def test_student_sees_only_learner_rows(login):
     cid = rows[0]["id"]
     assert s.get(f"{API}/courses/{cid}/roster").status_code in (403, 404)
     assert s.get(f"{API}/courses/{cid}/gradebook").status_code in (403, 404)
+
+
+def test_lesson_resource_must_be_this_courses_clean_file(login, owner_db):
+    """A lesson may only reference a scanned-clean resource uploaded to the same course."""
+    import uuid
+
+    from sqlalchemy import text
+
+    t = login("teacher@school-a.example")
+    base = next(r for r in t.get(f"{API}/courses").json() if r["code"] == COURSE)
+    r = t.post(f"{API}/courses", json={"code": f"RES-{uuid.uuid4().hex[:6]}", "title": "Resource check",
+                                      "section_id": base["section_id"]})
+    assert r.status_code == 201, r.text
+    cid = r.json()["id"]
+    draft = next(v for v in t.get(f"{API}/courses/{cid}").json()["versions"] if v["status"] == "draft")
+    unit = t.post(f"{API}/courses/{cid}/versions/{draft['id']}/units", json={"title": "Resources"}).json()["id"]
+    other = owner_db.execute(text("select id from stored_file where purpose <> 'lms_resource' limit 1")).scalar()
+    for fid in [str(uuid.uuid4())] + ([str(other)] if other else []):
+        r = t.post(f"{API}/courses/{cid}/versions/{draft['id']}/lessons",
+                   json={"unit_id": unit, "lesson_key": f"res-{uuid.uuid4().hex[:6]}", "title": "Worksheet", "kind": "pdf",
+                         "resource_file_id": fid})
+        assert r.status_code == 422 and r.json()["error"]["code"] == "resource_invalid", r.text

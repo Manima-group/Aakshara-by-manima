@@ -18,10 +18,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from ...core.access import Ctx, access
-from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
+from ...core.errors import Conflict, Forbidden, NotFound
 from ...core.models import Job
 from ...core.text import clean_plain, csv_safe
-from ...core.uploads import accept_upload
+from ...core.uploads import accept_upload, require_clean
 from . import engine
 from .models import (
     ImportBatch,
@@ -132,8 +132,7 @@ def upload_file(project_id: uuid.UUID, file: UploadFile = File(...), batch_label
     ctype = (file.content_type or "").split(";")[0].strip().lower()
     sf = accept_upload(ctx.db, ctx.tenant_id, purpose="import", filename=file.filename, content_type=ctype, data=data,
                        owner_type="migration_project", owner_id=p.id)
-    if sf.scan_status != "clean":
-        raise Unprocessable("File failed the malware scan", code="upload_infected")
+    require_clean(sf)
     parts = engine.parse_upload(sf.display_name, ctype, data)
     fp = hashlib.sha256(data).hexdigest()
     total = 0

@@ -16,7 +16,7 @@ from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.outbox import emit
 from ...core.scope import get_student
 from ...core.text import clean_plain, clean_rich
-from ...core.uploads import accept_upload
+from ...core.uploads import accept_upload, require_clean
 from ..academics.models import Section, TeachingAssignment
 from ..students.models import Student
 from . import service as svc
@@ -232,6 +232,13 @@ def add_lesson(course_id: uuid.UUID, version_id: uuid.UUID, body: LessonIn, ctx:
     v = _draft(ctx, c, version_id)
     if body.kind != "text" or body.resource_file_id:
         ctx.require_feature("lms.content")
+    if body.resource_file_id:
+        from ...core.models import StoredFile
+
+        sf = ctx.db.get(StoredFile, body.resource_file_id)
+        if sf is None or sf.purpose != "lms_resource" or sf.owner_type != "lms_course" or sf.owner_id != c.id:
+            raise Unprocessable("Resource file does not belong to this course", code="resource_invalid")
+        require_clean(sf)
     unit = ctx.db.get(LmsUnit, body.unit_id)
     if unit is None or unit.version_id != v.id:
         raise Unprocessable("Unit not in this version", code="unit_invalid")
@@ -252,6 +259,7 @@ async def upload_resource(course_id: uuid.UUID, file: UploadFile = File(...),
     data = await file.read()
     f = accept_upload(ctx.db, ctx.tenant_id, purpose="lms_resource", filename=file.filename, content_type=file.content_type,
                       data=data, owner_type="lms_course", owner_id=c.id)
+    require_clean(f)
     return {"file_id": str(f.id), "scan_status": f.scan_status}
 
 
@@ -516,8 +524,7 @@ async def submission_file(assignment_id: uuid.UUID, file: UploadFile = File(...)
     data = await file.read()
     f = accept_upload(ctx.db, ctx.tenant_id, purpose="submission", filename=file.filename, content_type=file.content_type,
                       data=data, owner_type="lms_submission", owner_id=sub.id)
-    if f.scan_status != "clean":
-        raise Unprocessable("File failed the malware check", code="upload_infected")
+    require_clean(f)
     sub.file_id = f.id
     sub.version += 1
     return {"file_id": str(f.id), "version": sub.version}

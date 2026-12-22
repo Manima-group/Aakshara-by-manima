@@ -14,7 +14,7 @@ from ...core.access import Ctx, access, client_ip, public
 from ...core.errors import Conflict, FeatureDenied, Forbidden, NotFound, Unprocessable
 from ...core.outbox import emit
 from ...core.text import clean_plain
-from ...core.uploads import accept_upload
+from ...core.uploads import accept_upload, require_clean
 from ...db import apply_context
 from ...security import ratelimit
 from ...security.captcha import verify_captcha
@@ -426,8 +426,7 @@ async def upload_document(app_id: uuid.UUID, doc_type: str = Form(pattern=r"^[a-
     data = await file.read()
     f = accept_upload(ctx.db, ctx.tenant_id, purpose="admission_document", filename=file.filename,
                       content_type=file.content_type, data=data, owner_type="adm_application", owner_id=a.id)
-    if f.scan_status != "clean":
-        raise Unprocessable("File failed malware screening", code="upload_infected")
+    require_clean(f)
     d = ApplicationDocument(tenant_id=ctx.tenant_id, application_id=a.id, doc_type=doc_type, file_id=f.id,
                             ocr_suggestions=sandbox_ocr(doc_type, a))
     ctx.db.add(d)
