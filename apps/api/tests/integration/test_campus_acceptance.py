@@ -49,3 +49,32 @@ def test_warden_cannot_open_unrelated_academic_or_finance_records(login, owner_d
                 f"/api/v1/exams/students/{child}/results", "/api/v1/people/employees",
                 f"/api/v1/campus/clinic/students/{child}", "/api/v1/lms/courses"):
         assert _ok(w.get(url).status_code), url
+
+
+def test_notice_scheduled_publish_and_expiry_by_audience(login, owner_db):
+    """V4-17.03.01: a notice appears to its audience only between publish_at and expires_at."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import text
+
+    C = "/api/v1/connect"
+    p = login("principal@school-a.example")
+    g = login("parent@school-a.example", mfa=False)
+    t = login("teacher@school-a.example", mfa=False)
+    now = datetime.now(UTC)
+    later = p.post(f"{C}/notices", json={"title": "Sports day schedule", "body": "Details soon", "audience": "guardians",
+                                         "publish_at": (now + timedelta(days=1)).isoformat()}).json()
+    live = p.post(f"{C}/notices", json={"title": "PTM on Saturday", "body": "Bring the diary", "audience": "guardians",
+                                        "expires_at": (now + timedelta(days=2)).isoformat()}).json()
+    ids = lambda s: {n["id"] for n in s.get(f"{C}/notices").json()["items"]}  # noqa: E731
+    seen = ids(g)
+    assert live["id"] in seen and later["id"] not in seen  # scheduled one is not visible yet
+    assert live["id"] not in ids(t)  # wrong audience
+    owner_db.execute(text("UPDATE notice SET publish_at = now() - interval '1 minute' WHERE id=:i"), {"i": later["id"]})
+    owner_db.execute(text("UPDATE notice SET expires_at = now() - interval '1 minute' WHERE id=:i"), {"i": live["id"]})
+    owner_db.commit()
+    seen = ids(g)
+    assert later["id"] in seen and live["id"] not in seen  # published on schedule, expired one gone
+    bad = p.post(f"{C}/notices", json={"title": "Bad window", "body": "x", "publish_at": now.isoformat(),
+                                       "expires_at": (now - timedelta(hours=1)).isoformat()})
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "notice_window_invalid"

@@ -129,3 +129,11 @@ V4-07.01.05,partial,test_clearance_blocks_then_override_tc_and_readmit;test_coll
 V4-16.01.04,full,test_borrowing_records_restricted_to_library_staff,
 V4-15.02.03,full,test_gate_staff_see_only_operational_details,
 V4-16.02.05,full,test_warden_cannot_open_unrelated_academic_or_finance_records,
+V4-10.01.05,full,test_course_version_workflow_and_roster;test_certificate_and_grade_sync_outbox_idempotent,
+V4-10.01.06,partial,test_certificate_and_grade_sync_outbox_idempotent,idempotent permissioned sync tested; approval of the mapping into official marks not asserted
+V4-10.02.03,partial,test_provider_gated_adapters,LTI/SCORM gated by capability and readiness; originality checking not built
+V4-17.03.01,full,test_notice_scheduled_publish_and_expiry_by_audience;test_notice_audience_and_expiry,
+V4-23.01.03,partial,test_delivery_pipeline_and_signed_callback,status and signed callbacks tested; bounded retries and manual retry not asserted
+V4-21.03.06,full,test_automation_dedupe_recursion_stop_and_no_http;test_bulk_send_needs_different_approver_and_marketing_consent;test_refund_cap_and_maker_checker;test_marks_scope_versioning_release_and_ranking,
+V4-17.02.02,full,test_public_routes_are_explicitly_approved;test_unauthenticated_requests_denied;test_website_publish_rollback_and_public,
+V4-17.01.01,partial,test_facility_double_booking_fails,overlap and concurrency tested; capacity and equipment rules not asserted
