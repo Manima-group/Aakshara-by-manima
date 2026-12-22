@@ -98,7 +98,55 @@ def sla_sweeps() -> dict:
     return out
 
 
-JOBS = {"dispatch_outbox": dispatch_outbox, "billing_lifecycle": billing_lifecycle, "sla_sweeps": sla_sweeps}
+REMINDER_STAGES = (("before", -3), ("on", 0), ("after", 7))  # days relative to the due date
+
+
+def fee_reminders_for_tenant(tenant_id: uuid.UUID, db) -> int:
+    """Aakshara Collect (V4-11.02.07, A-07.05): one reminder per open fee line per stage (3 days before, on the day,
+    7 days after), only to the student's linked guardians, through the consent/preference/quiet-hours pipeline.
+    Disputed lines and lines under a paused (hardship) plan get nothing. Wording is neutral (no debt pressure)."""
+    from datetime import timedelta
+
+    from ..core.clock import institution_today
+    from ..modules.finance.models import InstallmentPlan, Invoice, InvoiceLine
+    from ..modules.students.models import Student
+
+    today = institution_today()
+    paused = select(InstallmentPlan.invoice_id).where(InstallmentPlan.status == "paused")
+    n = 0
+    for stage, offset in REMINDER_STAGES:
+        due_on = today - timedelta(days=offset)
+        rows = db.execute(select(InvoiceLine, Student.first_name).join(Invoice, Invoice.id == InvoiceLine.invoice_id)
+                          .join(Student, Student.id == InvoiceLine.student_id)
+                          .where(InvoiceLine.status == "open", InvoiceLine.disputed.is_(False),
+                                 InvoiceLine.due_date == due_on, InvoiceLine.invoice_id.not_in(paused))).all()
+        for ln, name in rows:
+            if ln.collectible_minor <= 0:
+                continue
+            emit(db, "connect.notification_requested", f"fee-reminder:{ln.id}:{stage}",
+                 {"template": "fee_due", "audience": "guardians", "student_id": str(ln.student_id), "student": name,
+                  "amount": f"{ln.currency} {ln.collectible_minor / 100:,.2f}", "due_date": ln.due_date.isoformat(),
+                  "stage": stage}, tenant_id=tenant_id)
+            n += 1
+    return n
+
+
+def fee_reminders() -> dict:
+    out: dict[str, int] = {}
+    for tid in _active_tenants():
+        with scoped_session(tenant_id=tid) as db:
+            if not (_enabled(db, tid, "finance.collect") and _enabled(db, tid, "finance.fees")):
+                continue
+            n = fee_reminders_for_tenant(tid, db)
+            if n:
+                audit.record(db, action="finance.fee_reminders", target_type="job", actor_label="scheduler",
+                             after={"queued": n}, tenant_id=tid)
+                out[str(tid)] = n
+    return out
+
+
+JOBS = {"dispatch_outbox": dispatch_outbox, "billing_lifecycle": billing_lifecycle, "sla_sweeps": sla_sweeps,
+        "fee_reminders": fee_reminders}
 
 
 if __name__ == "__main__":  # pragma: no cover - ops entry point

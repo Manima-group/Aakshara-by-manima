@@ -454,10 +454,52 @@ def resolve_chargeback(db: Session, cb: Chargeback, outcome: str) -> Chargeback:
     pay = db.get(Payment, cb.payment_id, with_for_update=True)
     if outcome == "won":
         cb.status, pay.status = "won", "captured"
-    else:
-        cb.status = "lost"
+        return cb
+    cb.status = "lost"
+    if cb.amount_minor >= pay.amount_minor - pay.refunded_minor:
         reverse_payment(db, pay, reason="Chargeback lost", new_status="reversed", ref=f"chargeback:{cb.id}")
+    else:
+        cb.journal_id = _partial_chargeback(db, pay, cb)
+        pay.status = "captured"
     return cb
+
+
+def _partial_chargeback(db: Session, pay: Payment, cb: Chargeback):
+    """A lost chargeback for part of a payment takes back only the disputed amount: first from any unallocated
+    advance, then from the most recent allocations (those dues reopen). The receipt stays valid for the rest and
+    gets a status note; nothing is deleted."""
+    left = cb.amount_minor
+    from_advance = min(left, pay.unallocated_minor)
+    pay.unallocated_minor -= from_advance
+    left -= from_advance
+    from_dues, inv_ids = 0, set()
+    for a in db.scalars(select(Allocation).where(Allocation.payment_id == pay.id, Allocation.reversed.is_(False))
+                        .order_by(Allocation.created_at.desc(), Allocation.id.desc())):
+        if left == 0:
+            break
+        take = min(left, a.amount_minor)
+        ln = db.get(InvoiceLine, a.invoice_line_id, with_for_update=True)
+        ln.paid_minor -= take
+        a.reversed = True  # allocations are never edited: reverse it and re-add what still stands
+        if take < a.amount_minor:
+            db.add(Allocation(tenant_id=pay.tenant_id, payment_id=pay.id, invoice_line_id=ln.id,
+                              amount_minor=a.amount_minor - take))
+        inv_ids.add(ln.invoice_id)
+        from_dues += take
+        left -= take
+    db.flush()
+    S.refresh_invoice_status(db, inv_ids)
+    pay.refunded_minor += cb.amount_minor  # no longer collectible from this payment (refund/chargeback cap)
+    clearing = S.CLEARING.get(pay.mode, "1120")
+    j = S.post_journal(db, ref=f"chargeback:{cb.id}", lines=[("1200", from_dues, 0, pay.student_id),
+                                                            ("2100", from_advance, 0, pay.student_id),
+                                                            (clearing, 0, cb.amount_minor, pay.student_id)],
+                       memo="Chargeback lost (partial)", source_type="chargeback", source_id=cb.id,
+                       currency=pay.currency, campus_id=pay.campus_id)
+    for r in db.scalars(select(Receipt).where(Receipt.payment_id == pay.id)):
+        if r.financial_status == "valid":
+            r.status_reason = f"Partial chargeback {cb.amount_minor} minor units"
+    return j.id
 
 
 # --------------------------------------------------------------------------------------------- settlements / bank

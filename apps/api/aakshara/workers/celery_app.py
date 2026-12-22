@@ -29,6 +29,7 @@ app.conf.update(
         "outbox-dispatch": {"task": "aakshara.dispatch_outbox", "schedule": 10.0},
         "sla-sweeps": {"task": "aakshara.sla_sweeps", "schedule": 300.0},
         "billing-lifecycle": {"task": "aakshara.billing_lifecycle", "schedule": 3600.0},
+        "fee-reminders": {"task": "aakshara.fee_reminders", "schedule": 3600.0},  # idempotent per line and stage
     },
 )
 
@@ -46,3 +47,8 @@ def sla_sweeps() -> dict:
 @app.task(name="aakshara.billing_lifecycle")
 def billing_lifecycle() -> dict:
     return jobs.billing_lifecycle()
+
+
+@app.task(name="aakshara.fee_reminders")
+def fee_reminders() -> dict:
+    return jobs.fee_reminders()

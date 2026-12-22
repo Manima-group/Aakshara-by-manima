@@ -1918,6 +1918,21 @@
         "title": "DisbursementIn",
         "type": "object"
       },
+      "DisputeIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "DisputeIn",
+        "type": "object"
+      },
       "DraftIn": {
         "properties": {
           "text": {
@@ -23857,6 +23872,107 @@
         ]
       }
     },
+    "/api/v1/finance/flex/plans/{plan_id}/pause": {
+      "post": {
+        "description": "Approved hardship pause: reminders for the plan's invoice stop until it is resumed.",
+        "operationId": "pause_plan_api_v1_finance_flex_plans__plan_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Plan",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/flex/plans/{plan_id}/resume": {
+      "post": {
+        "operationId": "resume_plan_api_v1_finance_flex_plans__plan_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Plan",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/guardian/fee-summary": {
       "get": {
         "operationId": "guardian_fee_summary_api_v1_finance_guardian_fee_summary_get",
@@ -23871,6 +23987,107 @@
           }
         },
         "summary": "Guardian Fee Summary",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/invoice-lines/{line_id}/dispute": {
+      "post": {
+        "description": "A guardian (own child only) or staff member disputes a fee line: reminders stop and it is not auto-collected\nuntil finance resolves it (V4-11.02.06/07).",
+        "operationId": "dispute_line_api_v1_finance_invoice_lines__line_id__dispute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dispute Line",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/invoice-lines/{line_id}/resolve-dispute": {
+      "post": {
+        "operationId": "resolve_dispute_api_v1_finance_invoice_lines__line_id__resolve_dispute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Dispute",
         "tags": [
           "finance"
         ]

@@ -336,7 +336,11 @@ POST,/api/v1/finance/fee-templates/{template_id}/versions,tenant,finance.fees,fi
 POST,/api/v1/finance/flex/plans,tenant,finance.flex,finance.flex.administer,
 GET,/api/v1/finance/flex/plans/{plan_id},tenant,finance.flex,finance.invoice.read,yes
 POST,/api/v1/finance/flex/plans/{plan_id}/mandates,tenant,finance.autopay,finance.flex.administer,
+POST,/api/v1/finance/flex/plans/{plan_id}/pause,tenant,finance.flex,finance.invoice.approve,
+POST,/api/v1/finance/flex/plans/{plan_id}/resume,tenant,finance.flex,finance.invoice.approve,
 GET,/api/v1/finance/guardian/fee-summary,tenant,finance.fees,finance.invoice.read,yes
+POST,/api/v1/finance/invoice-lines/{line_id}/dispute,tenant,finance.fees,finance.invoice.read,
+POST,/api/v1/finance/invoice-lines/{line_id}/resolve-dispute,tenant,finance.fees,finance.invoice.approve,
 GET,/api/v1/finance/invoices,tenant,finance.fees,finance.invoice.read,yes
 POST,/api/v1/finance/invoices,tenant,finance.fees,finance.invoice.create,
 GET,/api/v1/finance/invoices/{invoice_id},tenant,finance.fees,finance.invoice.read,yes

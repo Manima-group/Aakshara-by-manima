@@ -1075,6 +1075,64 @@ def create_plan(body: PlanIn, ctx: Ctx = access("finance.flex", "finance.flex.ad
     return ops.plan_out(ctx.db, plan)
 
 
+class DisputeIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=500)
+
+
+def _scoped_line(ctx: Ctx, line_id: str) -> InvoiceLine:
+    ln = ctx.db.scalar(select(InvoiceLine).where(InvoiceLine.id == _uuid(line_id),
+                                                 InvoiceLine.student_id.in_(student_scope(ctx))).with_for_update())
+    if ln is None:
+        raise NotFound("Fee line not found")
+    return ln
+
+
+@router.post("/invoice-lines/{line_id}/dispute")
+def dispute_line(line_id: str, body: DisputeIn, ctx: Ctx = access("finance.fees", "finance.invoice.read")):
+    """A guardian (own child only) or staff member disputes a fee line: reminders stop and it is not auto-collected
+    until finance resolves it (V4-11.02.06/07)."""
+    ln = _scoped_line(ctx, line_id)
+    if ln.status != "open":
+        raise Conflict("Only open fee lines can be disputed", code="invalid_state")
+    ln.disputed = True
+    ctx.audit("finance.line_disputed", "fee_invoice_line", ln.id, reason=clean_plain(body.reason))
+    return {"id": str(ln.id), "disputed": True}
+
+
+@router.post("/invoice-lines/{line_id}/resolve-dispute")
+def resolve_dispute(line_id: str, body: DisputeIn, ctx: Ctx = access("finance.fees", "finance.invoice.approve")):
+    ln = _scoped_line(ctx, line_id)
+    if not ln.disputed:
+        raise Conflict("Fee line is not disputed", code="invalid_state")
+    ln.disputed = False
+    ctx.audit("finance.line_dispute_resolved", "fee_invoice_line", ln.id, reason=clean_plain(body.reason))
+    return {"id": str(ln.id), "disputed": False}
+
+
+@router.post("/flex/plans/{plan_id}/pause")
+def pause_plan(plan_id: str, body: DisputeIn, ctx: Ctx = access("finance.flex", "finance.invoice.approve")):
+    """Approved hardship pause: reminders for the plan's invoice stop until it is resumed."""
+    return _set_plan_state(ctx, plan_id, "pause", body)
+
+
+@router.post("/flex/plans/{plan_id}/resume")
+def resume_plan(plan_id: str, body: DisputeIn, ctx: Ctx = access("finance.flex", "finance.invoice.approve")):
+    return _set_plan_state(ctx, plan_id, "resume", body)
+
+
+def _set_plan_state(ctx: Ctx, plan_id: str, action: str, body: DisputeIn) -> dict:
+    plan = ctx.db.scalar(select(InstallmentPlan).where(InstallmentPlan.id == _uuid(plan_id),
+                                                       InstallmentPlan.student_id.in_(student_scope(ctx))).with_for_update())
+    if plan is None:
+        raise NotFound("Plan not found")
+    want, frm = ("paused", "active") if action == "pause" else ("active", "paused")
+    if plan.status != frm:
+        raise Conflict(f"Plan is {plan.status}", code="invalid_state")
+    plan.status = want
+    ctx.audit(f"finance.plan_{action}d", "installment_plan", plan.id, reason=clean_plain(body.reason))
+    return ops.plan_out(ctx.db, plan)
+
+
 @router.get("/flex/plans/{plan_id}")
 def get_plan(plan_id: str, ctx: Ctx = access("finance.flex", "finance.invoice.read", history=True)):
     plan = ctx.db.scalar(select(InstallmentPlan).where(InstallmentPlan.id == _uuid(plan_id),

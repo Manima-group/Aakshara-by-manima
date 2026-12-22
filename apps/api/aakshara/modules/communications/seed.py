@@ -14,6 +14,8 @@ TEMPLATES = [
     ("fee_due", "email", "en", "Fee reminder", "Dear {{name}}, a fee of {{amount}} is due on {{due_date}}."),
     ("fee_due", "sms", "en", None, "Fee {{amount}} due {{due_date}}. - {{school}}"),
     ("fee_due", "whatsapp", "en", None, "Dear {{name}}, fee {{amount}} is due on {{due_date}}."),
+    ("fee_due", "inapp", "en", None, "A fee of {{amount}} for {{student}} is due on {{due_date}}. You can pay or "
+                                     "ask the office about a payment plan."),
     ("fee_due", "whatsapp", "te", None, "ప్రియమైన {{name}}, {{due_date}} నాటికి {{amount}} ఫీజు చెల్లించాలి."),
     ("absence_alert", "sms", "en", None, "{{student}} was marked absent today. - {{school}}"),
     ("absence_alert", "whatsapp", "en", None, "{{student}} was marked absent today."),
