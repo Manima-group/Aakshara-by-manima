@@ -75,3 +75,20 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }
+
+/** POST that returns a file (e.g. CSV export): saves it through a temporary link. Errors surface as ApiError. */
+export async function apiDownload(path: string, body: unknown, filename: string): Promise<void> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const t = getCsrf();
+  if (t) headers["X-CSRF-Token"] = t;
+  const res = await fetch(`/api/v1${path}`, { method: "POST", headers, body: JSON.stringify(body), credentials: "same-origin", cache: "no-store" });
+  if (!res.ok) {
+    let e: { code?: string; message?: string; request_id?: string; details?: unknown } | undefined;
+    try { e = (await res.json())?.error; } catch { e = undefined; }
+    throw new ApiError(res.status, e?.code ?? `http_${res.status}`, e?.message ?? "Request failed", e?.request_id, e?.details);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

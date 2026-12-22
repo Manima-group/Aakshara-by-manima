@@ -8377,6 +8377,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/definitions/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Definition
+         * @description Saved report with its current spec, version history and schedules (recipients by name).
+         */
+        get: operations["report_definition_api_v1_reports_definitions__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/definitions/{report_id}/schedules": {
         parameters: {
             query?: never;
@@ -8428,6 +8448,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/exports/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Exports */
+        get: operations["my_exports_api_v1_reports_exports_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/exports/{export_id}/link": {
         parameters: {
             query?: never;
@@ -8456,6 +8493,26 @@ export interface paths {
         put?: never;
         /** Revoke Export */
         post: operations["revoke_export_api_v1_reports_exports__export_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Recipients
+         * @description Active members who may receive a scheduled export (export permission is re-checked at each run).
+         */
+        get: operations["report_recipients_api_v1_reports_recipients_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -30476,6 +30533,37 @@ export interface operations {
             };
         };
     };
+    report_definition_api_v1_reports_definitions__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     schedule_report_api_v1_reports_definitions__report_id__schedules_post: {
         parameters: {
             query?: never;
@@ -30579,6 +30667,26 @@ export interface operations {
             };
         };
     };
+    my_exports_api_v1_reports_exports_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     export_link_api_v1_reports_exports__export_id__link_get: {
         parameters: {
             query?: never;
@@ -30637,6 +30745,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_recipients_api_v1_reports_recipients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

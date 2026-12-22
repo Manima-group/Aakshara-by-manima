@@ -32793,6 +32793,48 @@
         ]
       }
     },
+    "/api/v1/reports/definitions/{report_id}": {
+      "get": {
+        "description": "Saved report with its current spec, version history and schedules (recipients by name).",
+        "operationId": "report_definition_api_v1_reports_definitions__report_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Definition",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
     "/api/v1/reports/definitions/{report_id}/schedules": {
       "post": {
         "operationId": "schedule_report_api_v1_reports_definitions__report_id__schedules_post",
@@ -32934,6 +32976,25 @@
         ]
       }
     },
+    "/api/v1/reports/exports/mine": {
+      "get": {
+        "operationId": "my_exports_api_v1_reports_exports_mine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Exports",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
     "/api/v1/reports/exports/{export_id}/link": {
       "get": {
         "operationId": "export_link_api_v1_reports_exports__export_id__link_get",
@@ -33011,6 +33072,26 @@
           }
         },
         "summary": "Revoke Export",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/v1/reports/recipients": {
+      "get": {
+        "description": "Active members who may receive a scheduled export (export permission is re-checked at each run).",
+        "operationId": "report_recipients_api_v1_reports_recipients_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Report Recipients",
         "tags": [
           "studio"
         ]

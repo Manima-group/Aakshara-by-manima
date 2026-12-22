@@ -419,10 +419,71 @@ class ReportDefIn(BaseModel):
     spec: dict
 
 
+def _user_names(ctx: Ctx, ids) -> dict:
+    from ..identity.models import User
+
+    ids = {i for i in ids if i}
+    return {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+
+
 @router.get("/reports/definitions")
 def report_definitions(ctx: Ctx = access("studio.reports", "studio.report.read")):
-    return [{"id": str(r.id), "key": r.key, "name": r.name, "dataset": r.dataset, "current_version": r.current_version}
-            for r in ctx.db.scalars(select(ReportDefinition).order_by(ReportDefinition.key))]
+    defs = ctx.db.scalars(select(ReportDefinition).order_by(ReportDefinition.name)).all()
+    labels = {d["key"]: d["label"] for d in rep.catalog_for(ctx)}
+    names = _user_names(ctx, [r.created_by for r in defs])
+    sched = dict(ctx.db.execute(select(ReportSchedule.report_id, func.count()).where(ReportSchedule.active.is_(True))
+                                .group_by(ReportSchedule.report_id)).all())
+    return [{"id": str(r.id), "key": r.key, "name": r.name, "dataset": r.dataset, "current_version": r.current_version,
+             "dataset_label": labels.get(r.dataset), "can_run": r.dataset in labels, "author": names.get(r.created_by),
+             "created_at": r.created_at.isoformat() if r.created_at else None, "schedules": int(sched.get(r.id, 0))}
+            for r in defs]
+
+
+@router.get("/reports/definitions/{report_id}")
+def report_definition(report_id: uuid.UUID, ctx: Ctx = access("studio.reports", "studio.report.read")):
+    """Saved report with its current spec, version history and schedules (recipients by name)."""
+    r = ctx.db.get(ReportDefinition, report_id)
+    if r is None:
+        raise NotFound("Report not found")
+    versions = ctx.db.scalars(select(ReportVersion).where(ReportVersion.report_id == r.id)
+                              .order_by(ReportVersion.version_no.desc())).all()
+    schedules = ctx.db.scalars(select(ReportSchedule).where(ReportSchedule.report_id == r.id)
+                               .order_by(ReportSchedule.created_at)).all()
+    ids = [v.created_by for v in versions] + [uuid.UUID(u) for s in schedules for u in s.recipient_user_ids]
+    names = _user_names(ctx, ids)
+    return {"id": str(r.id), "key": r.key, "name": r.name, "dataset": r.dataset, "current_version": r.current_version,
+            "spec": next((v.spec for v in versions if v.version_no == r.current_version), None),
+            "versions": [{"version_no": v.version_no, "author": names.get(v.created_by),
+                          "created_at": v.created_at.isoformat() if v.created_at else None} for v in versions],
+            "schedules": [{"id": str(s.id), "frequency": s.frequency, "active": s.active,
+                           "recipients": [names.get(uuid.UUID(u)) or "Former member" for u in s.recipient_user_ids],
+                           "last_run_at": s.last_run_at.isoformat() if s.last_run_at else None} for s in schedules]}
+
+
+@router.get("/reports/recipients")
+def report_recipients(ctx: Ctx = access("studio.reports", "studio.report.author")):
+    """Active members who may receive a scheduled export (export permission is re-checked at each run)."""
+    from ..identity.models import User
+
+    rows = ctx.db.execute(select(User.id, User.full_name, Membership.roles).join(Membership, Membership.user_id == User.id)
+                          .where(Membership.status == "active").order_by(User.full_name)).all()
+    return [{"id": str(uid), "name": n, "can_export": "studio.report.export" in permissions_for(list(roles or []))}
+            for uid, n, roles in rows]
+
+
+@router.get("/reports/exports/mine")
+def my_exports(ctx: Ctx = access("studio.reports", "studio.report.read")):
+    rows = ctx.db.execute(select(ReportExport, ReportDefinition.name).join(
+        ReportDefinition, ReportDefinition.id == ReportExport.report_id, isouter=True)
+        .where(ReportExport.recipient_user_id == ctx.user_id).order_by(ReportExport.created_at.desc()).limit(50)).all()
+    now = datetime.now(UTC)
+    out = []
+    for e, name in rows:
+        exp = e.expires_at.replace(tzinfo=e.expires_at.tzinfo or UTC)
+        out.append({"id": str(e.id), "report": name, "status": e.status, "rows": e.row_count,
+                    "created_at": e.created_at.isoformat() if e.created_at else None, "expires_at": exp.isoformat(),
+                    "available": e.status == "ready" and not e.revoked_at and exp > now})
+    return out
 
 
 @router.post("/reports/definitions", status_code=201)

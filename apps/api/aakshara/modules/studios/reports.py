@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from sqlalchemy import Select, func, select, text
+from sqlalchemy import Select, func, literal_column, select, text
 from sqlalchemy.orm import Session
 
 from ...core.access import Ctx
@@ -222,7 +222,7 @@ def build(ctx: Ctx, spec: dict) -> tuple[Select, list[str], Dataset]:
         name = s.get("field") if isinstance(s, dict) else None
         if name not in names:
             raise Unprocessable("Sort must use a selected column", code="sort_not_allowed")
-        col = text(f'"{name}"')  # name validated against allowlisted labels above
+        col = literal_column(f'"{name}"')  # name validated against allowlisted labels above
         q = q.order_by(col.desc() if s.get("dir") == "desc" else col.asc())
     limit = spec.get("limit", 500)
     if not isinstance(limit, int) or limit < 1:
