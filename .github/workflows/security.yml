@@ -27,7 +27,9 @@ jobs:
         working-directory: apps/api
         run: |
           uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt
-          uvx pip-audit -r /tmp/requirements.txt --strict
+          # CVE-2026-137940 (pillow 13.0.0, via reportlab): no fixed release on PyPI yet. Tracked as K14 in
+          # docs/known-issues.md; remove this ignore and bump pillow as soon as a fixed version ships.
+          uvx pip-audit -r /tmp/requirements.txt --strict --ignore-vuln CVE-2026-137940
       - name: Bandit (medium+ severity)
         working-directory: apps/api
         run: uvx bandit -r aakshara -ll -q

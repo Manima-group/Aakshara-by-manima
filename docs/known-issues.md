@@ -18,6 +18,7 @@ This is the honest state of `develop/aakshara-v4`. **Full delivery is not declar
 | K10 | Rollback drill | Rehearsed with the same image retagged as `previous` (mechanism only) | Not a cross-version rollback | Repeat on staging between two real releases |
 | K11 | UI coverage | Several modules use the generic workspace (list views); many create/approve flows exist only as API endpoints | Staff must use the API for some actions | Build dedicated screens per V4-33 inventory |
 | K12 | Accessibility | axe checks on public pages, the module sweep and the parent portal; full keyboard and screen-reader journeys not scripted | WCAG 2.2 AA not claimed | Manual assistive-technology audit |
+| K14 | Dependencies | pillow 13.0.0 (pulled in by reportlab for PDF rendering) has CVE-2026-137940 (integer overflow) with no fixed release yet; the CI audit ignores only this ID | Image decoding inside PDF rendering (e.g. an uploaded branding logo) | Bump pillow and drop `--ignore-vuln` in `.github/workflows/security.yml` when a fix ships (Dependabot will open the PR) |
 | K13 | Demo secrets | The README documents the synthetic demo password and TOTP secret | Unsafe on any shared deployment | Disable `SEED_DEMO` and rotate before staging |
 
 ## Deployment readiness checklist (V4-38 release criteria)
