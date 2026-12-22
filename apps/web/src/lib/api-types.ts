@@ -2095,7 +2095,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Leaves */
+        get: operations["list_leaves_api_v1_campus_hostel_leaves_get"];
         put?: never;
         /** Request Leave */
         post: operations["request_leave_api_v1_campus_hostel_leaves_post"];
@@ -2180,7 +2181,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Night Roll
+         * @description Night roll for one date: every current resident with any status already recorded and approved leave.
+         */
+        get: operations["night_roll_api_v1_campus_hostel_night_attendance_get"];
         put?: never;
         /** Night Attendance */
         post: operations["night_attendance_api_v1_campus_hostel_night_attendance_post"];
@@ -2294,6 +2299,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/library/books/{book_id}/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Book Copies */
+        get: operations["book_copies_api_v1_campus_library_books__book_id__copies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/library/loans": {
         parameters: {
             query?: never;
@@ -2301,7 +2323,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Loans
+         * @description Issue desk list: open (or recently returned) loans with book, copy and borrower names.
+         */
+        get: operations["list_loans_api_v1_campus_library_loans_get"];
         put?: never;
         /** Issue */
         post: operations["issue_api_v1_campus_library_loans_post"];
@@ -2768,6 +2794,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/transport/routes/{route_id}/riders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Route Riders
+         * @description Students on a route with their stop; with trip_id, each rider's latest boarding event on that trip.
+         */
+        get: operations["route_riders_api_v1_campus_transport_routes__route_id__riders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/transport/students/{student_id}/status": {
         parameters: {
             query?: never;
@@ -2792,7 +2838,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Trips */
+        get: operations["list_trips_api_v1_campus_transport_trips_get"];
         put?: never;
         /** Create Trip */
         post: operations["create_trip_api_v1_campus_transport_trips_post"];
@@ -17213,6 +17260,37 @@ export interface operations {
             };
         };
     };
+    list_leaves_api_v1_campus_hostel_leaves_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_leave_api_v1_campus_hostel_leaves_post: {
         parameters: {
             query?: never;
@@ -17363,6 +17441,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    night_roll_api_v1_campus_hostel_night_attendance_get: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -17607,6 +17716,69 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_copies_api_v1_campus_library_books__book_id__copies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_loans_api_v1_campus_library_loans_get: {
+        parameters: {
+            query?: {
+                status?: string;
+                borrower_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18530,6 +18702,39 @@ export interface operations {
             };
         };
     };
+    route_riders_api_v1_campus_transport_routes__route_id__riders_get: {
+        parameters: {
+            query?: {
+                trip_id?: string | null;
+            };
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     student_status_api_v1_campus_transport_students__student_id__status_get: {
         parameters: {
             query?: never;
@@ -18537,6 +18742,37 @@ export interface operations {
             path: {
                 student_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_trips_api_v1_campus_transport_trips_get: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
+import { StudentFinder } from "@/components/app/StudentFinder";
 import { ConfirmDialog, Field, PageHead, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
@@ -135,29 +136,6 @@ function ShiftBar({ c, onClosed }: { c: Current; onClosed: (s: Shift) => void })
         <Field id="cl-note" label="Note" hint="Explain any shortage or excess">{(a) => <input {...a} className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />}</Field>
         {err ? <ApiErrorView error={err} /> : null}
       </ConfirmDialog>
-    </div>
-  );
-}
-
-function StudentFinder({ selected, onPick }: { selected: string | null; onPick: (id: string | null) => void }) {
-  const [q, setQ] = useState("");
-  const [term, setTerm] = useState("");
-  const res = useApi<{ items: Stu[] }>(term ? `/students?q=${encodeURIComponent(term)}&limit=10` : null);
-  return (
-    <div className="stack">
-      <form className="filter-bar" role="search" onSubmit={(e) => { e.preventDefault(); setTerm(q.trim()); }}>
-        <label htmlFor="cs-q">Student</label>
-        <input id="cs-q" className="input" style={{ maxWidth: 320 }} placeholder="Name or admission no." value={q} onChange={(e) => setQ(e.target.value)} />
-        <button type="submit" className="btn btn-primary btn-sm">Find</button>
-        {selected && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onPick(null)}>Clear</button>}
-      </form>
-      {term && (res.loading ? <LoadingState /> : res.error ? <ApiErrorView error={res.error} /> : !res.data?.items.length ? <p className="meta">No student matches “{term}”.</p> : (
-        <ul className="pick-list">
-          {res.data.items.map((s) => (
-            <li key={s.id}><button type="button" className={`btn btn-sm ${selected === s.id ? "btn-primary" : "btn-ghost"}`} aria-pressed={selected === s.id} onClick={() => { onPick(s.id); setTerm(""); }}>{s.full_name} · {s.admission_no}</button></li>
-          ))}
-        </ul>
-      ))}
     </div>
   );
 }

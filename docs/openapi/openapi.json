@@ -15815,6 +15815,52 @@
       }
     },
     "/api/v1/campus/hostel/leaves": {
+      "get": {
+        "operationId": "list_leaves_api_v1_campus_hostel_leaves_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "pending",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Leaves",
+        "tags": [
+          "campus-hostel"
+        ]
+      },
       "post": {
         "operationId": "request_leave_api_v1_campus_hostel_leaves_post",
         "requestBody": {
@@ -16002,6 +16048,46 @@
       }
     },
     "/api/v1/campus/hostel/night-attendance": {
+      "get": {
+        "description": "Night roll for one date: every current resident with any status already recorded and approved leave.",
+        "operationId": "night_roll_api_v1_campus_hostel_night_attendance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Night Roll",
+        "tags": [
+          "campus-hostel"
+        ]
+      },
       "post": {
         "operationId": "night_attendance_api_v1_campus_hostel_night_attendance_post",
         "requestBody": {
@@ -16308,7 +16394,105 @@
         ]
       }
     },
+    "/api/v1/campus/library/books/{book_id}/copies": {
+      "get": {
+        "operationId": "book_copies_api_v1_campus_library_books__book_id__copies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Book Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Copies",
+        "tags": [
+          "campus-library"
+        ]
+      }
+    },
     "/api/v1/campus/library/loans": {
+      "get": {
+        "description": "Issue desk list: open (or recently returned) loans with book, copy and borrower names.",
+        "operationId": "list_loans_api_v1_campus_library_loans_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "borrower_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Borrower Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Loans",
+        "tags": [
+          "campus-library"
+        ]
+      },
       "post": {
         "operationId": "issue_api_v1_campus_library_loans_post",
         "requestBody": {
@@ -17442,6 +17626,65 @@
         ]
       }
     },
+    "/api/v1/campus/transport/routes/{route_id}/riders": {
+      "get": {
+        "description": "Students on a route with their stop; with trip_id, each rider's latest boarding event on that trip.",
+        "operationId": "route_riders_api_v1_campus_transport_routes__route_id__riders_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Route Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trip_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trip Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Route Riders",
+        "tags": [
+          "campus-transport"
+        ]
+      }
+    },
     "/api/v1/campus/transport/students/{student_id}/status": {
       "get": {
         "operationId": "student_status_api_v1_campus_transport_students__student_id__status_get",
@@ -17484,6 +17727,45 @@
       }
     },
     "/api/v1/campus/transport/trips": {
+      "get": {
+        "operationId": "list_trips_api_v1_campus_transport_trips_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Trips",
+        "tags": [
+          "campus-transport"
+        ]
+      },
       "post": {
         "operationId": "create_trip_api_v1_campus_transport_trips_post",
         "requestBody": {

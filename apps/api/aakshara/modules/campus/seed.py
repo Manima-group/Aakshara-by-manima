@@ -71,9 +71,24 @@ def _college(db: Session, tid: uuid.UUID) -> None:
     db.flush()
 
 
+def _school_library(db: Session, tid: uuid.UUID) -> None:
+    if db.scalar(select(Book.id).where(Book.tenant_id == tid).limit(1)):
+        return
+    campus = db.scalar(select(Campus).where(Campus.tenant_id == tid).order_by(Campus.code).limit(1))
+    for i, (title, author, subject) in enumerate((("Panchatantra Stories (demo record)", "Synthetic Author D", "Reading"),
+                                                  ("Junior Science Explorer (demo record)", "Synthetic Author E", "Science"),
+                                                  ("Telugu Vachakam (demo record)", "Synthetic Author F", "Telugu"))):
+        b = Book(tenant_id=tid, title=title, author=author, subject=subject)
+        db.add(b)
+        db.flush()
+        db.add_all([BookCopy(tenant_id=tid, book_id=b.id, campus_id=campus.id if campus else None,
+                             barcode=f"SCH-LIB-{i + 1:03d}-{c}") for c in range(1, 4)])
+
+
 def seed(db: Session, tenants: dict[str, uuid.UUID]) -> None:
     if "school-a" in tenants:
         _transport(db, tenants["school-a"])
+        _school_library(db, tenants["school-a"])
     if "college-c" in tenants:
         _college(db, tenants["college-c"])
     db.flush()

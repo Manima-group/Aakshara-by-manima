@@ -98,9 +98,55 @@ def add_room(body: RoomIn, ctx: Ctx = access(H, "campus.hostel.administer")):
 def occupancy(ctx: Ctx = access(H, "campus.hostel.read", self_service_ok=False)):
     staff_only(ctx)
     rows = ctx.db.execute(select(HostelRoom, HostelBed).join(HostelBed, HostelBed.room_id == HostelRoom.id)
-                          .order_by(HostelRoom.building, HostelRoom.code, HostelBed.code))
-    return [{"bed_id": str(b.id), "building": r.building, "room": r.code, "bed": b.code, "status": b.status,
-             "gender_policy": r.gender_policy} for r, b in rows]
+                          .order_by(HostelRoom.building, HostelRoom.code, HostelBed.code)).all()
+    occ = {a.bed_id: (a, st) for a, st in ctx.db.execute(
+        select(BedAllocation, Student).join(Student, Student.id == BedAllocation.student_id)
+        .where(BedAllocation.active.is_(True), BedAllocation.student_id.in_(student_scope(ctx))))}
+    out = []
+    for r, b in rows:
+        a, st = occ.get(b.id, (None, None))
+        out.append({"bed_id": str(b.id), "building": r.building, "room": r.code, "bed": b.code, "status": b.status,
+                    "gender_policy": r.gender_policy, "accessible": r.accessible,
+                    "allocation_id": str(a.id) if a else None, "student_id": str(st.id) if st else None,
+                    "student": st.full_name if st else None, "admission_no": st.admission_no if st else None,
+                    "since": a.start_date.isoformat() if a else None})
+    return out
+
+
+def _residents(ctx: Ctx) -> list[tuple[BedAllocation, Student, HostelBed, HostelRoom]]:
+    return list(ctx.db.execute(
+        select(BedAllocation, Student, HostelBed, HostelRoom).join(Student, Student.id == BedAllocation.student_id)
+        .join(HostelBed, HostelBed.id == BedAllocation.bed_id).join(HostelRoom, HostelRoom.id == HostelBed.room_id)
+        .where(BedAllocation.active.is_(True), BedAllocation.student_id.in_(student_scope(ctx)))
+        .order_by(HostelRoom.building, HostelRoom.code, HostelBed.code)).all())
+
+
+@router.get("/night-attendance")
+def night_roll(day: date, ctx: Ctx = access(H, "campus.hostel.operate")):
+    """Night roll for one date: every current resident with any status already recorded and approved leave."""
+    res = _residents(ctx)
+    ids = [st.id for _, st, _, _ in res]
+    marks = {x.student_id: x.status for x in ctx.db.scalars(select(HostelNightAttendance).where(
+        HostelNightAttendance.day == day, HostelNightAttendance.student_id.in_(ids)))}
+    on_leave = set(ctx.db.scalars(select(HostelLeave.student_id).where(
+        HostelLeave.student_id.in_(ids), HostelLeave.status == "approved",
+        HostelLeave.from_date <= day, HostelLeave.to_date >= day)))
+    return {"day": day.isoformat(), "taken": bool(marks),
+            "residents": [{"student_id": str(st.id), "student": st.full_name, "admission_no": st.admission_no,
+                           "room": f"{r.building} {r.code}-{b.code}", "status": marks.get(st.id),
+                           "on_leave": st.id in on_leave} for _, st, b, r in res]}
+
+
+@router.get("/leaves")
+def list_leaves(status: str | None = "pending", ctx: Ctx = access(H, "campus.hostel.read")):
+    q = select(HostelLeave, Student).join(Student, Student.id == HostelLeave.student_id).where(
+        HostelLeave.student_id.in_(student_scope(ctx)))
+    if status:
+        q = q.where(HostelLeave.status == status)
+    return [{"id": str(lv.id), "student_id": str(st.id), "student": st.full_name, "admission_no": st.admission_no,
+             "from_date": lv.from_date.isoformat(), "to_date": lv.to_date.isoformat(), "reason": lv.reason,
+             "status": lv.status, "requested_by_me": lv.created_by == ctx.user_id}
+            for lv, st in ctx.db.execute(q.order_by(HostelLeave.from_date.desc()).limit(200))]
 
 
 @router.post("/allocations", status_code=201)

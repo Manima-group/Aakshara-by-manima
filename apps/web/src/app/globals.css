@@ -323,3 +323,8 @@ ul.clearance li { padding: 8px 10px; border: 1px solid #e3e5ea; border-radius: 1
 ul.clearance li.pending { border-color: #f0d27a; background: #fffdf3; }
 .todo-list { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 8px; }
 .todo-list li { background: var(--yellow-50, #fff8db); border: 1px solid var(--yellow, #f5c400); border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+.linklike { background: none; border: 0; padding: 0; color: var(--royal, #1f4fd1); text-decoration: underline; cursor: pointer; font: inherit; text-align: left; }
+.bed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.bed-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.radio-row { border: 0; padding: 0; margin: 0; display: flex; gap: 14px; flex-wrap: wrap; }
+.radio-row label { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }

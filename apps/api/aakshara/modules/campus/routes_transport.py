@@ -99,6 +99,8 @@ def route_out(ctx: Ctx, r: TransportRoute, with_load: bool = True) -> dict:
            "stops": [{"id": str(s.id), "name": s.name, "sequence": s.sequence, "pickup_time": s.pickup_time}
                      for s in stops]}
     if with_load:
+        v0 = ctx.db.get(Vehicle, r.vehicle_id) if r.vehicle_id else None
+        out["vehicle"] = v0.registration_no if v0 else None
         out["allocated"] = ctx.db.scalar(select(func.count()).select_from(TransportAllocation).where(
             TransportAllocation.route_id == r.id, TransportAllocation.active.is_(True)))
         v = ctx.db.get(Vehicle, r.vehicle_id) if r.vehicle_id else None
@@ -162,6 +164,45 @@ def list_routes(ctx: Ctx = access(T, "campus.transport.read", self_service_ok=Fa
     staff_only(ctx)
     rs = ctx.db.scalars(select(TransportRoute).order_by(TransportRoute.code))
     return [route_out(ctx, r) for r in rs if campus_allowed(ctx, r.campus_id)]
+
+
+@router.get("/routes/{route_id}/riders")
+def route_riders(route_id: uuid.UUID, trip_id: uuid.UUID | None = None,
+                 ctx: Ctx = access(T, "campus.transport.read", self_service_ok=False)):
+    """Students on a route with their stop; with trip_id, each rider's latest boarding event on that trip."""
+    staff_only(ctx)
+    r = get_or_404(ctx, TransportRoute, route_id, "Route")
+    if not campus_allowed(ctx, r.campus_id):
+        raise NotFound("Route not found")
+    stops = {x.id: x for x in ctx.db.scalars(select(TransportStop).where(TransportStop.route_id == r.id))}
+    rows = ctx.db.execute(select(TransportAllocation, Student).join(Student, Student.id == TransportAllocation.student_id)
+                          .where(TransportAllocation.route_id == r.id, TransportAllocation.active.is_(True),
+                                 TransportAllocation.student_id.in_(student_scope(ctx)))).all()
+    last: dict = {}
+    if trip_id:
+        for e in ctx.db.scalars(select(BoardingEvent).where(BoardingEvent.trip_id == trip_id)
+                                .order_by(BoardingEvent.occurred_at)):
+            last[e.student_id] = e.kind
+    out = [{"allocation_id": str(a.id), "student_id": str(st.id), "student": st.full_name,
+            "admission_no": st.admission_no, "stop_id": str(a.stop_id),
+            "stop": stops[a.stop_id].name if a.stop_id in stops else None,
+            "sequence": stops[a.stop_id].sequence if a.stop_id in stops else 0,
+            "pickup_time": stops[a.stop_id].pickup_time if a.stop_id in stops else None,
+            "last_event": last.get(st.id)} for a, st in rows]
+    return sorted(out, key=lambda x: (x["sequence"], x["student"]))
+
+
+@router.get("/trips")
+def list_trips(day: date, ctx: Ctx = access(T, "campus.transport.operate")):
+    routes = {r.id: r for r in ctx.db.scalars(select(TransportRoute)) if campus_allowed(ctx, r.campus_id)}
+    out = []
+    for t in ctx.db.scalars(select(Trip).where(Trip.day == day, Trip.route_id.in_(list(routes)))):
+        boarded = ctx.db.scalar(select(func.count(func.distinct(BoardingEvent.student_id))).where(
+            BoardingEvent.trip_id == t.id, BoardingEvent.kind == "board")) or 0
+        r = routes[t.route_id]
+        out.append({"id": str(t.id), "route_id": str(r.id), "route": f"{r.code} · {r.name}", "direction": t.direction,
+                    "status": t.status, "boarded": boarded, "exception_note": t.exception_note})
+    return sorted(out, key=lambda x: (x["route"], x["direction"]))
 
 
 @router.post("/allocations", status_code=201)

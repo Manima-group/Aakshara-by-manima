@@ -88,8 +88,8 @@ def catalogue(q: str | None = None, ctx: Ctx = access(LIB, "campus.library.read"
         avail = ctx.db.scalar(select(func.count()).select_from(BookCopy).where(BookCopy.book_id == b.id,
                                                                                BookCopy.status == "available"))
         total = ctx.db.scalar(select(func.count()).select_from(BookCopy).where(BookCopy.book_id == b.id))
-        out.append({"id": str(b.id), "title": b.title, "author": b.author, "isbn": b.isbn, "available": avail,
-                    "copies": total})
+        out.append({"id": str(b.id), "title": b.title, "author": b.author, "isbn": b.isbn, "subject": b.subject,
+                    "available": avail, "copies": total})
     return out
 
 
@@ -200,3 +200,44 @@ def my_loans(ctx: Ctx = access(LIB, "campus.library.read")):
                           .where(Loan.borrower_id.in_(ids), Loan.returned_at.is_(None)))
     return [{"loan_id": str(loan.id), "title": book.title, "barcode": copy.barcode, "due_on": loan.due_on.isoformat()}
             for loan, copy, book in rows]
+
+
+def _borrowers(ctx: Ctx, loans: list[Loan]) -> dict[uuid.UUID, dict]:
+    sids = [x.borrower_id for x in loans if x.borrower_type == "student"]
+    eids = [x.borrower_id for x in loans if x.borrower_type == "employee"]
+    out = {s.id: {"name": s.full_name, "ref": s.admission_no} for s in ctx.db.scalars(select(Student).where(Student.id.in_(sids)))}
+    out |= {e.id: {"name": e.full_name, "ref": e.employee_no} for e in ctx.db.scalars(select(Employee).where(Employee.id.in_(eids)))}
+    return out
+
+
+@router.get("/loans")
+def list_loans(status: str = "open", borrower_id: uuid.UUID | None = None,
+               ctx: Ctx = access(LIB, "campus.library.operate")):
+    """Issue desk list: open (or recently returned) loans with book, copy and borrower names."""
+    q = (select(Loan, BookCopy, Book).join(BookCopy, BookCopy.id == Loan.copy_id).join(Book, Book.id == BookCopy.book_id))
+    q = q.where(Loan.returned_at.is_(None)) if status == "open" else q.where(Loan.returned_at.is_not(None))
+    if borrower_id:
+        q = q.where(Loan.borrower_id == borrower_id)
+    rows = ctx.db.execute(q.order_by(Loan.due_on if status == "open" else Loan.returned_at.desc()).limit(200)).all()
+    names = _borrowers(ctx, [r[0] for r in rows])
+    today = date.today()
+    out = []
+    for loan, copy, book in rows:
+        late = max(0, (today - loan.due_on).days) if loan.returned_at is None else 0
+        b = names.get(loan.borrower_id, {})
+        out.append({"id": str(loan.id), "title": book.title, "barcode": copy.barcode, "borrower_type": loan.borrower_type,
+                    "borrower_id": str(loan.borrower_id), "borrower": b.get("name"), "borrower_ref": b.get("ref"),
+                    "issued_at": loan.issued_at.isoformat(), "due_on": loan.due_on.isoformat(), "late_days": late,
+                    "accrued_fine_minor": late * FINE_PER_DAY_MINOR, "returned_at": loan.returned_at.isoformat() if loan.returned_at else None,
+                    "fine_minor": loan.fine_minor, "fine_waived": loan.fine_waived})
+    return out
+
+
+@router.get("/books/{book_id}/copies")
+def book_copies(book_id: uuid.UUID, ctx: Ctx = access(LIB, "campus.library.read")):
+    get_or_404(ctx, Book, book_id, "Book")
+    waiting = ctx.db.scalar(select(func.count()).select_from(LibraryReservation).where(
+        LibraryReservation.book_id == book_id, LibraryReservation.status == "waiting"))
+    copies = ctx.db.scalars(select(BookCopy).where(BookCopy.book_id == book_id).order_by(BookCopy.barcode))
+    return {"reservations_waiting": waiting,
+            "copies": [{"id": str(c.id), "barcode": c.barcode, "shelf": c.shelf, "status": c.status} for c in copies]}
