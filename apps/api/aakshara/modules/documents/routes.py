@@ -235,21 +235,46 @@ class TemplateIn(BaseModel):
     schema_: dict = Field(alias="schema")
 
 
-def _tv_out(v: DocumentTemplateVersion) -> dict:
-    return {"id": str(v.id), "template_id": str(v.template_id), "version_no": v.version_no, "status": v.status,
-            "schema": v.schema, "approved_by": str(v.approved_by) if v.approved_by else None,
-            "published_at": v.published_at.isoformat() if v.published_at else None}
+def _tv_out(v: DocumentTemplateVersion, names: dict | None = None, me=None) -> dict:
+    out = {"id": str(v.id), "template_id": str(v.template_id), "version_no": v.version_no, "status": v.status,
+           "schema": v.schema, "approved_by": str(v.approved_by) if v.approved_by else None,
+           "published_at": v.published_at.isoformat() if v.published_at else None,
+           "created_at": v.created_at.isoformat() if v.created_at else None}
+    if names is not None:
+        out["author"] = names.get(v.created_by) if v.created_by else "System"
+        out["approver"] = names.get(v.approved_by) if v.approved_by else None
+        out["authored_by_me"] = v.created_by is not None and v.created_by == me
+    return out
 
 
 @router.get("/api/v1/documents/templates")
 def list_templates(ctx: Ctx = access("documents.studio", "documents.template.read", history=True)):
+    from ..identity.models import User
+
+    templates = ctx.db.scalars(select(DocumentTemplate).order_by(DocumentTemplate.doc_type, DocumentTemplate.name)).all()
+    versions = ctx.db.scalars(select(DocumentTemplateVersion).where(
+        DocumentTemplateVersion.template_id.in_([t.id for t in templates]))
+        .order_by(DocumentTemplateVersion.version_no)).all() if templates else []
+    ids = {u for v in versions for u in (v.created_by, v.approved_by) if u}
+    names = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
     out = []
-    for t in ctx.db.scalars(select(DocumentTemplate).order_by(DocumentTemplate.doc_type, DocumentTemplate.name)):
-        vs = ctx.db.scalars(select(DocumentTemplateVersion).where(DocumentTemplateVersion.template_id == t.id)
-                            .order_by(DocumentTemplateVersion.version_no)).all()
-        out.append({"id": str(t.id), "doc_type": t.doc_type, "name": t.name, "page_size": t.page_size,
-                    "campus_id": str(t.campus_id) if t.campus_id else None, "versions": [_tv_out(v) for v in vs]})
+    for t in templates:
+        vs = [v for v in versions if v.template_id == t.id]
+        out.append({"id": str(t.id), "doc_type": t.doc_type, "doc_type_label": D.DOC_TYPES.get(t.doc_type, (t.doc_type,))[0],
+                    "name": t.name, "page_size": t.page_size, "language": t.language,
+                    "campus_id": str(t.campus_id) if t.campus_id else None,
+                    "live_version": next((v.version_no for v in vs if v.status == "published"), None),
+                    "versions": [_tv_out(v, names, ctx.user_id) for v in vs]})
     return out
+
+
+@router.get("/api/v1/documents/template-vocabulary")
+def template_vocabulary(ctx: Ctx = access("documents.studio", "documents.template.read")):
+    """What a template may contain: document types, page sizes, block types and the allowlisted data fields."""
+    from .renderer import BLOCK_TYPES, FIELD_PATHS, PAGE_SIZES
+
+    return {"doc_types": [{"code": k, "label": v[0]} for k, v in D.DOC_TYPES.items()],
+            "page_sizes": list(PAGE_SIZES), "block_types": sorted(BLOCK_TYPES), "field_paths": sorted(FIELD_PATHS)}
 
 
 @router.post("/api/v1/documents/templates", status_code=201)

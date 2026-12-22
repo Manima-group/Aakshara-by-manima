@@ -21119,6 +21119,26 @@
         ]
       }
     },
+    "/api/v1/documents/template-vocabulary": {
+      "get": {
+        "description": "What a template may contain: document types, page sizes, block types and the allowlisted data fields.",
+        "operationId": "template_vocabulary_api_v1_documents_template_vocabulary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Template Vocabulary",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/documents/templates": {
       "get": {
         "operationId": "list_templates_api_v1_documents_templates_get",

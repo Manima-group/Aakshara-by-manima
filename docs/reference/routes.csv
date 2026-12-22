@@ -271,6 +271,7 @@ POST,/api/v1/documents/template-versions/{version_id}/approve,tenant,documents.s
 GET,/api/v1/documents/template-versions/{version_id}/preview,tenant,documents.studio,documents.template.read,
 POST,/api/v1/documents/template-versions/{version_id}/publish,tenant,documents.studio,documents.template.publish,
 POST,/api/v1/documents/template-versions/{version_id}/retire,tenant,documents.studio,documents.template.publish,
+GET,/api/v1/documents/template-vocabulary,tenant,documents.studio,documents.template.read,
 GET,/api/v1/documents/templates,tenant,documents.studio,documents.template.read,yes
 POST,/api/v1/documents/templates,tenant,documents.studio,documents.template.author,
 POST,/api/v1/documents/templates/{template_id}/versions,tenant,documents.studio,documents.template.author,
