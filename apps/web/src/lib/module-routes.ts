@@ -98,7 +98,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "helpdesk", label: "Helpdesk", group: "Connect", features: ["connect.helpdesk"], permissions: ["connect.ticket.read"], workspace: true,
     endpoint: "/connect/tickets", columns: [c("subject", "Subject"), c("status", "Status", "status"), c("created_at", "Opened", "date")] },
   { slug: "kokila", label: "Kokila assistant", group: "Connect", features: ["ai.kokila"], permissions: ["ai.assistant.use"], workspace: true,
-    endpoint: "/ai/kokila/calls", columns: [c("tool", "Tool"), c("status", "Status", "status"), c("created_at", "When", "date")] },
+    endpoint: "/ai/kokila/calls", columns: [c("tool", "Tool"), c("outcome", "Outcome", "status"), c("at", "When", "date")] },
 ];
 
 export const GROUP_ORDER = ["Overview", "Students", "Admissions", "Academics", "Exams", "Learning", "Finance", "Documents", "People", "Campus", "Career", "Studios", "Migration", "Connect", "Settings"];
