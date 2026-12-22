@@ -310,3 +310,5 @@ dialog.confirm::backdrop { background: rgba(16, 35, 75, 0.4); }
 
 /* Attendance register */
 .data tr.row-warn > * { background: #fff6f4; }
+.pick-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; }
+.error-text { color: #a3261b; font-weight: 600; }

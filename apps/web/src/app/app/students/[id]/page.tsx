@@ -139,7 +139,7 @@ function FeesTab({ id, bal }: { id: string; bal: Bal | null }) {
           <tbody>{inv.data.items.map((x) => <tr key={x.id}><td>{x.number ?? x.invoice_no ?? x.id.slice(0, 8)}</td><td>{formatMinor(x.total_minor)}</td><td>{formatMinor(x.paid_minor)}</td><td>{formatMinor(x.due_minor)}</td><td>{x.due_date ? formatDate(`${x.due_date}T00:00:00`) : "—"}</td><td><StatusBadge status={x.status} /></td></tr>)}</tbody>
         </table></div>
       )}
-      <p className="small"><Link href="/app/fees">Open Fees &amp; invoices</Link> to collect a payment at the counter.</p>
+      <p className="small"><Link href={`/app/cashier?student=${id}`}>Collect a payment at the cashier counter</Link></p>
     </div>
   );
 }

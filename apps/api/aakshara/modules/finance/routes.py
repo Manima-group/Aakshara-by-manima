@@ -499,7 +499,22 @@ class ShiftOpenIn(BaseModel):
 
 def _shift_out(s: CashierShift) -> dict:
     return _snap(s, "id", "counter", "user_id", "opening_float_minor", "expected_cash_minor", "counted_cash_minor",
-                 "variance_minor", "status", "approved_by", "note")
+                 "variance_minor", "status", "approved_by", "note", "created_at", "closed_at")
+
+
+def _shift_collections(ctx: Ctx, s: CashierShift) -> list[dict]:
+    """Everything this cashier took during the shift (cash, cheque, transfer), newest first, with receipt numbers."""
+    from ..documents.models import Receipt
+
+    end = s.closed_at or datetime.now(UTC)
+    q = (select(Payment, Student, Receipt).join(Student, Student.id == Payment.student_id)
+         .outerjoin(Receipt, Receipt.payment_id == Payment.id)
+         .where(Payment.created_by == s.user_id, Payment.created_at >= s.created_at, Payment.created_at <= end,
+                Payment.mode.in_(("cash", "cheque", "transfer")))
+         .order_by(Payment.created_at.desc()).limit(200))
+    return [{**_payment_out(p), "student_name": st.full_name, "admission_no": st.admission_no,
+             "receipt_id": str(r.id) if r else None, "receipt_no": r.number if r else None,
+             "created_at": p.created_at.isoformat()} for p, st, r in ctx.db.execute(q)]
 
 
 @router.post("/shifts", status_code=201)
@@ -519,7 +534,25 @@ def list_shifts(ctx: Ctx = access("finance.offline", "finance.cashier.read", his
     stmt = select(CashierShift).order_by(CashierShift.created_at.desc()).limit(100)
     if not ctx.principal.has("finance.cashier.approve"):
         stmt = stmt.where(CashierShift.user_id == ctx.user_id)
-    return [_shift_out(s) for s in ctx.db.scalars(stmt)]
+    from ..identity.models import User
+
+    rows = list(ctx.db.scalars(stmt))
+    names = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_({s.user_id for s in rows})))}
+    return [{**_shift_out(s), "cashier": names.get(s.user_id), "mine": s.user_id == ctx.user_id} for s in rows]
+
+
+@router.get("/shifts/current")
+def current_shift(ctx: Ctx = access("finance.offline", "finance.cashier.read")):
+    """The signed-in cashier's open shift (or null) with its collections and tender totals, for the counter screen."""
+    s = ctx.db.scalar(select(CashierShift).where(CashierShift.user_id == ctx.user_id, CashierShift.status == "open"))
+    if s is None:
+        return {"shift": None, "collections": [], "totals": {}}
+    cols = _shift_collections(ctx, s)
+    totals: dict[str, int] = {}
+    for c in cols:
+        if c["status"] not in ("cancelled", "bounced", "reversed"):
+            totals[c["mode"]] = totals.get(c["mode"], 0) + int(c["amount_minor"])
+    return {"shift": _shift_out(s), "collections": cols, "totals": totals}
 
 
 class ShiftCloseIn(BaseModel):

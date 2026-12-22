@@ -23519,6 +23519,26 @@
         ]
       }
     },
+    "/api/v1/finance/shifts/current": {
+      "get": {
+        "description": "The signed-in cashier's open shift (or null) with its collections and tender totals, for the counter screen.",
+        "operationId": "current_shift_api_v1_finance_shifts_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Current Shift",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/finance/shifts/{shift_id}/approve": {
       "post": {
         "operationId": "approve_shift_api_v1_finance_shifts__shift_id__approve_post",

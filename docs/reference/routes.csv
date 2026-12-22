@@ -329,6 +329,7 @@ POST,/api/v1/finance/refunds/{refund_id}/confirm,tenant,finance.refund,finance.r
 POST,/api/v1/finance/settlements/import,tenant,finance.reconcile,finance.reconcile.administer,yes
 GET,/api/v1/finance/shifts,tenant,finance.offline,finance.cashier.read,yes
 POST,/api/v1/finance/shifts,tenant,finance.offline,finance.cashier.operate,
+GET,/api/v1/finance/shifts/current,tenant,finance.offline,finance.cashier.read,
 POST,/api/v1/finance/shifts/{shift_id}/approve,tenant,finance.offline,finance.cashier.approve,yes
 POST,/api/v1/finance/shifts/{shift_id}/close,tenant,finance.offline,finance.cashier.operate,yes
 GET,/api/v1/finance/students/{student_id}/balance,tenant,finance.fees,finance.invoice.read,yes
