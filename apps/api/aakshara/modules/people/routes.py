@@ -700,9 +700,12 @@ def confirm_payment(run_id: uuid.UUID, body: ConfirmIn, ctx: Ctx = access("peopl
 # ---------------- Self service ----------------
 
 @router.get("/me")
-def me(ctx: Ctx = access(HR, "people.self.read")):
+def me(optional: bool = False, ctx: Ctx = access(HR, "people.self.read")):
+    """Own staff record. With optional=true, a user with no linked record gets {"linked": false} instead of 404."""
+    if optional and ctx.db.scalar(select(Employee.id).where(Employee.user_id == ctx.user_id)) is None:
+        return {"linked": False}
     e = my_employee(ctx)
-    out = emp_out(e)
+    out = emp_out(e) | {"linked": True}
     out["leave_balances"] = [{"leave_type": b.leave_type, "year": b.year, "days": b.balance_half_days / 2}
                              for b in ctx.db.scalars(select(LeaveBalance).where(LeaveBalance.employee_id == e.id))]
     return out

@@ -28977,7 +28977,20 @@
     },
     "/api/v1/people/me": {
       "get": {
+        "description": "Own staff record. With optional=true, a user with no linked record gets {\"linked\": false} instead of 404.",
         "operationId": "me_api_v1_people_me_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "optional",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Optional",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -28986,6 +28999,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Me",

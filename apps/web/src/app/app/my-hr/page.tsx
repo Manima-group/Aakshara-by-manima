@@ -9,7 +9,7 @@ import { formatDate, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
-type Me = { full_name: string; employee_no: string; leave_balances: { leave_type: string; year: number; days: number }[] };
+type Me = { linked: boolean; full_name: string; employee_no: string; leave_balances: { leave_type: string; year: number; days: number }[] };
 type Leave = { id: string; leave_type: string; start_date: string; end_date: string; days: number; status: string; reason: string | null };
 type Slip = { period: string; gross_minor: number; deductions_minor: number; net_minor: number };
 
@@ -18,10 +18,11 @@ const today = () => new Date().toLocaleDateString("en-CA");
 /** Staff self-service: own leave balance, leave requests and payslips. */
 function MyHr() {
   const { caps } = useSession();
-  const me = useApi<Me>("/people/me");
-  const leave = useApi<Leave[]>("/people/me/leave-requests");
+  const me = useApi<Me>("/people/me?optional=true");
+  const linked = !!me.data?.linked;
+  const leave = useApi<Leave[]>(linked ? "/people/me/leave-requests" : null);
   const payroll = caps?.features["people.payroll"]?.state === "enabled";
-  const slips = useApi<Slip[]>(payroll ? "/people/me/payslips" : null);
+  const slips = useApi<Slip[]>(payroll && linked ? "/people/me/payslips" : null);
   const [f, setF] = useState({ leave_type: "casual", start_date: today(), end_date: today(), half_day: false, reason: "" });
   const [err, setErr] = useState<unknown>(null);
   const [msg, setMsg] = useState("");
@@ -29,8 +30,14 @@ function MyHr() {
     e.preventDefault(); setErr(null); setMsg("");
     try { await api("/people/leave-requests", { body: { ...f, end_date: f.half_day ? f.start_date : f.end_date, reason: f.reason || null } }); setMsg("Leave request sent to HR."); leave.reload(); } catch (x) { setErr(x); }
   }
-  if (me.loading) return <LoadingState />;
-  if (me.error) return <ApiErrorView error={me.error} />;
+  if (me.loading || me.error || !linked) return (
+    <>
+      <PageHead title="My leave & payslips" crumbs={[{ href: "/app", label: "Home" }, { label: "My leave & payslips" }]} />
+      {me.loading ? <LoadingState /> : !me.error
+        ? <EmptyState title="No staff record linked to your account">HR links your sign-in to your staff record on People &amp; HR. Leave and payslips appear here after that.</EmptyState>
+        : <ApiErrorView error={me.error} onRetry={me.reload} />}
+    </>
+  );
   const year = new Date().getFullYear();
   return (
     <>

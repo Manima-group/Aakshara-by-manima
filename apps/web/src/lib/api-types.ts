@@ -6956,7 +6956,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /**
+         * Me
+         * @description Own staff record. With optional=true, a user with no linked record gets {"linked": false} instead of 404.
+         */
         get: operations["me_api_v1_people_me_get"];
         put?: never;
         post?: never;
@@ -27358,7 +27361,9 @@ export interface operations {
     };
     me_api_v1_people_me_get: {
         parameters: {
-            query?: never;
+            query?: {
+                optional?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -27372,6 +27377,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
