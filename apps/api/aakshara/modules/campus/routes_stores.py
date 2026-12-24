@@ -173,6 +173,34 @@ def reorder(ctx: Ctx = access(INV, "campus.inventory.read")):
 
 # ---------------- Canteen POS ----------------
 
+@router.get("/canteen/menu")
+def canteen_menu(ctx: Ctx = access(CANTEEN, "campus.canteen.read")):
+    """Saleable items for the counter: price, stock and allergens (canteen, uniform and stationery categories)."""
+    rows = ctx.db.scalars(select(InventoryItem).where(InventoryItem.category.in_(("canteen", "uniform", "stationery")))
+                          .order_by(InventoryItem.category, InventoryItem.name))
+    return [{"id": str(i.id), "code": i.code, "name": i.name, "category": i.category, "price_minor": i.price_minor,
+             "stock_qty": i.stock_qty, "allow_negative": i.allow_negative, "allergens": i.allergens or []} for i in rows]
+
+
+@router.get("/canteen/orders")
+def canteen_orders(ctx: Ctx = access(CANTEEN, "campus.canteen.read")):
+    """Today's counter sales (institution day, IST), newest first, with totals by payment mode."""
+    from datetime import datetime, time, timedelta
+
+    from aakshara.core.clock import INSTITUTION_TZ, institution_today
+
+    start = datetime.combine(institution_today(), time.min, tzinfo=INSTITUTION_TZ)
+    rows = list(ctx.db.scalars(select(PosOrder).where(PosOrder.created_at >= start, PosOrder.created_at < start + timedelta(days=1))
+                               .order_by(PosOrder.created_at.desc()).limit(500)))
+    totals: dict[str, int] = {}
+    for o in rows:
+        if o.status not in ("cancelled", "refunded"):
+            totals[o.payment_mode] = totals.get(o.payment_mode, 0) + o.total_minor
+    return {"orders": [{"id": str(o.id), "at": o.created_at.isoformat(), "total_minor": o.total_minor, "status": o.status,
+                        "payment_mode": o.payment_mode, "items": sum(int(ln["qty"]) for ln in o.lines),
+                        "lines": o.lines} for o in rows], "totals_minor": totals}
+
+
 @router.post("/canteen/orders", status_code=201)
 def pos_order(body: PosIn, ctx: Ctx = access(CANTEEN, "campus.canteen.operate")):
     key = idempotency.key_from(ctx)

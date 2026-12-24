@@ -3,6 +3,7 @@ web,/app/inbox,Inbox,Overview,core.tenancy,(any staff),,both,dedicated
 web,/app/students,Students,Students,student.master,students.student.read,,both,dedicated
 web,/app/academics,Academic structure,Academics,academics.structure,academics.structure.read,,both,dedicated
 web,/app/setup,Setup guide,Settings,core.tenancy,academics.structure.administer;finance.fee.administer;people.employee.create;campus.transport.administer;campus.hostel.administer,,both,dedicated
+web,/app/regulatory,Government returns,Settings,integration.gov,regulatory.template.read;regulatory.export.read,,both,dedicated
 web,/app/members,Staff & roles,Settings,core.rbac,tenancy.member.read,,both,dedicated
 web,/app/audit,Audit history,Settings,core.audit,audit.event.read,,both,dedicated
 web,/app/entitlements,Modules & features,Settings,core.tenancy,tenancy.entitlement.request,,both,dedicated
@@ -13,6 +14,8 @@ web,/app/timetable,Timetable,Academics,academics.timetable,academics.timetable.r
 web,/app/rollover,Year rollover,Academics,academics.rollover,academics.rollover.read,,both,generic workspace
 web,/app/exams,Examinations,Exams,academics.exams,exams.exam.read;exams.marks.read;exams.result.read,/exams/sessions,both,generic workspace
 web,/app/homework,Homework & diary,Academics,academics.diary,academics.diary.create,,both,dedicated
+web,/app/ptm,Parent-teacher meetings,Academics,academics.ptm,academics.ptm.create,,both,dedicated
+web,/app/credits,Credits & records,Academics,academics.credits,academics.credits.read,,college,dedicated
 web,/app/lms,Aakshara Learn,Learning,lms.core,lms.course.read,/lms/courses,both,generic workspace
 web,/app/fees,Fees & invoices,Finance,finance.fees,finance.invoice.read,/finance/invoices,both,generic workspace
 web,/app/cashier,Cashier counter,Finance,finance.offline,finance.cashier.operate,/finance/shifts,both,generic workspace
@@ -31,6 +34,7 @@ web,/app/gate,Gate & visitors,Campus,campus.gate,campus.gate.read,/campus/gate/l
 web,/app/library,Library,Campus,campus.library,campus.library.read,/campus/library/books,both,generic workspace
 web,/app/hostel,Hostel,Campus,campus.hostel,campus.hostel.read,/campus/hostel/occupancy,both,generic workspace
 web,/app/clinic,Clinic,Campus,student.health;student.counselling,students.health.read;students.counselling.read,,both,generic workspace
+web,/app/canteen,Canteen counter,Campus,campus.canteen,campus.canteen.read,,both,dedicated
 web,/app/inventory,Inventory & procurement,Campus,campus.inventory,campus.inventory.read,/campus/inventory/items,both,generic workspace
 web,/app/facilities,Facilities & maintenance,Campus,campus.facilities;campus.maintenance,campus.facility.read;campus.maintenance.read,/campus/facilities/resources,both,generic workspace
 web,/app/events,Events & sports,Campus,campus.events;campus.sports,campus.event.read,/campus/events,both,generic workspace

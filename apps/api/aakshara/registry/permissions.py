@@ -231,7 +231,8 @@ TENANT_ROLES: dict[str, list[str]] = {
                 "lms.course.read", "lms.assignment.read", "lms.assignment.submit", "lms.quiz.read",
                 "lms.quiz.attempt", "lms.gradebook.read", "lms.discussion.read", "lms.discussion.post",
                 "career.placement.apply", "career.placement.read", "finance.invoice.read", "documents.receipt.read",
-                "connect.ticket.create", "connect.ticket.read", "studio.form.respond", "exams.revaluation.request"],
+                "connect.ticket.create", "connect.ticket.read", "studio.form.respond", "exams.revaluation.request",
+                "exams.revaluation.read"],
 }
 # W2 additions (append-only): regulatory exports for owner/principal; exam controller reads vault logs.
 TENANT_ROLES["institution_owner"].append("regulatory.*")

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
+import { AlumniDirectory, Internships } from "@/components/app/CareerExtras";
 import { ConfirmDialog, Field, MoneyText, PageHead, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
@@ -35,8 +36,12 @@ function Placements() {
 }
 
 function StaffView({ staff }: { staff: boolean }) {
+  const { caps } = useSession();
+  const on = (f: string, p: string) => caps?.features[f]?.state === "enabled" && !!caps?.permissions.includes(p);
   const [tab, setTab] = useState("drives");
-  const tabs = [{ id: "drives", label: "Drives" }, ...(staff ? [{ id: "employers", label: "Employers" }] : []), { id: "report", label: "Placement report" }];
+  const tabs = [{ id: "drives", label: "Drives" }, ...(staff ? [{ id: "employers", label: "Employers" }] : []), { id: "report", label: "Placement report" },
+    ...(on("career.internships", "career.internship.read") ? [{ id: "internships", label: "Internships" }] : []),
+    ...(on("career.alumni", "career.alumni.read") ? [{ id: "alumni", label: "Alumni" }] : [])];
   return (
     <>
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Placement sections" />
@@ -44,6 +49,8 @@ function StaffView({ staff }: { staff: boolean }) {
         {tab === "drives" && <Drives staff={staff} />}
         {tab === "employers" && <Employers />}
         {tab === "report" && <PlacementReport />}
+        {tab === "internships" && <Internships admin={!!caps?.permissions.includes("career.internship.administer")} />}
+        {tab === "alumni" && <AlumniDirectory />}
       </div>
     </>
   );

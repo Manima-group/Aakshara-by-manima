@@ -216,10 +216,14 @@ def register(session_id: uuid.UUID, ctx: Ctx = access(FE, "exams.exam.administer
 
 @router.get("/exams/sessions/{session_id}/registrations")
 def registrations(session_id: uuid.UUID, ctx: Ctx = access(FE, "exams.exam.read")):
-    return [{"id": str(r.id), "student_id": str(r.student_id), "eligible": r.eligible,
-             "snapshot": r.eligibility_snapshot, "exception_reason": r.exception_reason,
-             "hall_ticket_requested": r.hall_ticket_requested}
-            for r in ctx.db.scalars(select(ExamRegistration).where(ExamRegistration.session_id == session_id))]
+    regs = list(ctx.db.scalars(select(ExamRegistration).where(ExamRegistration.session_id == session_id)))
+    sts = {st.id: st for st in ctx.db.scalars(select(Student).where(Student.id.in_({r.student_id for r in regs})))}
+    out = [{"id": str(r.id), "student_id": str(r.student_id), "eligible": r.eligible,
+            "full_name": sts[r.student_id].full_name if r.student_id in sts else None,
+            "admission_no": sts[r.student_id].admission_no if r.student_id in sts else None,
+            "snapshot": r.eligibility_snapshot, "exception_reason": r.exception_reason,
+            "accommodations": r.accommodations, "hall_ticket_requested": r.hall_ticket_requested} for r in regs]
+    return sorted(out, key=lambda x: x["admission_no"] or "")
 
 
 class ExceptionIn(BaseModel):
@@ -299,6 +303,30 @@ def seating(paper_id: uuid.UUID, body: SeatingIn, ctx: Ctx = access(FE, "exams.e
             i += 1
     ctx.db.flush()
     return {"seated": i}
+
+
+@router.get("/exams/papers/{paper_id}/seating")
+def seating_plan(paper_id: uuid.UUID, ctx: Ctx = access(FE, "exams.exam.read")):
+    """Seat plan and invigilators for one paper, plus the rooms that can be used (rooms of concurrent papers marked)."""
+    from ..identity.models import User
+
+    p = ctx.db.get(ExamPaper, paper_id)
+    if p is None:
+        raise NotFound("Paper not found")
+    rooms = {r.id: r for r in ctx.db.scalars(select(Room).order_by(Room.code))}
+    others = _overlapping_papers(ctx, p)
+    busy = set(ctx.db.scalars(select(Seating.room_id).where(Seating.paper_id.in_(others)))) if others else set()
+    seats = list(ctx.db.scalars(select(Seating).where(Seating.paper_id == p.id).order_by(Seating.room_id, Seating.seat_no)))
+    sts = {st.id: st for st in ctx.db.scalars(select(Student).where(Student.id.in_({x.student_id for x in seats})))}
+    inv = list(ctx.db.scalars(select(InvigilatorAssignment).where(InvigilatorAssignment.paper_id == p.id)))
+    names = dict(ctx.db.execute(select(User.id, User.full_name).where(User.id.in_({i.user_id for i in inv})))) if inv else {}
+    return {"rooms": [{"id": str(r.id), "code": r.code, "capacity": r.capacity, "kind": r.kind, "busy": r.id in busy}
+                      for r in rooms.values()],
+            "seats": [{"room": rooms[x.room_id].code if x.room_id in rooms else None, "seat_no": x.seat_no,
+                       "student_id": str(x.student_id), "full_name": sts[x.student_id].full_name if x.student_id in sts else None,
+                       "admission_no": sts[x.student_id].admission_no if x.student_id in sts else None} for x in seats],
+            "invigilators": [{"room": rooms[i.room_id].code if i.room_id in rooms else None, "name": names.get(i.user_id)}
+                             for i in inv]}
 
 
 class InvigIn(BaseModel):
@@ -793,7 +821,8 @@ def graduation_audit(student_id: uuid.UUID, ctx: Ctx = access(FE, "exams.exam.re
 
 
 class RevalIn(BaseModel):
-    subject_id: uuid.UUID
+    subject_id: uuid.UUID | None = None
+    subject_code: str | None = Field(default=None, max_length=20)  # results list subjects by code
 
 
 @router.post("/exams/sessions/{session_id}/students/{student_id}/revaluation", status_code=201)
@@ -803,6 +832,10 @@ def request_reval(session_id: uuid.UUID, student_id: uuid.UUID, body: RevalIn,
     s = _session(ctx, session_id)
     if not _released(s):
         raise NotFound("Results not found")
+    if body.subject_id is None and body.subject_code:
+        body.subject_id = ctx.db.scalar(select(Subject.id).where(Subject.code == body.subject_code))
+    if body.subject_id is None or ctx.db.get(Subject, body.subject_id) is None:
+        raise Unprocessable("Choose the subject to re-check", code="subject_required")
     if ctx.db.scalar(select(Revaluation.id).where(Revaluation.session_id == s.id, Revaluation.student_id == st.id,
                                                   Revaluation.subject_id == body.subject_id,
                                                   Revaluation.status == "requested")):
@@ -818,6 +851,27 @@ def request_reval(session_id: uuid.UUID, student_id: uuid.UUID, body: RevalIn,
                      "currency": _rules(ctx, s).get("currency", "INR"), "fee_head_code": "REVAL"}, tenant_id=ctx.tenant_id)
     ctx.audit("exam.revaluation_requested", "exam_revaluation", r.id)
     return {"id": str(r.id), "status": r.status, "fee_minor": fee}
+
+
+@router.get("/exams/revaluations")
+def list_revaluations(status: str | None = None, student_id: uuid.UUID | None = None,
+                      ctx: Ctx = access(FRV, "exams.revaluation.read")):
+    q = select(Revaluation).where(Revaluation.student_id.in_(student_scope(ctx)))
+    if status:
+        q = q.where(Revaluation.status == status)
+    if student_id:
+        q = q.where(Revaluation.student_id == get_student(ctx, student_id).id)
+    rows = list(ctx.db.scalars(q.order_by(Revaluation.created_at.desc()).limit(200)))
+    sts = {x.id: x for x in ctx.db.scalars(select(Student).where(Student.id.in_({r.student_id for r in rows})))}
+    subs = {x.id: x for x in ctx.db.scalars(select(Subject).where(Subject.id.in_({r.subject_id for r in rows})))}
+    sess = {x.id: x for x in ctx.db.scalars(select(ExamSession).where(ExamSession.id.in_({r.session_id for r in rows})))}
+    return [{"id": str(r.id), "session_id": str(r.session_id), "session": sess[r.session_id].name if r.session_id in sess else None,
+             "student_id": str(r.student_id), "full_name": sts[r.student_id].full_name if r.student_id in sts else None,
+             "admission_no": sts[r.student_id].admission_no if r.student_id in sts else None,
+             "subject_id": str(r.subject_id), "subject": subs[r.subject_id].name if r.subject_id in subs else None,
+             "subject_code": subs[r.subject_id].code if r.subject_id in subs else None,
+             "status": r.status, "fee_minor": r.fee_minor, "reason": r.reason, "new_marks": r.new_marks,
+             "created_at": r.created_at.isoformat()} for r in rows]
 
 
 class RevalDecideIn(BaseModel):
@@ -1061,6 +1115,28 @@ def create_template(body: TemplateIn, ctx: Ctx = access(FG, "regulatory.template
     ctx.db.flush()
     ctx.audit("regulatory.template_created", "regulatory_template", t.id, after={"scheme": body.scheme, "version": n})
     return {"id": str(t.id), "version_no": n}
+
+
+@router.get("/regulatory/sources")
+def regulatory_sources(ctx: Ctx = access(FG, "regulatory.template.read")):
+    """Approved data sources a template column may map to."""
+    return sorted(SOURCES)
+
+
+@router.get("/regulatory/templates")
+def regulatory_templates(ctx: Ctx = access(FG, "regulatory.template.read")):
+    return [{"id": str(t.id), "scheme": t.scheme, "version_no": t.version_no, "mapping": t.mapping,
+             "created_at": t.created_at.isoformat()}
+            for t in ctx.db.scalars(select(RegulatoryTemplate).order_by(RegulatoryTemplate.scheme,
+                                                                         RegulatoryTemplate.version_no.desc()))]
+
+
+@router.get("/regulatory/exports")
+def regulatory_exports(ctx: Ctx = access(FG, "regulatory.export.read")):
+    rows = list(ctx.db.scalars(select(RegulatoryExport).order_by(RegulatoryExport.created_at.desc()).limit(100)))
+    return [{"id": str(e.id), "template_id": str(e.template_id), "scheme": (e.lineage or {}).get("scheme"),
+             "template_version": (e.lineage or {}).get("template_version"), "rows": e.row_count,
+             "missing": len(e.missing or []), "status": e.status, "created_at": e.created_at.isoformat()} for e in rows]
 
 
 @router.post("/regulatory/exports", status_code=201)

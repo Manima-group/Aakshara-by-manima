@@ -6267,15 +6267,31 @@
       },
       "RevalIn": {
         "properties": {
+          "subject_code": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Code"
+          },
           "subject_id": {
-            "format": "uuid",
-            "title": "Subject Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
           }
         },
-        "required": [
-          "subject_id"
-        ],
         "title": "RevalIn",
         "type": "object"
       },
@@ -11075,6 +11091,45 @@
       }
     },
     "/api/v1/academics/course-registrations": {
+      "get": {
+        "operationId": "list_course_registrations_api_v1_academics_course_registrations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Course Registrations",
+        "tags": [
+          "academics"
+        ]
+      },
       "post": {
         "operationId": "register_course_api_v1_academics_course_registrations_post",
         "requestBody": {
@@ -11155,6 +11210,68 @@
       }
     },
     "/api/v1/academics/credit-transfers": {
+      "get": {
+        "operationId": "list_credit_transfers_api_v1_academics_credit_transfers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "student_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Student Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Credit Transfers",
+        "tags": [
+          "academics"
+        ]
+      },
       "post": {
         "operationId": "request_transfer_api_v1_academics_credit_transfers_post",
         "requestBody": {
@@ -11370,7 +11487,7 @@
     },
     "/api/v1/academics/diary/sections": {
       "get": {
-        "description": "Sections the caller may post homework to (taught or class-teacher sections; every allowed section for staff-wide\nroles), each with the subjects the caller teaches there. Only years that still accept entries.",
+        "description": "Sections the caller may post homework to.",
         "operationId": "diary_sections_api_v1_academics_diary_sections_get",
         "responses": {
           "200": {
@@ -11778,6 +11895,46 @@
         "summary": "Create Program",
         "tags": [
           "academics"
+        ]
+      }
+    },
+    "/api/v1/academics/ptm/mine": {
+      "get": {
+        "description": "Guardian view: each linked child's class, its open meeting slots and the child's booking.",
+        "operationId": "ptm_mine_api_v1_academics_ptm_mine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ptm Mine",
+        "tags": [
+          "academic-ops"
+        ]
+      }
+    },
+    "/api/v1/academics/ptm/sections": {
+      "get": {
+        "description": "Sections the caller may open meeting slots for.",
+        "operationId": "ptm_sections_api_v1_academics_ptm_sections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ptm Sections",
+        "tags": [
+          "academic-ops"
         ]
       }
     },
@@ -14908,7 +15065,45 @@
         ]
       }
     },
+    "/api/v1/campus/canteen/menu": {
+      "get": {
+        "description": "Saleable items for the counter: price, stock and allergens (canteen, uniform and stationery categories).",
+        "operationId": "canteen_menu_api_v1_campus_canteen_menu_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Canteen Menu",
+        "tags": [
+          "campus-stores"
+        ]
+      }
+    },
     "/api/v1/campus/canteen/orders": {
+      "get": {
+        "description": "Today's counter sales (institution day, IST), newest first, with totals by payment mode.",
+        "operationId": "canteen_orders_api_v1_campus_canteen_orders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Canteen Orders",
+        "tags": [
+          "campus-stores"
+        ]
+      },
       "post": {
         "operationId": "pos_order_api_v1_campus_canteen_orders_post",
         "requestBody": {
@@ -18898,6 +19093,23 @@
       }
     },
     "/api/v1/career/alumni/me": {
+      "get": {
+        "operationId": "alumni_me_get_api_v1_career_alumni_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Alumni Me Get",
+        "tags": [
+          "career"
+        ]
+      },
       "put": {
         "operationId": "alumni_me_api_v1_career_alumni_me_put",
         "requestBody": {
@@ -21669,6 +21881,46 @@
       }
     },
     "/api/v1/exams/papers/{paper_id}/seating": {
+      "get": {
+        "description": "Seat plan and invigilators for one paper, plus the rooms that can be used (rooms of concurrent papers marked).",
+        "operationId": "seating_plan_api_v1_exams_papers__paper_id__seating_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seating Plan",
+        "tags": [
+          "exams"
+        ]
+      },
       "post": {
         "operationId": "seating_api_v1_exams_papers__paper_id__seating_post",
         "parameters": [
@@ -21816,6 +22068,70 @@
           }
         },
         "summary": "Eligibility Exception",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/revaluations": {
+      "get": {
+        "operationId": "list_revaluations_api_v1_exams_revaluations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "student_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Student Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Revaluations",
         "tags": [
           "exams"
         ]
@@ -33393,6 +33709,23 @@
       }
     },
     "/api/v1/regulatory/exports": {
+      "get": {
+        "operationId": "regulatory_exports_api_v1_regulatory_exports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Regulatory Exports",
+        "tags": [
+          "exams"
+        ]
+      },
       "post": {
         "description": "Generates a file for manual upload by the institution. Aakshara never submits to government portals.",
         "operationId": "generate_export_api_v1_regulatory_exports_post",
@@ -33475,7 +33808,44 @@
         ]
       }
     },
+    "/api/v1/regulatory/sources": {
+      "get": {
+        "description": "Approved data sources a template column may map to.",
+        "operationId": "regulatory_sources_api_v1_regulatory_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Regulatory Sources",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
     "/api/v1/regulatory/templates": {
+      "get": {
+        "operationId": "regulatory_templates_api_v1_regulatory_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Regulatory Templates",
+        "tags": [
+          "exams"
+        ]
+      },
       "post": {
         "operationId": "create_template_api_v1_regulatory_templates_post",
         "requestBody": {
@@ -35088,6 +35458,48 @@
         ]
       }
     },
+    "/api/v1/studio/forms/{form_id}/summary": {
+      "get": {
+        "description": "Survey results: response count and a tally per choice field (dropdown, multiselect, checkbox, consent).",
+        "operationId": "form_summary_api_v1_studio_forms__form_id__summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "form_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Form Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Form Summary",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
     "/api/v1/studio/forms/{form_id}/versions": {
       "post": {
         "operationId": "create_form_version_api_v1_studio_forms__form_id__versions_post",
@@ -35309,6 +35721,26 @@
           }
         },
         "summary": "Submit Form",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/v1/studio/my-forms": {
+      "get": {
+        "description": "Live surveys and feedback forms the caller can answer in the portal (staff-only fields removed), with whether\nthe caller has already answered.",
+        "operationId": "my_forms_api_v1_studio_my_forms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Forms",
         "tags": [
           "studio"
         ]

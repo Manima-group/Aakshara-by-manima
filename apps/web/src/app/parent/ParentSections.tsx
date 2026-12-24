@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { PortalForms } from "@/components/app/FormFill";
 import { Field, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
@@ -22,6 +23,8 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
     ...(on("academics.exams") && can("exams.result.read") ? [{ id: "results", label: "Results" }] : []),
     ...(on("academics.diary") && can("academics.diary.read") ? [{ id: "diary", label: "Homework & notes" }] : []),
     ...(on("academics.leave") && can("academics.leave.read") ? [{ id: "leave", label: "Leave" }] : []),
+    ...(!isStudent && on("academics.ptm") && can("academics.ptm.read") ? [{ id: "ptm", label: "Meet the teacher" }] : []),
+    ...(on("studio.forms") && can("studio.form.respond") ? [{ id: "forms", label: "Surveys" }] : []),
     { id: "messages", label: "Messages" },
   ];
   const [tab, setTab] = useState(tabs[0]?.id ?? "messages");
@@ -31,9 +34,11 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Portal sections" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} style={{ paddingTop: 12 }}>
         {tab === "attendance" && <Attendance id={studentId} />}
-        {tab === "results" && <Results id={studentId} />}
+        {tab === "results" && <Results id={studentId} reval={on("exams.revaluation") && can("exams.revaluation.request")} />}
         {tab === "diary" && <DiaryTab studentId={studentId} />}
         {tab === "leave" && <LeaveTab id={studentId} canRequest={can("academics.leave.create")} />}
+        {tab === "ptm" && <PtmTab studentId={studentId} />}
+        {tab === "forms" && <PortalForms />}
         {tab === "messages" && <Messages />}
       </div>
     </section>
@@ -64,21 +69,37 @@ function Attendance({ id }: { id: string }) {
   );
 }
 
-function Results({ id }: { id: string }) {
+type Reval = { id: string; session_id: string; subject_code: string | null; status: string; fee_minor: number };
+
+function Results({ id, reval }: { id: string; reval: boolean }) {
   const r = useApi<Res[]>(`/exams/students/${id}/results`);
+  const rv = useApi<Reval[]>(reval ? `/exams/revaluations?student_id=${id}` : null);
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState("");
+  async function ask(session: string, code: string) {
+    setErr(null); setMsg("");
+    try {
+      const x = await api<{ fee_minor: number }>(`/exams/sessions/${session}/students/${id}/revaluation`, { body: { subject_code: code } });
+      setMsg(`Re-check requested for ${code}.${x.fee_minor ? ` A fee of ₹${(x.fee_minor / 100).toFixed(2)} has been added to your fees.` : ""} The exam office will decide.`); rv.reload();
+    } catch (e) { setErr(e); }
+  }
   if (r.loading) return <LoadingState />;
   if (r.error) return <ApiErrorView error={r.error} onRetry={r.reload} />;
   if (!r.data?.length) return <EmptyState title="No results published yet">Results appear here on the day the school releases them.</EmptyState>;
+  const status = (sid: string, code: string) => rv.data?.find((x) => x.session_id === sid && x.subject_code === code)?.status;
   return (
     <div className="stack">
+      {msg && <p role="status" className="next-step">{msg}</p>}
+      {err ? <ApiErrorView error={err} /> : null}
       {r.data.map((x) => (
         <article key={x.session_id} className="card">
           <h3 className="h3">{x.session} <StatusBadge status={x.passed ? "passed" : "failed"} /></h3>
           <p>{x.pct != null && <>Percentage <strong>{x.pct}%</strong> · </>}GPA <strong>{x.sgpa ?? "—"}</strong>{x.rank ? <> · Rank <strong>{x.rank}</strong></> : null}{x.backlogs.length ? <span className="error-text"> · To clear: {x.backlogs.join(", ")}</span> : null}</p>
           <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Subjects in {x.session}</caption>
-            <thead><tr><th scope="col">Subject</th><th scope="col">Marks</th><th scope="col">Grade</th><th scope="col">Result</th></tr></thead>
+            <thead><tr><th scope="col">Subject</th><th scope="col">Marks</th><th scope="col">Grade</th><th scope="col">Result</th>{reval && <th scope="col">Re-check</th>}</tr></thead>
             <tbody>{Object.entries(x.subjects).map(([code, s]) => (
-              <tr key={code}><td>{code}</td><td>{s.total ?? "—"}{s.max ? ` / ${s.max}` : ""}</td><td>{s.grade ?? "—"}</td><td>{s.status ? <StatusBadge status={s.status === "pass" ? "passed" : s.status} /> : "—"}</td></tr>))}
+              <tr key={code}><td>{code}</td><td>{s.total ?? "—"}{s.max ? ` / ${s.max}` : ""}</td><td>{s.grade ?? "—"}</td><td>{s.status ? <StatusBadge status={s.status === "pass" ? "passed" : s.status} /> : "—"}</td>
+                {reval && <td>{status(x.session_id, code) ? <StatusBadge status={status(x.session_id, code)!} /> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => ask(x.session_id, code)}>Ask for re-check</button>}</td>}</tr>))}
             </tbody></table></div>
         </article>
       ))}
@@ -143,6 +164,35 @@ function LeaveTab({ id, canRequest }: { id: string; canRequest: boolean }) {
           <tbody>{mine.map((l) => <tr key={l.id}><td>{d(l.from_date)} – {d(l.to_date)}</td><td>{l.days}</td><td>{l.reason ?? "—"}</td><td><StatusBadge status={l.status} /></td></tr>)}</tbody>
         </table></div>
       )}
+    </div>
+  );
+}
+
+type PtmChild = { student_id: string; section: string; booked: { id: string; starts_at: string; ends_at: string; teacher: string | null } | null; open: { id: string; starts_at: string; ends_at: string; teacher: string | null }[] };
+
+function PtmTab({ studentId }: { studentId: string }) {
+  const r = useApi<PtmChild[]>("/academics/ptm/mine");
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState("");
+  async function book(id: string) {
+    setErr(null); setMsg("");
+    try { await api(`/academics/ptm/slots/${id}/book`, { body: { student_id: studentId } }); setMsg("Booked. The teacher can see your booking."); r.reload(); } catch (x) { setErr(x); r.reload(); }
+  }
+  if (r.loading) return <LoadingState />;
+  if (r.error) return <ApiErrorView error={r.error} onRetry={r.reload} />;
+  const c = r.data?.find((x) => x.student_id === studentId);
+  if (!c) return <EmptyState title="No class found">Meetings appear once your child is placed in a class.</EmptyState>;
+  return (
+    <div className="stack">
+      {msg && <p role="status" className="next-step">{msg}</p>}
+      {err ? <ApiErrorView error={err} /> : null}
+      {c.booked ? <p className="card next-step">Your meeting with {c.booked.teacher ?? "the teacher"} is on <strong>{formatDateTime(c.booked.starts_at)}</strong> ({c.section}).</p>
+        : !c.open.length ? <EmptyState title="No meeting slots open">The class teacher of {c.section} will open slots before the next meeting day.</EmptyState> : (
+          <>
+            <p className="meta">Choose one slot for {c.section}.</p>
+            <ul className="item-list">{c.open.map((s) => <li key={s.id}><strong>{formatDateTime(s.starts_at)}</strong> <span className="meta">· {s.teacher ?? "Teacher"}</span> <button type="button" className="btn btn-primary btn-sm" onClick={() => book(s.id)}>Book</button></li>)}</ul>
+          </>
+        )}
     </div>
   );
 }

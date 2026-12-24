@@ -194,7 +194,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Course Registrations */
+        get: operations["list_course_registrations_api_v1_academics_course_registrations_get"];
         put?: never;
         /** Register Course */
         post: operations["register_course_api_v1_academics_course_registrations_post"];
@@ -228,7 +229,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Credit Transfers */
+        get: operations["list_credit_transfers_api_v1_academics_credit_transfers_get"];
         put?: never;
         /** Request Transfer */
         post: operations["request_transfer_api_v1_academics_credit_transfers_post"];
@@ -299,8 +301,7 @@ export interface paths {
         };
         /**
          * Diary Sections
-         * @description Sections the caller may post homework to (taught or class-teacher sections; every allowed section for staff-wide
-         *     roles), each with the subjects the caller teaches there. Only years that still accept entries.
+         * @description Sections the caller may post homework to.
          */
         get: operations["diary_sections_api_v1_academics_diary_sections_get"];
         put?: never;
@@ -446,6 +447,46 @@ export interface paths {
         put?: never;
         /** Create Program */
         post: operations["create_program_api_v1_academics_programs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/ptm/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ptm Mine
+         * @description Guardian view: each linked child's class, its open meeting slots and the child's booking.
+         */
+        get: operations["ptm_mine_api_v1_academics_ptm_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/ptm/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ptm Sections
+         * @description Sections the caller may open meeting slots for.
+         */
+        get: operations["ptm_sections_api_v1_academics_ptm_sections_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1641,6 +1682,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/canteen/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Canteen Menu
+         * @description Saleable items for the counter: price, stock and allergens (canteen, uniform and stationery categories).
+         */
+        get: operations["canteen_menu_api_v1_campus_canteen_menu_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/canteen/orders": {
         parameters: {
             query?: never;
@@ -1648,7 +1709,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Canteen Orders
+         * @description Today's counter sales (institution day, IST), newest first, with totals by payment mode.
+         */
+        get: operations["canteen_orders_api_v1_campus_canteen_orders_get"];
         put?: never;
         /** Pos Order */
         post: operations["pos_order_api_v1_campus_canteen_orders_post"];
@@ -3095,7 +3160,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Alumni Me Get */
+        get: operations["alumni_me_get_api_v1_career_alumni_me_get"];
         /** Alumni Me */
         put: operations["alumni_me_api_v1_career_alumni_me_put"];
         post?: never;
@@ -4206,7 +4272,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Seating Plan
+         * @description Seat plan and invigilators for one paper, plus the rooms that can be used (rooms of concurrent papers marked).
+         */
+        get: operations["seating_plan_api_v1_exams_papers__paper_id__seating_get"];
         put?: never;
         /** Seating */
         post: operations["seating_api_v1_exams_papers__paper_id__seating_post"];
@@ -4244,6 +4314,23 @@ export interface paths {
         put?: never;
         /** Eligibility Exception */
         post: operations["eligibility_exception_api_v1_exams_registrations__reg_id__exception_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/revaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Revaluations */
+        get: operations["list_revaluations_api_v1_exams_revaluations_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8563,7 +8650,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Regulatory Exports */
+        get: operations["regulatory_exports_api_v1_regulatory_exports_get"];
         put?: never;
         /**
          * Generate Export
@@ -8593,6 +8681,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/regulatory/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Regulatory Sources
+         * @description Approved data sources a template column may map to.
+         */
+        get: operations["regulatory_sources_api_v1_regulatory_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/regulatory/templates": {
         parameters: {
             query?: never;
@@ -8600,7 +8708,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Regulatory Templates */
+        get: operations["regulatory_templates_api_v1_regulatory_templates_get"];
         put?: never;
         /** Create Template */
         post: operations["create_template_api_v1_regulatory_templates_post"];
@@ -9144,6 +9253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/studio/forms/{form_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Form Summary
+         * @description Survey results: response count and a tally per choice field (dropdown, multiselect, checkbox, consent).
+         */
+        get: operations["form_summary_api_v1_studio_forms__form_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/studio/forms/{form_id}/versions": {
         parameters: {
             query?: never;
@@ -9206,6 +9335,27 @@ export interface paths {
         put?: never;
         /** Submit Form */
         post: operations["submit_form_api_v1_studio_forms__form_key__submissions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/studio/my-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Forms
+         * @description Live surveys and feedback forms the caller can answer in the portal (staff-only fields removed), with whether
+         *     the caller has already answered.
+         */
+        get: operations["my_forms_api_v1_studio_my_forms_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12122,11 +12272,10 @@ export interface components {
         };
         /** RevalIn */
         RevalIn: {
-            /**
-             * Subject Id
-             * Format: uuid
-             */
-            subject_id: string;
+            /** Subject Code */
+            subject_code?: string | null;
+            /** Subject Id */
+            subject_id?: string | null;
         };
         /** RevokeIn */
         RevokeIn: {
@@ -14264,6 +14413,37 @@ export interface operations {
             };
         };
     };
+    list_course_registrations_api_v1_academics_course_registrations_get: {
+        parameters: {
+            query: {
+                student_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_course_api_v1_academics_course_registrations_post: {
         parameters: {
             query?: never;
@@ -14304,6 +14484,38 @@ export interface operations {
             path: {
                 reg_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_credit_transfers_api_v1_academics_credit_transfers_get: {
+        parameters: {
+            query?: {
+                student_id?: string | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -14804,6 +15016,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ptm_mine_api_v1_academics_ptm_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    ptm_sections_api_v1_academics_ptm_sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -17246,6 +17498,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    canteen_menu_api_v1_campus_canteen_menu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    canteen_orders_api_v1_campus_canteen_orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -20378,6 +20670,26 @@ export interface operations {
             };
         };
     };
+    alumni_me_get_api_v1_career_alumni_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     alumni_me_api_v1_career_alumni_me_put: {
         parameters: {
             query?: never;
@@ -22540,6 +22852,37 @@ export interface operations {
             };
         };
     };
+    seating_plan_api_v1_exams_papers__paper_id__seating_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     seating_api_v1_exams_papers__paper_id__seating_post: {
         parameters: {
             query?: never;
@@ -22624,6 +22967,38 @@ export interface operations {
                 "application/json": components["schemas"]["aakshara__modules__exams__routes__ExceptionIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_revaluations_api_v1_exams_revaluations_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                student_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -31227,6 +31602,26 @@ export interface operations {
             };
         };
     };
+    regulatory_exports_api_v1_regulatory_exports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     generate_export_api_v1_regulatory_exports_post: {
         parameters: {
             query?: never;
@@ -31289,6 +31684,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regulatory_sources_api_v1_regulatory_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    regulatory_templates_api_v1_regulatory_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -32466,6 +32901,37 @@ export interface operations {
             };
         };
     };
+    form_summary_api_v1_studio_forms__form_id__summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_form_version_api_v1_studio_forms__form_id__versions_post: {
         parameters: {
             query?: never;
@@ -32601,6 +33067,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_forms_api_v1_studio_my_forms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

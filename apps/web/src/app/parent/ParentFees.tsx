@@ -112,7 +112,7 @@ export function ParentFees({ studentId, payEnabled }: { studentId: string; payEn
                     <td>{r.number}</td><td>{formatDateTime(r.issued_at)}</td>
                     <td><MoneyText minor={r.amount_minor} currency={r.currency} /></td>
                     <td><StatusBadge status={r.financial_status} /></td>
-                    <td><button className="btn btn-ghost btn-sm" onClick={() => download(r.id)} aria-label={`Download receipt ${r.number} as PDF`}>Download PDF</button></td>
+                    <td><button className="btn btn-ghost btn-sm" onClick={() => download(r.id)} aria-label={`Download PDF of receipt ${r.number}`}>Download PDF</button></td>
                   </tr>
                 ))}
               </tbody>

@@ -12,7 +12,7 @@ from aakshara.core.clock import institution_today
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
-from ...core.scope import campus_allowed, get_student
+from ...core.scope import campus_allowed, get_student, student_scope
 from ..identity.models import User
 from ..tenancy.models import Membership
 from .models import (
@@ -471,6 +471,38 @@ def decide_transfer(ct_id: uuid.UUID, body: DecideIn, ctx: Ctx = access("academi
     ct.status, ct.decided_by = ("approved" if body.approve else "rejected"), ctx.user_id
     ctx.audit("credit_transfer.decided", "credit_transfer", ct.id, after={"status": ct.status}, reason=body.reason)
     return {"status": ct.status}
+
+
+@router.get("/course-registrations")
+def list_course_registrations(student_id: uuid.UUID, ctx: Ctx = access("academics.credits", "academics.credits.read")):
+    st = get_student(ctx, student_id)
+    rows = ctx.db.execute(select(CourseRegistration, Subject).join(Subject, Subject.id == CourseRegistration.subject_id)
+                          .where(CourseRegistration.student_id == st.id)
+                          .order_by(CourseRegistration.semester, Subject.code, CourseRegistration.attempt))
+    return [{"id": str(r.id), "subject_id": str(sub.id), "subject": sub.name, "subject_code": sub.code, "credits": sub.credits,
+             "semester": r.semester, "attempt": r.attempt, "status": r.status, "academic_year_id": str(r.academic_year_id)}
+            for r, sub in rows]
+
+
+@router.get("/credit-transfers")
+def list_credit_transfers(student_id: uuid.UUID | None = None, status: str | None = None,
+                          ctx: Ctx = access("academics.credits", "academics.credits.read")):
+    from ..students.models import Student
+
+    q = select(CreditTransfer).where(CreditTransfer.student_id.in_(student_scope(ctx)))
+    if student_id:
+        q = q.where(CreditTransfer.student_id == get_student(ctx, student_id).id)
+    if status:
+        q = q.where(CreditTransfer.status == status)
+    rows = list(ctx.db.scalars(q.order_by(CreditTransfer.created_at.desc()).limit(200)))
+    sts = {x.id: x for x in ctx.db.scalars(select(Student).where(Student.id.in_({r.student_id for r in rows})))}
+    subs = {x.id: x for x in ctx.db.scalars(select(Subject).where(Subject.id.in_({r.equivalent_subject_id for r in rows if r.equivalent_subject_id})))}
+    return [{"id": str(r.id), "student_id": str(r.student_id), "full_name": sts[r.student_id].full_name if r.student_id in sts else None,
+             "admission_no": sts[r.student_id].admission_no if r.student_id in sts else None,
+             "source_institution": r.source_institution, "source_course": r.source_course, "credits": r.credits,
+             "equivalent": subs[r.equivalent_subject_id].code if r.equivalent_subject_id in subs else None,
+             "status": r.status, "requested_by_me": r.created_by == ctx.user_id, "created_at": r.created_at.isoformat()}
+            for r in rows]
 
 
 _ = (datetime, UTC)

@@ -383,7 +383,8 @@ def test_document_issue_approval_revoke_and_bulk_retry(login, owner_db, app):
     _emit(owner_db, tid, "documents.issue_requested", {"doc_type": "payslip", "subject_type": "employee",
                                                       "subject_id": str(uuid.uuid4()), "source_key": "payslip:2026-07:e1",
                                                       "auto_issue": True})
-    assert _q(owner_db, "SELECT status FROM document_issue WHERE source_key='payslip:2026-07:e1'").scalar() == "issued"
+    # an employee document needs a real employee record (issued payslips are covered in test_w4_people)
+    assert _q(owner_db, "SELECT status FROM document_issue WHERE source_key='payslip:2026-07:e1'").scalar() is None
 
 
 # ------------------------------------------------------------------------------------------ T-02 feature off

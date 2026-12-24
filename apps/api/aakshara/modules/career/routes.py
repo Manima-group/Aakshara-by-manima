@@ -331,8 +331,13 @@ class InternshipIn(BaseModel):
 @router.get("/internships")
 def internships(ctx: Ctx = access("career.internships", "career.internship.read")):
     stmt = select(Internship).where(Internship.student_id.in_(student_scope(ctx))).order_by(Internship.start_date.desc())
+    rows = list(ctx.db.scalars(stmt))
+    sts = {st.id: st for st in ctx.db.scalars(select(Student).where(Student.id.in_({i.student_id for i in rows})))}
     return [{"id": str(i.id), "student_id": str(i.student_id), "organisation": i.organisation, "status": i.status,
-             "start_date": i.start_date.isoformat(), "end_date": i.end_date.isoformat()} for i in ctx.db.scalars(stmt)]
+             "full_name": sts[i.student_id].full_name if i.student_id in sts else None,
+             "admission_no": sts[i.student_id].admission_no if i.student_id in sts else None,
+             "mentor_name": i.mentor_name, "start_date": i.start_date.isoformat(), "end_date": i.end_date.isoformat()}
+            for i in rows]
 
 
 @router.post("/internships", status_code=201)
@@ -376,6 +381,14 @@ class AlumniIn(BaseModel):
     opt_in_directory: bool
     headline: str | None = Field(default=None, max_length=200)
     mentor_available: bool = False
+
+
+@router.get("/alumni/me")
+def alumni_me_get(ctx: Ctx = access("career.alumni", "career.alumni.read")):
+    s = _own_student(ctx)
+    p = ctx.db.scalar(select(AlumniProfile).where(AlumniProfile.student_id == s.id))
+    return {"opt_in_directory": bool(p and p.opt_in_directory), "headline": p.headline if p else None,
+            "mentor_available": bool(p and p.mentor_available), "graduation_year": p.graduation_year if p else None}
 
 
 @router.put("/alumni/me")

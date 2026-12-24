@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
+import { StudentFinder } from "@/components/app/StudentFinder";
 import { ModuleGate } from "@/components/app/ModuleGate";
 import { ConfirmDialog, Field, PageHead, StatusBadge } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
@@ -38,6 +39,12 @@ function Certificates() {
       <PageHead title="Certificates" crumbs={[{ href: "/app", label: "Home" }, { label: "Certificates" }]}>
         <p className="muted">Transfer certificates, bonafide and other governed documents. A request is approved by someone other than the person who raised it; the issued PDF gets a number and a verification checksum.</p>
       </PageHead>
+      {(can("documents.issue.create") || (caps?.features["documents.bulk"]?.state === "enabled" && can("documents.job.create"))) && (
+        <div className="grid-2">
+          {can("documents.issue.create") && <RequestCertificate onDone={() => { setStatus("pending"); list.reload(); }} />}
+          {caps?.features["documents.bulk"]?.state === "enabled" && can("documents.job.create") && can("academics.structure.read") && <ClassIdCards onDone={() => list.reload()} />}
+        </div>
+      )}
       <section className="card stack">
         <div className="filter-bar">
           <label htmlFor="ce-status">Status</label>
@@ -69,6 +76,73 @@ function Certificates() {
         <Field id="rv-reason" label="Reason" required>{(a) => <input {...a} className="input" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
       </ConfirmDialog>
     </>
+  );
+}
+
+const REQUESTABLE = [
+  { v: "bonafide", l: "Bonafide certificate" }, { v: "character_certificate", l: "Character certificate" },
+  { v: "id_card", l: "Identity card" }, { v: "transfer_certificate", l: "Transfer certificate (only after exit clearance)" },
+];
+
+function RequestCertificate({ onDone }: { onDone: () => void }) {
+  const [sid, setSid] = useState<string | null>(null);
+  const [f, setF] = useState({ doc_type: "bonafide", purpose: "", period: "" });
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState("");
+  const types = REQUESTABLE.filter((t) => t.v !== "transfer_certificate");
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setErr(null); setMsg("");
+    try {
+      const data: Record<string, string> = {};
+      if (f.purpose.trim()) data.purpose = f.purpose.trim();
+      if (f.period.trim()) data.period = f.period.trim();
+      const r = await api<{ status: string; number: string | null }>("/documents/issues", { body: { doc_type: f.doc_type, subject_type: "student", subject_id: sid, data } });
+      setMsg(r.status === "issued" ? `Issued ${r.number ?? ""}.` : "Request raised. Someone else approves it before the certificate is issued.");
+      setF({ ...f, purpose: "", period: "" }); onDone();
+    } catch (x) { setErr(x); }
+  }
+  return (
+    <form className="card stack" aria-labelledby="rq-h" onSubmit={submit}>
+      <h2 id="rq-h" className="h3">Request a certificate</h2>
+      <StudentFinder selected={sid} onPick={setSid} />
+      <div className="form-grid">
+        <Field id="rq-type" label="Certificate" required>{(a) => <select {...a} className="select" value={f.doc_type} onChange={(e) => setF({ ...f, doc_type: e.target.value })}>{types.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}</select>}</Field>
+        <Field id="rq-purpose" label="Purpose" hint="Printed on the certificate, for example Passport application">{(a) => <input {...a} className="input" maxLength={300} value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} />}</Field>
+        {f.doc_type === "character_certificate" && <Field id="rq-period" label="Period of study" hint="For example 2019 to 2026">{(a) => <input {...a} className="input" maxLength={100} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })} />}</Field>}
+      </div>
+      {err ? <ApiErrorView error={err} /> : null}
+      {msg && <p role="status" className="next-step">{msg}</p>}
+      <div className="btn-row"><button type="submit" className="btn btn-primary" disabled={!sid}>Raise request</button></div>
+    </form>
+  );
+}
+
+type Sec = { id: string; name: string };
+type Job = { id: string; status: string; total: number; progress: number };
+
+function ClassIdCards({ onDone }: { onDone: () => void }) {
+  const secs = useApi<Sec[]>("/academics/sections");
+  const [sec, setSec] = useState("");
+  const [err, setErr] = useState<unknown>(null);
+  const [job, setJob] = useState<Job | null>(null);
+  async function run(e: FormEvent) {
+    e.preventDefault(); setErr(null); setJob(null);
+    try {
+      const st = await api<{ items: { id: string }[] }>(`/students?section_id=${sec}&limit=200`);
+      if (!st.items.length) { setErr(new Error("This class has no enrolled students.")); return; }
+      setJob(await api<Job>("/documents/jobs", { body: { doc_type: "id_card", subject_ids: st.items.map((x) => x.id) } }));
+      onDone();
+    } catch (x) { setErr(x); }
+  }
+  return (
+    <form className="card stack" aria-labelledby="idc-h" onSubmit={run}>
+      <h2 id="idc-h" className="h3">Identity cards for a class</h2>
+      <p className="meta">Issues one identity card for every enrolled student in the class (up to 200). Open or print them from the Issued list below.</p>
+      <Field id="idc-sec" label="Class" required>{(a) => <select {...a} className="select" value={sec} onChange={(e) => setSec(e.target.value)}><option value="">Choose a class</option>{(secs.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
+      {err ? <ApiErrorView error={err} /> : null}
+      {job && <p role="status" className="next-step">{job.total} identity card{job.total === 1 ? "" : "s"} queued ({humanize(job.status)}).</p>}
+      <div className="btn-row"><button type="submit" className="btn btn-primary" disabled={!sec}>Raise identity cards</button></div>
+    </form>
   );
 }
 

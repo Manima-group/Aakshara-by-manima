@@ -440,6 +440,13 @@ def _job_out(ctx: Ctx, job: Job) -> dict:
 
 @router.post("/api/v1/documents/jobs", status_code=202)
 def create_job(body: BulkIn, ctx: Ctx = access("documents.bulk", "documents.job.create", rate=ratelimit.EXPENSIVE_TENANT)):
+    if body.subject_type == "student":
+        # SEC-03 object scope: a student of this institution outside the caller's campuses is refused up front;
+        # ids that are not students here at all fail per item, as before, and can be retried.
+        known = set(ctx.db.scalars(select(Student.id).where(Student.id.in_(body.subject_ids))))
+        visible = set(ctx.db.scalars(select(Student.id).where(Student.id.in_(known), Student.id.in_(student_scope(ctx)))))
+        if known - visible:
+            raise NotFound("Some students were not found", code="subject_not_found")
     job = D.create_bulk_job(ctx.db, doc_type=body.doc_type, subject_type=body.subject_type,
                             subject_ids=[str(s) for s in body.subject_ids], data=body.data, actor=ctx.user_id)
     ctx.audit("documents.bulk_job_created", "job", job.id, after={"total": job.total})

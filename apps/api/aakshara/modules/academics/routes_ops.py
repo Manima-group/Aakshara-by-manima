@@ -636,8 +636,13 @@ def _visible_sections(ctx: Ctx) -> list[uuid.UUID]:
 
 @router.get("/diary/sections")
 def diary_sections(ctx: Ctx = access(FD, "academics.diary.create")):
-    """Sections the caller may post homework to (taught or class-teacher sections; every allowed section for staff-wide
-    roles), each with the subjects the caller teaches there. Only years that still accept entries."""
+    """Sections the caller may post homework to."""
+    return _my_sections(ctx)
+
+
+def _my_sections(ctx: Ctx) -> list[dict]:
+    """Taught or class-teacher sections (every allowed section for staff-wide roles), each with the subjects the caller
+    teaches there. Only years that still accept entries."""
     p = ctx.principal
     wide = bool(set(p.roles) & STAFF_WIDE_ROLES)
     years = {y.id: y for y in ctx.db.scalars(select(AcademicYear).where(AcademicYear.status.in_(("draft", "active", "closing"))))}
@@ -746,15 +751,55 @@ def list_ptm(section_id: uuid.UUID, ctx: Ctx = access(FP, "academics.ptm.read"))
     if not staff and section_id not in _visible_sections(ctx):
         raise NotFound("Section not found")
     mine = set(ctx.db.scalars(student_scope(ctx))) if not staff else set()
+    from ..identity.models import User
+
     out = []
-    for s in ctx.db.scalars(select(PtmSlot).where(PtmSlot.section_id == section_id).order_by(PtmSlot.starts_at)):
+    slots = list(ctx.db.scalars(select(PtmSlot).where(PtmSlot.section_id == section_id).order_by(PtmSlot.starts_at)))
+    names = dict(ctx.db.execute(select(User.id, User.full_name).where(User.id.in_({x.teacher_user_id for x in slots}))).all())
+    kids = {k.id: k.full_name for k in ctx.db.scalars(select(Student).where(
+        Student.id.in_({x.booked_student_id for x in slots if x.booked_student_id})))}
+    for s in slots:
         row = {"id": str(s.id), "starts_at": s.starts_at.isoformat(), "ends_at": s.ends_at.isoformat(),
-               "booked": s.booked_student_id is not None, "version": s.version}
+               "booked": s.booked_student_id is not None, "version": s.version,
+               "teacher": names.get(s.teacher_user_id), "mine": s.teacher_user_id == ctx.user_id}
         if staff or s.booked_student_id in mine:
             row["booked_student_id"] = str(s.booked_student_id) if s.booked_student_id else None
+            row["student"] = kids.get(s.booked_student_id)
         if staff and s.teacher_user_id == ctx.user_id:
             row["confidential_notes"] = s.confidential_notes
         out.append(row)
+    return out
+
+
+@router.get("/ptm/sections")
+def ptm_sections(ctx: Ctx = access(FP, "academics.ptm.create")):
+    """Sections the caller may open meeting slots for."""
+    return _my_sections(ctx)
+
+
+@router.get("/ptm/mine")
+def ptm_mine(ctx: Ctx = access(FP, "academics.ptm.read")):
+    """Guardian view: each linked child's class, its open meeting slots and the child's booking."""
+    if "guardian" not in ctx.principal.roles:
+        raise Forbidden("Only guardians book PTM slots", code="guardian_only")
+    from ..identity.models import User
+
+    t = datetime.now(UTC)
+    out = []
+    for st in ctx.db.scalars(select(Student).where(Student.id.in_(student_scope(ctx))).order_by(Student.admission_no)):
+        sec = ctx.db.scalar(select(Section).join(Enrollment, Enrollment.section_id == Section.id)
+                            .where(Enrollment.student_id == st.id, Enrollment.status == "active"))
+        if sec is None:
+            continue
+        slots = list(ctx.db.scalars(select(PtmSlot).where(PtmSlot.section_id == sec.id).order_by(PtmSlot.starts_at)))
+        names = dict(ctx.db.execute(select(User.id, User.full_name).where(User.id.in_({x.teacher_user_id for x in slots}))).all())
+        booked = next((x for x in slots if x.booked_student_id == st.id), None)
+        out.append({"student_id": str(st.id), "student": st.full_name, "section_id": str(sec.id), "section": sec.name,
+                    "booked": {"id": str(booked.id), "starts_at": booked.starts_at.isoformat(), "ends_at": booked.ends_at.isoformat(),
+                               "teacher": names.get(booked.teacher_user_id)} if booked else None,
+                    "open": [{"id": str(x.id), "starts_at": x.starts_at.isoformat(), "ends_at": x.ends_at.isoformat(),
+                              "teacher": names.get(x.teacher_user_id)}
+                             for x in slots if x.booked_student_id is None and x.starts_at > t]})
     return out
 
 

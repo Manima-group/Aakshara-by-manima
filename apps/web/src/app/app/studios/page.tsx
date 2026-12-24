@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSummary } from "@/components/app/FormFill";
 import { useState } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
 import { Field, PageHead, StatusBadge, Tabs } from "@/design/components";
@@ -144,6 +145,7 @@ function FormDetail({ f, onChange }: { f: Form; onChange: () => void }) {
           </ul>
         </>
       )}
+      {["survey", "feedback", "event"].includes(f.purpose) && f.live_version != null && <><h3 style={{ fontSize: 15, margin: 0 }}>Results</h3><FormSummary formId={f.id} /></>}
       <h3 style={{ fontSize: 15, margin: 0 }}>Responses</h3>
       {subs.loading || !subs.data ? (subs.error ? <ApiErrorView error={subs.error} /> : <LoadingState />) : !subs.data.length ? <p className="meta">No responses yet.</p> : (
         <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Responses</caption>

@@ -191,6 +191,47 @@ def submit_form(form_key: str, body: SubmitIn, ctx: Ctx = access("studio.forms",
                    language=body.language)
 
 
+PORTAL_PURPOSES = ("survey", "feedback", "complaint", "event", "general")
+
+
+@router.get("/studio/my-forms")
+def my_forms(ctx: Ctx = access("studio.forms", "studio.form.respond")):
+    """Live surveys and feedback forms the caller can answer in the portal (staff-only fields removed), with whether
+    the caller has already answered."""
+    mine = set(ctx.db.scalars(select(FormSubmission.form_id).where(FormSubmission.submitted_by == ctx.user_id)))
+    out = []
+    for f in ctx.db.scalars(select(FormDefinition).where(FormDefinition.purpose.in_(PORTAL_PURPOSES)).order_by(FormDefinition.name)):
+        v = _live_version(ctx.db, f.id)
+        if v is None:
+            continue
+        out.append({"key": f.key, "name": f.name, "purpose": f.purpose, "version_no": v.version_no,
+                    "schema": _public_form_schema(v.schema), "answered": f.id in mine})
+    return out
+
+
+@router.get("/studio/forms/{form_id}/summary")
+def form_summary(form_id: uuid.UUID, ctx: Ctx = access("studio.forms", "studio.form.read")):
+    """Survey results: response count and a tally per choice field (dropdown, multiselect, checkbox, consent)."""
+    f = _form(ctx, form_id)
+    v = _live_version(ctx.db, f.id)
+    fields = [x for x in ((v.schema or {}).get("fields", []) if v else [])
+              if x.get("type") in ("dropdown", "multiselect", "checkbox", "consent")]
+    tallies: dict[str, dict[str, int]] = {x["key"]: {} for x in fields}
+    n = 0
+    for (data,) in ctx.db.execute(select(FormSubmission.data).where(FormSubmission.form_id == f.id)):
+        n += 1
+        for x in fields:
+            val = (data or {}).get(x["key"])
+            vals = val if isinstance(val, list) else [val]
+            for one in vals:
+                if one is None:
+                    continue
+                k = ("yes" if one else "no") if isinstance(one, bool) else str(one)
+                tallies[x["key"]][k] = tallies[x["key"]].get(k, 0) + 1
+    return {"responses": n, "fields": [{"key": x["key"], "label": (x.get("label") or {}).get("en", x["key"]),
+                                        "counts": tallies[x["key"]]} for x in fields]}
+
+
 @router.get("/studio/forms/{form_id}/submissions")
 def list_submissions(form_id: uuid.UUID, ctx: Ctx = access("studio.forms", "studio.form.read")):
     _form(ctx, form_id)

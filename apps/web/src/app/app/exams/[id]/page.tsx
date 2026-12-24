@@ -49,7 +49,7 @@ function Detail({ id }: { id: string }) {
   if (ov.loading && !ov.data) return <LoadingState />;
   if (ov.error) return <ApiErrorView error={ov.error} onRetry={ov.reload} />;
   const o = ov.data!;
-  const tabs = [{ id: "overview", label: "Overview" }, ...(o.status === "published" && can("exams.result.read") ? [{ id: "results", label: "Results" }] : [])];
+  const tabs = [{ id: "overview", label: "Overview" }, ...(o.registered > 0 ? [{ id: "students", label: "Hall tickets & seating" }] : []), ...(o.status === "published" && can("exams.result.read") ? [{ id: "results", label: "Results" }] : [])];
   return (
     <>
       <PageHead title={o.name} crumbs={[{ href: "/app", label: "Home" }, { href: "/app/exams", label: "Examinations" }, { label: o.name }]}>
@@ -59,9 +59,100 @@ function Detail({ id }: { id: string }) {
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Exam sections" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="stack">
         {tab === "overview" && <OverviewTab o={o} can={can} reload={ov.reload} />}
+        {tab === "students" && <HallTab o={o} can={can} />}
         {tab === "results" && <ResultsTab id={id} />}
       </div>
     </>
+  );
+}
+
+type Reg = { id: string; student_id: string; full_name: string | null; admission_no: string | null; eligible: boolean; snapshot: { attendance_pct: string | null; min_pct: number } | null; exception_reason: string | null; hall_ticket_requested: boolean };
+type Plan = { rooms: { id: string; code: string; capacity: number; kind: string; busy: boolean }[]; seats: { room: string | null; seat_no: number; full_name: string | null; admission_no: string | null }[]; invigilators: { room: string | null; name: string | null }[] };
+
+function HallTab({ o, can }: { o: Overview; can: (p: string) => boolean }) {
+  const admin = can("exams.exam.administer");
+  const regs = useApi<Reg[]>(`/exams/sessions/${o.id}/registrations`);
+  const [paper, setPaper] = useState(o.papers[0]?.id ?? "");
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState("");
+  const [exc, setExc] = useState<Reg | null>(null);
+  const [reason, setReason] = useState("");
+  async function tickets() {
+    setErr(null); setMsg("");
+    try { const r = await api<{ requested: number; skipped_ineligible: number }>(`/exams/sessions/${o.id}/hall-tickets`, { body: {} }); setMsg(`${r.requested} hall ticket${r.requested === 1 ? "" : "s"} raised${r.skipped_ineligible ? `, ${r.skipped_ineligible} not eligible` : ""}. Approve them under Certificates to issue.`); regs.reload(); } catch (x) { setErr(x); }
+  }
+  async function allow() {
+    const r = exc!; setExc(null); setErr(null);
+    try { await api(`/exams/registrations/${r.id}/exception`, { body: { reason } }); setReason(""); setMsg(`${r.full_name ?? "Student"} can now sit the exam.`); regs.reload(); } catch (x) { setErr(x); }
+  }
+  const list = regs.data ?? [];
+  const pending = list.filter((r) => r.eligible && !r.hall_ticket_requested).length;
+  return (
+    <div className="stack">
+      {msg && <p role="status" className="card next-step">{msg}</p>}
+      {err ? <ApiErrorView error={err} /> : null}
+      <section className="card stack" aria-labelledby="ht-h">
+        <h2 id="ht-h" className="h3">Students and hall tickets</h2>
+        <p className="meta">{o.eligible} eligible, {o.ineligible} below {o.min_attendance_pct}% attendance. Only eligible students get a hall ticket and a seat.</p>
+        {admin && <div className="btn-row"><button type="button" className="btn btn-primary btn-sm" disabled={!pending} onClick={tickets}>Raise hall tickets{pending ? ` (${pending})` : ""}</button></div>}
+        {regs.loading ? <LoadingState /> : regs.error ? <ApiErrorView error={regs.error} onRetry={regs.reload} /> : (
+          <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Registered students</caption>
+            <thead><tr><th scope="col">Student</th><th scope="col" className="num">Attendance</th><th scope="col">Eligible</th><th scope="col">Hall ticket</th>{admin && <th scope="col"><span className="sr-only">Action</span></th>}</tr></thead>
+            <tbody>{list.map((r) => <tr key={r.id}><td>{r.full_name ?? "—"} <span className="meta">{r.admission_no}</span></td>
+              <td className="num">{r.snapshot?.attendance_pct ? `${Number(r.snapshot.attendance_pct).toFixed(1)}%` : "—"}</td>
+              <td>{r.eligible ? (r.exception_reason ? <span title={r.exception_reason}>Yes (exception)</span> : "Yes") : <span className="badge badge-warn">No</span>}</td>
+              <td>{r.hall_ticket_requested ? "Raised" : "—"}</td>
+              {admin && <td>{!r.eligible && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExc(r)}>Allow</button>}</td>}</tr>)}</tbody>
+          </table></div>
+        )}
+      </section>
+      {o.papers.length > 0 && (
+        <section className="card stack" aria-labelledby="st-h">
+          <h2 id="st-h" className="h3">Seating</h2>
+          <div className="filter-bar"><label htmlFor="st-paper">Paper</label>
+            <select id="st-paper" className="select" style={{ width: "auto" }} value={paper} onChange={(e) => setPaper(e.target.value)}>{o.papers.map((p) => <option key={p.id} value={p.id}>{p.subject} · {formatDate(p.on_date)}</option>)}</select></div>
+          <SeatPlan key={paper} paperId={paper} need={o.eligible} admin={admin} />
+        </section>
+      )}
+      <ConfirmDialog open={!!exc} title="Allow this student to sit the exam?" confirmLabel="Allow" onCancel={() => setExc(null)} onConfirm={allow}
+        body={<p>The reason is kept in the audit history. The attendance shortfall stays on record.</p>}>
+        <Field id="ex-reason" label="Reason" required>{(a) => <input {...a} className="input" minLength={5} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+function SeatPlan({ paperId, need, admin }: { paperId: string; need: number; admin: boolean }) {
+  const plan = useApi<Plan>(`/exams/papers/${paperId}/seating`);
+  const [pick, setPick] = useState<string[]>([]);
+  const [err, setErr] = useState<unknown>(null);
+  async function seat() {
+    setErr(null);
+    try { await api(`/exams/papers/${paperId}/seating`, { body: { room_ids: pick } }); setPick([]); plan.reload(); } catch (x) { setErr(x); }
+  }
+  if (plan.loading) return <LoadingState />;
+  if (plan.error) return <ApiErrorView error={plan.error} onRetry={plan.reload} />;
+  const p = plan.data!;
+  const cap = p.rooms.filter((r) => pick.includes(r.id)).reduce((n, r) => n + r.capacity, 0);
+  return (
+    <div className="stack">
+      {admin && (
+        <fieldset className="stack"><legend>Rooms ({cap} seats chosen for {need} students)</legend>
+          {!p.rooms.length ? <p className="meta">No rooms yet. Add rooms under Setup guide.</p> : (
+            <div className="btn-row">{p.rooms.map((r) => <label key={r.id} className="check"><input type="checkbox" disabled={r.busy} checked={pick.includes(r.id)} onChange={(e) => setPick(e.target.checked ? [...pick, r.id] : pick.filter((x) => x !== r.id))} /> {r.code} ({r.capacity}){r.busy ? " · in use" : ""}</label>)}</div>
+          )}
+          {err ? <ApiErrorView error={err} /> : null}
+          <div className="btn-row"><button type="button" className="btn btn-primary btn-sm" disabled={!pick.length || cap < need} onClick={seat}>{p.seats.length ? "Redo seating" : "Seat students"}</button></div>
+        </fieldset>
+      )}
+      {!p.seats.length ? <p className="meta">Nobody is seated for this paper yet.</p> : (
+        <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Seat plan</caption>
+          <thead><tr><th scope="col">Room</th><th scope="col" className="num">Seat</th><th scope="col">Student</th></tr></thead>
+          <tbody>{p.seats.map((x) => <tr key={`${x.room}-${x.seat_no}`}><td>{x.room}</td><td className="num">{x.seat_no}</td><td>{x.full_name} <span className="meta">{x.admission_no}</span></td></tr>)}</tbody>
+        </table></div>
+      )}
+      {p.invigilators.length > 0 && <p className="meta">Invigilators: {p.invigilators.map((i) => `${i.name} (${i.room})`).join(", ")}</p>}
+    </div>
   );
 }
 
