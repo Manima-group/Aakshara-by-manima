@@ -205,6 +205,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academics/attendance/qr-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qr Sections
+         * @description Classes the caller can open check-in for (this year first).
+         */
+        get: operations["qr_sections_api_v1_academics_attendance_qr_sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academics/attendance/qr/check-in": {
         parameters: {
             query?: never;
@@ -616,6 +636,26 @@ export interface paths {
          * @description Per subject: how many lessons are planned, approved and taught in a section.
          */
         get: operations["coverage_api_v1_academics_lesson_plans_coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/lesson-plans/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan Sections
+         * @description Classes the caller can plan for, with the subjects they teach there (this year first).
+         */
+        get: operations["plan_sections_api_v1_academics_lesson_plans_sections_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15585,6 +15625,26 @@ export interface operations {
             };
         };
     };
+    qr_sections_api_v1_academics_attendance_qr_sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     qr_check_in_api_v1_academics_attendance_qr_check_in_post: {
         parameters: {
             query?: never;
@@ -16515,6 +16575,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_sections_api_v1_academics_lesson_plans_sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

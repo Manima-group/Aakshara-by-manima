@@ -40,7 +40,7 @@ function Planner() {
 }
 
 function MyPlans() {
-  const secs = useApi<Sec[]>("/academics/diary/sections");
+  const secs = useApi<Sec[]>("/academics/lesson-plans/sections");
   const plans = useApi<Plan[]>("/academics/lesson-plans?mine=true");
   const [f, setF] = useState(blank);
   const [editing, setEditing] = useState<Plan | null>(null);

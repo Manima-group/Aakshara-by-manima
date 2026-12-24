@@ -12243,6 +12243,26 @@
         ]
       }
     },
+    "/api/v1/academics/attendance/qr-sections": {
+      "get": {
+        "description": "Classes the caller can open check-in for (this year first).",
+        "operationId": "qr_sections_api_v1_academics_attendance_qr_sections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Qr Sections",
+        "tags": [
+          "academic-planner"
+        ]
+      }
+    },
     "/api/v1/academics/attendance/qr/check-in": {
       "post": {
         "operationId": "qr_check_in_api_v1_academics_attendance_qr_check_in_post",
@@ -13558,6 +13578,26 @@
           }
         },
         "summary": "Coverage",
+        "tags": [
+          "academic-planner"
+        ]
+      }
+    },
+    "/api/v1/academics/lesson-plans/sections": {
+      "get": {
+        "description": "Classes the caller can plan for, with the subjects they teach there (this year first).",
+        "operationId": "plan_sections_api_v1_academics_lesson_plans_sections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Plan Sections",
         "tags": [
           "academic-planner"
         ]

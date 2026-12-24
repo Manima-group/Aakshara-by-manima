@@ -15,7 +15,7 @@ type Win = { id: string; status: string; closes_at: string; code: string | null;
   not_checked_in?: { student_id: string; name: string; admission_no: string }[] };
 
 function CheckIn() {
-  const secs = useApi<Sec[]>("/academics/diary/sections");
+  const secs = useApi<Sec[]>("/academics/attendance/qr-sections");
   const [f, setF] = useState({ section_id: "", period: "0", subject_id: "", minutes: "10" });
   const [win, setWin] = useState<Win | null>(null);
   const [err, setErr] = useState<unknown>(null);
@@ -28,14 +28,12 @@ function CheckIn() {
     if (!win) return;
     try { setWin(await api<Win>(`/academics/attendance/qr/${win.id}/close`, { body: {} })); } catch (x) { setErr(x); }
   }
-  if (secs.loading) return <LoadingState />;
-  if (secs.error) return <ApiErrorView error={secs.error} onRetry={secs.reload} />;
   return (
     <>
       <PageHead title="Class check-in (QR)" crumbs={[{ href: "/app", label: "Home" }, { href: "/app/attendance", label: "Attendance" }, { label: "Class check-in" }]}>
         <p className="muted">Show this code on the classroom screen. Students scan it in their portal and are marked present. The code changes every few seconds, so a photo shared outside the room stops working. Finish the register afterwards for anyone who did not check in; your marks always win.</p>
       </PageHead>
-      {!secs.data?.length ? <EmptyState title="No classes">You can open check-in for classes you teach.</EmptyState> : !win || win.status === "closed" ? (
+      {secs.loading ? <LoadingState /> : secs.error ? <ApiErrorView error={secs.error} onRetry={secs.reload} /> : !secs.data?.length ? <EmptyState title="No classes">You can open check-in for classes you teach.</EmptyState> : !win || win.status === "closed" ? (
         <div className="grid-2">
           <form className="card stack" aria-labelledby="qr-new" onSubmit={open}>
             <h2 id="qr-new" className="h3">Start check-in</h2>

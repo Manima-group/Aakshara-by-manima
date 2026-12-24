@@ -19,8 +19,10 @@ def _section_of(db, sid: str) -> str:
                           {"s": sid}).scalar_one())
 
 
-def _teacher_subject(t, section_id: str) -> str:
-    sec = next(s for s in t.get(f"{A}/diary/sections").json() if s["id"] == section_id)
+def _teacher_subject(t, section_id: str, path: str = "lesson-plans/sections") -> str:
+    """The lesson planner and QR check-in have their own class lists (they must work without the homework feature)."""
+    sec = next(s for s in t.get(f"{A}/{path}").json() if s["id"] == section_id)
+    assert sec["year_status"] == "active"
     return sec["subjects"][0]["id"]
 
 
@@ -76,7 +78,7 @@ def test_qr_check_in_marks_present_without_overwriting_teacher(login, owner_db):
     s = login("student@school-a.example")
     me = student_id(owner_db, "student@school-a.example")
     sec = _section_of(owner_db, me)
-    sub = _teacher_subject(t, sec)
+    sub = _teacher_subject(t, sec, "attendance/qr-sections")
     period = 7
     owner_db.execute(text("delete from attendance_event where session_id in (select id from attendance_session where "
                           "section_id = :s and on_date = :d and period = :p)"), {"s": sec, "d": institution_today(), "p": period})

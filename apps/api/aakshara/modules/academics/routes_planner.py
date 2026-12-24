@@ -29,7 +29,7 @@ from ...core.text import clean_plain
 from ..students.models import Student
 from .models import Enrollment, Section, Subject, TeachingAssignment
 from .ops_models import AttendanceRecord, AttendanceSession, LessonPlan, QrAttendanceWindow
-from .routes_ops import _editable, _event, _require_teaches, _section, _section_students
+from .routes_ops import _editable, _event, _my_sections, _require_teaches, _section, _section_students
 
 router = APIRouter(prefix="/api/v1/academics", tags=["academic-planner"])
 FLP, FA = "academics.lesson_plan", "academics.attendance"
@@ -109,6 +109,12 @@ def _plan_visible(ctx: Ctx, p: LessonPlan) -> bool:
         return True
     sec = ctx.db.get(Section, p.section_id)
     return bool(sec and campus_allowed(ctx, sec.campus_id) and ctx.principal.has("academics.lesson_plan.approve"))
+
+
+@router.get("/lesson-plans/sections")
+def plan_sections(ctx: Ctx = access(FLP, "academics.lesson_plan.create")):
+    """Classes the caller can plan for, with the subjects they teach there (this year first)."""
+    return _my_sections(ctx)
 
 
 @router.get("/lesson-plans")
@@ -285,6 +291,12 @@ def _teacher_window(ctx: Ctx, window_id: uuid.UUID) -> QrAttendanceWindow:
         raise NotFound("Check-in window not found")
     _require_teaches(ctx, _section(ctx, w.section_id))
     return w
+
+
+@router.get("/attendance/qr-sections")
+def qr_sections(ctx: Ctx = access(FA, "academics.attendance.create")):
+    """Classes the caller can open check-in for (this year first)."""
+    return _my_sections(ctx)
 
 
 @router.post("/attendance/qr", status_code=201)
