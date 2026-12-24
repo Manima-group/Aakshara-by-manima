@@ -68,6 +68,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "marks": ("read", "enter", "moderate"),
         "result": ("read", "publish"),
         "revaluation": ("read", "request", "decide"),
+        "evaluation": ("read", "evaluate", "administer"),
     },
     "lms": {
         "course": ("read", "author", "publish", "administer"),
@@ -119,6 +120,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "event": ("read", "administer", "register"),
         "lost_found": ("read", "create", "administer"),
         "postal": ("read", "operate"),
+        "lab": ("read", "operate", "administer"),
     },
     "career": {
         "placement": ("read", "administer", "apply"),
@@ -143,6 +145,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "notice": ("read", "publish"),
         "preference": ("read", "update"),
         "kb": ("read", "administer"),
+        "birthday": ("read", "send"),
     },
     "ai": {"assistant": ("use", "administer")},
     "migration": {"project": ("read", "administer", "approve", "execute")},
@@ -283,6 +286,12 @@ TENANT_ROLES["exam_controller"] += ["academics.affiliation.read"]
 for _r in TENANT_ROLES:
     if _r not in ("auditor",):
         TENANT_ROLES[_r] = [*TENANT_ROLES[_r], "connect.kb.read"]
+# Gap build 2026-12-24 (second group): labs, on-screen evaluation, birthday wishes.
+TENANT_ROLES["faculty"] += ["campus.lab.read", "campus.lab.operate", "exams.evaluation.evaluate",
+                            "connect.birthday.read", "connect.birthday.send"]
+TENANT_ROLES["hod"] += ["campus.lab.read", "exams.evaluation.evaluate", "connect.birthday.read", "connect.birthday.send"]
+TENANT_ROLES["store_manager"] += ["campus.lab.*"]
+TENANT_ROLES["hr"] += ["connect.birthday.read", "connect.birthday.send"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:

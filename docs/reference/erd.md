@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 283 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 289 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -1062,6 +1062,66 @@ erDiagram
         DATETIME created_at
         UUID created_by
     }
+    lab {
+        VARCHAR name
+        VARCHAR kind
+        UUID campus_id FK
+        VARCHAR room
+        BIGINT capacity
+        VARCHAR in_charge
+        VARCHAR safety_note
+        BOOLEAN active
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    lab_booking {
+        UUID lab_id FK
+        UUID section_id FK
+        DATE on_date
+        BIGINT start_period
+        BIGINT end_period
+        VARCHAR purpose
+        VARCHAR status
+        VARCHAR cancel_reason
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    lab ||--o{ lab_booking : "lab_id"
+    lab_item {
+        UUID lab_id FK
+        VARCHAR name
+        VARCHAR kind
+        VARCHAR unit
+        BIGINT quantity
+        BIGINT min_level
+        VARCHAR hazard
+        VARCHAR asset_tag
+        BIGINT version
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    lab ||--o{ lab_item : "lab_id"
+    lab_movement {
+        UUID item_id FK
+        VARCHAR kind
+        BIGINT delta
+        BIGINT balance
+        UUID booking_id FK
+        UUID student_id FK
+        VARCHAR note
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    lab_booking ||--o{ lab_movement : "booking_id"
+    lab_item ||--o{ lab_movement : "item_id"
     library_book {
         VARCHAR isbn
         VARCHAR title
@@ -1378,7 +1438,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `boarding_event.student_id` → `student`, `checkup_result.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `fixed_asset.campus_id` → `campus`, `fixed_asset.disposal_requested_by` → `app_user`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `postal_entry.campus_id` → `campus`, `student_allergy.student_id` → `student`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
+Cross-domain references: `boarding_event.student_id` → `student`, `checkup_result.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `fixed_asset.campus_id` → `campus`, `fixed_asset.disposal_requested_by` → `app_user`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `lab.campus_id` → `campus`, `lab_booking.section_id` → `section`, `lab_movement.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `postal_entry.campus_id` → `campus`, `student_allergy.student_id` → `student`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
 
 ## career
 
@@ -2034,6 +2094,40 @@ erDiagram
 
 ```mermaid
 erDiagram
+    answer_script {
+        UUID batch_id FK
+        UUID student_id FK
+        VARCHAR code
+        UUID file_id FK
+        BIGINT pages
+        UUID evaluator_id FK
+        VARCHAR status
+        JSON marks
+        BIGINT total
+        VARCHAR remarks
+        DATETIME evaluated_at
+        BIGINT version
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    evaluation_batch ||--o{ answer_script : "batch_id"
+    evaluation_batch {
+        UUID session_id FK
+        UUID subject_id FK
+        VARCHAR component
+        JSON questions
+        BOOLEAN blind
+        VARCHAR status
+        UUID released_by FK
+        DATETIME released_at
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    exam_session ||--o{ evaluation_batch : "session_id"
     exam_incident {
         UUID paper_id FK
         UUID student_id FK
@@ -2269,7 +2363,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `exam_incident.student_id` → `student`, `exam_invigilator.room_id` → `room`, `exam_invigilator.user_id` → `app_user`, `exam_mark_entry.student_id` → `student`, `exam_mark_entry.subject_id` → `subject`, `exam_paper.subject_id` → `subject`, `exam_registration.student_id` → `student`, `exam_result_version.student_id` → `student`, `exam_revaluation.student_id` → `student`, `exam_revaluation.subject_id` → `subject`, `exam_seating.room_id` → `room`, `exam_seating.student_id` → `student`, `exam_session.academic_year_id` → `academic_year`, `obe_attainment_run.subject_id` → `subject`, `obe_outcome.program_id` → `program`, `obe_outcome.subject_id` → `subject`, `regulatory_export.file_id` → `stored_file`, `vault_access_log.user_id` → `app_user`, `vault_paper_version.author_user_id` → `app_user`, `vault_paper_version.reviewer_user_id` → `app_user`, `vault_question.author_user_id` → `app_user`, `vault_question.subject_id` → `subject`
+Cross-domain references: `answer_script.evaluator_id` → `app_user`, `answer_script.file_id` → `stored_file`, `answer_script.student_id` → `student`, `evaluation_batch.released_by` → `app_user`, `evaluation_batch.subject_id` → `subject`, `exam_incident.student_id` → `student`, `exam_invigilator.room_id` → `room`, `exam_invigilator.user_id` → `app_user`, `exam_mark_entry.student_id` → `student`, `exam_mark_entry.subject_id` → `subject`, `exam_paper.subject_id` → `subject`, `exam_registration.student_id` → `student`, `exam_result_version.student_id` → `student`, `exam_revaluation.student_id` → `student`, `exam_revaluation.subject_id` → `subject`, `exam_seating.room_id` → `room`, `exam_seating.student_id` → `student`, `exam_session.academic_year_id` → `academic_year`, `obe_attainment_run.subject_id` → `subject`, `obe_outcome.program_id` → `program`, `obe_outcome.subject_id` → `subject`, `regulatory_export.file_id` → `stored_file`, `vault_access_log.user_id` → `app_user`, `vault_paper_version.author_user_id` → `app_user`, `vault_paper_version.reviewer_user_id` → `app_user`, `vault_question.author_user_id` → `app_user`, `vault_question.subject_id` → `subject`
 
 ## finance
 
@@ -3287,6 +3381,7 @@ erDiagram
         UUID designation_id FK
         VARCHAR status
         DATE join_date
+        DATE date_of_birth
         DATE exit_date
         VARCHAR bank_account_last4
         JSON qualifications

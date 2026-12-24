@@ -52,7 +52,8 @@ def emp_out(e: Employee) -> dict:
             "department_id": str(e.department_id) if e.department_id else None,
             "designation_id": str(e.designation_id) if e.designation_id else None,
             "join_date": e.join_date.isoformat(), "exit_date": e.exit_date.isoformat() if e.exit_date else None,
-            "user_id": str(e.user_id) if e.user_id else None}
+            "user_id": str(e.user_id) if e.user_id else None,
+            "date_of_birth": e.date_of_birth.isoformat() if e.date_of_birth else None}
 
 
 def get_emp(ctx: Ctx, eid: uuid.UUID) -> Employee:
@@ -105,6 +106,7 @@ class EmployeeIn(BaseModel):
     department_id: uuid.UUID | None = None
     designation_id: uuid.UUID | None = None
     join_date: date
+    date_of_birth: date | None = None
     bank_account_last4: str | None = Field(default=None, pattern=r"^\d{4}$")
     annual_leave_days: int = Field(default=12, ge=0, le=60)
 

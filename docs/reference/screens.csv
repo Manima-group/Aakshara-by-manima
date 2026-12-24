@@ -15,6 +15,7 @@ web,/app/timetable,Timetable,Academics,academics.timetable,academics.timetable.r
 web,/app/lesson-plans,Lesson plans,Academics,academics.lesson_plan,academics.lesson_plan.read,,both,dedicated
 web,/app/rollover,Year rollover,Academics,academics.rollover,academics.rollover.read,,both,generic workspace
 web,/app/exams,Examinations,Exams,academics.exams,exams.exam.read;exams.marks.read;exams.result.read,/exams/sessions,both,generic workspace
+web,/app/evaluation,On-screen evaluation,Exams,exams.digital_evaluation,exams.evaluation.evaluate;exams.evaluation.administer,,both,dedicated
 web,/app/homework,Homework & diary,Academics,academics.diary,academics.diary.create,,both,dedicated
 web,/app/ptm,Parent-teacher meetings,Academics,academics.ptm,academics.ptm.create,,both,dedicated
 web,/app/credits,Credits & records,Academics,academics.credits,academics.credits.read,,college,dedicated
@@ -41,6 +42,7 @@ web,/app/clinic,Clinic,Campus,student.health;student.counselling,students.health
 web,/app/checkups,Health checkups,Campus,student.health,students.health.read,,both,dedicated
 web,/app/canteen,Canteen counter,Campus,campus.canteen,campus.canteen.read,,both,dedicated
 web,/app/inventory,Inventory & procurement,Campus,campus.inventory,campus.inventory.read,/campus/inventory/items,both,generic workspace
+web,/app/labs,Labs,Campus,campus.labs,campus.lab.read,,both,dedicated
 web,/app/assets,Asset register,Campus,campus.inventory,campus.inventory.read,,both,dedicated
 web,/app/facilities,Facilities & maintenance,Campus,campus.facilities;campus.maintenance,campus.facility.read;campus.maintenance.read,/campus/facilities/resources,both,generic workspace
 web,/app/events,Events & sports,Campus,campus.events;campus.sports,campus.event.read,/campus/events,both,generic workspace
@@ -49,6 +51,7 @@ web,/app/research,Research & OBE,Career,career.research;academics.obe,career.res
 web,/app/studios,Studios,Studios,studio.forms;studio.workflow;studio.reports;studio.website,studio.form.read;studio.workflow.read;studio.report.read;studio.website.read,/workflows,both,generic workspace
 web,/app/reports,Reports,Studios,studio.reports,studio.report.read,/reports/definitions,both,generic workspace
 web,/app/migration,Migration Centre,Migration,migration.core,migration.project.read,/migration/projects,both,generic workspace
+web,/app/birthdays,Birthdays,Connect,connect.birthdays,connect.birthday.read,,both,dedicated
 web,/app/imports,Data imports,Settings,people.hr;finance.fees,people.employee.create;finance.invoice.create;finance.invoice.approve,,both,dedicated
 web,/app/connect,Notices & messages,Connect,connect.email;connect.sms;connect.whatsapp;connect.helpdesk,connect.notice.read;connect.message.read,/connect/notices,both,generic workspace
 web,/app/helpdesk,Helpdesk,Connect,connect.helpdesk,connect.ticket.read,/connect/tickets,both,generic workspace

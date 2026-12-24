@@ -81,3 +81,25 @@ to grace, never to paid. Cancellation is scheduled for period end by default and
 Suspended and cancelled institutions keep core access: their own subscription and Manima invoices
 (`GET /institution/subscription`) and a controlled ZIP export of their records (`GET /institution/data-export`,
 new permission `tenancy.data.export`, audited). Reversible; no data impact.
+
+## D-EVAL-01 On-screen evaluation of scanned answer scripts (2026-12-24)
+Feature `exams.digital_evaluation` (both editions, off by default; on in the College C seed). The exam controller
+opens a batch per paper and marks component; question maxima must add up to the component maximum. Scans are
+malware-scanned uploads (purpose `answer_script`, PDF/PNG/JPEG, 40 MB cap). Blind batches show evaluators only a
+random 8-character script code. Totals are computed on the server. Release writes totals into marks entry, needs marks
+entry open, every script marked, and a releaser who marked none of the batch's scripts. Students do not see their
+scanned script yet (open item). Reversible; no money or live data involved.
+
+## D-LAB-01 Labs (2026-12-24)
+Feature `campus.labs`. Teachers book labs (no overlapping periods) and record use and breakage. Lab staff
+(store manager, campus admin) add items, restock and record stock counts with a reason. Stock cannot go below zero
+(database check). The movement log is append-only. Naming a student on a breakage is a record only: any charge goes
+through fee invoices. Reversible.
+
+## D-BDAY-01 Birthday wishes (2026-12-24)
+Feature `connect.birthdays`. Teachers see students in their own classes; HR, HOD and the office also see staff.
+Only day and month are shown (date of birth stays sensitive). A wish is an in-app message only (student and
+guardians, or the staff member), sent through Connect so preferences and migration mode apply, on the day only,
+once per sender per person per year. 29 February birthdays show on 28 February in other years. Staff date of birth
+is a new optional field on the employee record and in the staff CSV import. Automatic or SMS/WhatsApp wishes are not
+built; they would need Manima's approval for external messaging.

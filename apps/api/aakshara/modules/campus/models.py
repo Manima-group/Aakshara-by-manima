@@ -5,7 +5,18 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, ForeignKey, Index, String, Text, UniqueConstraint, text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ...db import TenantModel
@@ -572,3 +583,64 @@ class CheckupResult(TenantModel):
     findings: Mapped[str | None] = mapped_column(String(1000))
     referral: Mapped[str | None] = mapped_column(String(500))
     __table_args__ = (UniqueConstraint("tenant_id", "checkup_id", "student_id"),)
+
+
+# ---------------- Science and computer labs (gap build 2026-12-24) ----------------
+
+
+class Lab(TenantModel):
+    """A practical lab room with an in-charge, its equipment and consumables, and a period booking diary."""
+
+    __tablename__ = "lab"
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(20))  # physics|chemistry|biology|computer|language|robotics|other
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    room: Mapped[str | None] = mapped_column(String(60))
+    capacity: Mapped[int] = mapped_column(default=30)
+    in_charge: Mapped[str | None] = mapped_column(String(200))
+    safety_note: Mapped[str | None] = mapped_column(String(1000))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    __table_args__ = (UniqueConstraint("tenant_id", "name"),)
+
+
+class LabItem(TenantModel):
+    """Equipment (counted pieces), consumables and chemicals held in one lab. quantity never goes below zero."""
+
+    __tablename__ = "lab_item"
+    lab_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("lab.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(20))  # equipment|consumable|chemical
+    unit: Mapped[str] = mapped_column(String(20), default="pcs")
+    quantity: Mapped[int] = mapped_column(default=0)
+    min_level: Mapped[int] = mapped_column(default=0)
+    hazard: Mapped[str | None] = mapped_column(String(120))  # e.g. "corrosive", "flammable"
+    asset_tag: Mapped[str | None] = mapped_column(String(40))
+    version: Mapped[int] = mapped_column(default=1)
+    __table_args__ = (UniqueConstraint("tenant_id", "lab_id", "name"), CheckConstraint("quantity >= 0", name="lab_item_quantity_nonnegative"))
+
+
+class LabMovement(TenantModel):
+    """Append-only stock history: practical use, restock, breakage (optionally by a student) and stock counts."""
+
+    __tablename__ = "lab_movement"
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("lab_item.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # used|restocked|broken|counted
+    delta: Mapped[int]
+    balance: Mapped[int]
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lab_booking.id"))
+    student_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("student.id"))
+    note: Mapped[str | None] = mapped_column(String(500))
+
+
+class LabBooking(TenantModel):
+    """A lab booked for a class for one or more periods on a day. Overlapping bookings are refused."""
+
+    __tablename__ = "lab_booking"
+    lab_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("lab.id"), index=True)
+    section_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("section.id"))
+    on_date: Mapped[date] = mapped_column(Date)
+    start_period: Mapped[int]
+    end_period: Mapped[int]
+    purpose: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(20), default="booked")  # booked|cancelled|done
+    cancel_reason: Mapped[str | None] = mapped_column(String(300))

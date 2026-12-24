@@ -53,6 +53,7 @@ FEATURES: list[Feature] = [
     F("exams.vault", "Confidential question vault", "exams", depends=("academics.exams",)),
     F("exams.revaluation", "Revaluation", "exams", depends=("academics.exams",)),
     F("exams.online", "Online examinations", "exams", depends=("academics.exams",)),
+    F("exams.digital_evaluation", "On-screen evaluation of scanned answer scripts", "exams", depends=("academics.exams",)),
     F("academics.credits", "Credits, SGPA/CGPA", "academics", edition="college", depends=("academics.structure",)),
     F("academics.obe", "Outcome-based education", "academics", edition="college", depends=("academics.structure",)),
     F("academics.affiliation", "University affiliation", "academics", edition="college", depends=("academics.structure",)),
@@ -118,6 +119,7 @@ FEATURES: list[Feature] = [
     F("campus.events", "Events", "campus", depends=("core.tenancy",)),
     F("campus.lost_found", "Lost and found", "campus", depends=("core.tenancy",)),
     F("campus.postal", "Post and courier register", "campus", depends=("core.tenancy",)),
+    F("campus.labs", "Science and computer labs", "campus", depends=("core.tenancy",)),
     F("student.health", "Clinic and health records", "students", depends=("student.master",)),
     F("student.counselling", "Counselling", "students", depends=("student.master",)),
     F("student.support", "Student support services", "students", depends=("student.master",)),
@@ -143,6 +145,7 @@ FEATURES: list[Feature] = [
     F("connect.push", "Push notifications", "connect", provider="push"),
     F("connect.helpdesk", "Helpdesk and tickets", "connect", depends=("core.tenancy",)),
     F("connect.kb", "Knowledge base", "connect", depends=("core.tenancy",)),
+    F("connect.birthdays", "Birthday wishes", "connect", depends=("student.master",)),
     # AI
     F("ai.kokila", "Kokila AI", "ai", provider="kokila", quota_unit="ai_units"),
     F("ai.admissions", "Kokila admissions agent", "ai", depends=("ai.kokila", "admissions.crm")),

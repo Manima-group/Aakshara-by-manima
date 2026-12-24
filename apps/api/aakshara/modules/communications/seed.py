@@ -25,6 +25,7 @@ TEMPLATES = [
     ("general_notice", "whatsapp", "en", None, "{{message}}"),
     ("general_notice", "inapp", "en", None, "{{message}}"),
     ("lms_grade_published", "inapp", "en", None, "Your grade for {{item}} has been published."),
+    ("birthday_wish", "inapp", "en", None, "Happy birthday, {{name}}! {{message}} With best wishes from {{sender}}."),
 ]
 
 

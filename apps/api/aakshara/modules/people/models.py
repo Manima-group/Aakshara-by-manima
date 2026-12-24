@@ -60,6 +60,7 @@ class Employee(TenantModel):
     designation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("designation.id"))
     status: Mapped[str] = mapped_column(String(20), default="active")  # onboarding|active|notice|exited
     join_date: Mapped[date] = mapped_column(Date)
+    date_of_birth: Mapped[date | None] = mapped_column(Date)  # optional; only day and month are ever shown to colleagues
     exit_date: Mapped[date | None] = mapped_column(Date)
     bank_account_last4: Mapped[str | None] = mapped_column(String(4))
     qualifications: Mapped[list] = mapped_column(JSON, default=list)

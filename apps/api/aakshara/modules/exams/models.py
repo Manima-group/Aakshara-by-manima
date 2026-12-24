@@ -215,3 +215,39 @@ class RegulatoryExport(TenantModel):
     missing: Mapped[list] = mapped_column(JSON)
     lineage: Mapped[dict] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(20), default="generated")  # generated (never auto-submitted)
+
+
+# ---------------------------------------------------------------- digital evaluation (gap build 2026-12-24)
+class EvaluationBatch(TenantModel):
+    """Scanned answer scripts for one paper and one marks component, marked on screen question by question.
+
+    questions: [{"no": "1a", "max": 5}, ...]; their maxima add up to the component maximum. Evaluators see a script
+    code, never the student's name, while blind is set. Release writes the totals into marks entry."""
+
+    __tablename__ = "evaluation_batch"
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("exam_session.id"), index=True)
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subject.id"))
+    component: Mapped[str] = mapped_column(String(30))
+    questions: Mapped[list] = mapped_column(JSON)
+    blind: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open|released
+    released_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    released_at: Mapped[datetime | None]
+    __table_args__ = (UniqueConstraint("tenant_id", "session_id", "subject_id", "component"),)
+
+
+class AnswerScript(TenantModel):
+    __tablename__ = "answer_script"
+    batch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evaluation_batch.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    code: Mapped[str] = mapped_column(String(12))
+    file_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stored_file.id"))
+    pages: Mapped[int | None]
+    evaluator_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    status: Mapped[str] = mapped_column(String(20), default="uploaded")  # uploaded|assigned|evaluated|released
+    marks: Mapped[dict] = mapped_column(JSON, default=dict)  # {"1a": 4, "2": null (not attempted)}
+    total: Mapped[int | None]
+    remarks: Mapped[str | None] = mapped_column(String(1000))
+    evaluated_at: Mapped[datetime | None]
+    version: Mapped[int] = mapped_column(default=1)
+    __table_args__ = (UniqueConstraint("tenant_id", "batch_id", "student_id"), UniqueConstraint("tenant_id", "batch_id", "code"))

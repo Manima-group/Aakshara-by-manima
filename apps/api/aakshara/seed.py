@@ -43,7 +43,7 @@ SCHOOL_A = CORE + ["student.master", "academics.structure", "guardian.access", "
                    "campus.transport", "lms.core", "lms.content", "lms.assignments", "lms.quiz", "lms.grade_sync",
                    "studio.forms", "studio.fields", "studio.workflow", "studio.automation", "studio.reports",
                    "studio.dashboard", "studio.website", "migration.core", "migration.delta", "connect.helpdesk",
-                   "academics.lesson_plan", "campus.postal", "connect.kb"]
+                   "academics.lesson_plan", "campus.postal", "connect.kb", "campus.labs", "connect.birthdays"]
 SCHOOL_B = CORE + ["student.master", "academics.structure", "guardian.access", "academics.attendance",
                    "finance.ledger", "finance.fees", "finance.offline", "finance.pay", "finance.refund",
                    "documents.receipts", "documents.print", "documents.verify", "studio.workflow", "studio.reports",
@@ -58,7 +58,8 @@ COLLEGE_C = CORE + ["student.master", "academics.structure", "guardian.access", 
                     "campus.library", "career.placements", "career.internships", "career.alumni", "career.research",
                     "career.accreditation", "people.hr", "people.payroll", "studio.forms", "studio.workflow",
                     "studio.reports", "studio.dashboard", "migration.core", "connect.email",
-                    "academics.lesson_plan", "connect.kb"]
+                    "academics.lesson_plan", "connect.kb", "campus.labs", "exams.digital_evaluation",
+                    "connect.birthdays"]
 ALL_OPTIONAL = [f.key for f in FEATURES]
 
 PLATFORM_USERS = [

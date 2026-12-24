@@ -16,7 +16,8 @@ from .routes import EmployeeIn, _create_employee
 
 router = APIRouter(prefix="/api/v1/people", tags=["people-imports"])
 HR = "people.hr"
-COLUMNS = ["employee_no", "full_name", "join_date", "department", "designation", "campus", "annual_leave_days", "bank_account_last4"]
+COLUMNS = ["employee_no", "full_name", "join_date", "department", "designation", "campus", "annual_leave_days", "bank_account_last4",
+           "date_of_birth"]
 
 
 @router.get("/employees/import/template")
@@ -51,6 +52,13 @@ def import_staff(body: CsvIn, ctx: Ctx = access(HR, "people.employee.create")):
         except ValueError as e:
             err("join_date", str(e))
             continue
+        dob = None
+        if r.get("date_of_birth", "").strip():
+            try:
+                dob = parse_date(r["date_of_birth"])
+            except ValueError as e:
+                err("date_of_birth", str(e))
+                continue
         dep = r.get("department", "").strip().upper()
         des = r.get("designation", "").strip().upper()
         cam = r.get("campus", "").strip().upper()
@@ -62,7 +70,7 @@ def import_staff(body: CsvIn, ctx: Ctx = access(HR, "people.employee.create")):
             err("campus", f"unknown campus '{r['campus']}'")
         leave = r.get("annual_leave_days", "").strip()
         try:
-            body_in = EmployeeIn(employee_no=no, full_name=r.get("full_name", ""), join_date=jd,
+            body_in = EmployeeIn(employee_no=no, full_name=r.get("full_name", ""), join_date=jd, date_of_birth=dob,
                                  department_id=depts[dep].id if dep in depts else None,
                                  designation_id=desigs[des].id if des in desigs else None,
                                  campus_id=campuses[cam].id if cam in campuses else None,

@@ -136,7 +136,7 @@ V4-17.03.01,full,test_notice_scheduled_publish_and_expiry_by_audience;test_notic
 V4-23.01.03,partial,test_delivery_pipeline_and_signed_callback,status and signed callbacks tested; bounded retries and manual retry not asserted
 V4-21.03.06,full,test_automation_dedupe_recursion_stop_and_no_http;test_bulk_send_needs_different_approver_and_marketing_consent;test_refund_cap_and_maker_checker;test_marks_scope_versioning_release_and_ranking,
 V4-17.02.02,full,test_public_routes_are_explicitly_approved;test_unauthenticated_requests_denied;test_website_publish_rollback_and_public,
-V4-17.01.01,partial,test_facility_double_booking_fails,overlap and concurrency tested; capacity and equipment rules not asserted
+V4-17.01.01,partial,test_facility_double_booking_fails;test_lab_stock_bookings_and_breakage,rooms and labs cannot be double-booked; equipment-level reservation not built
 V4-04.08.05,full,test_tenant_admin_can_request_not_grant,
 V4-04.08.03,full,test_enable_commit_audit_and_capabilities;test_stale_version_rejected,
 V4-04.08.04,partial,test_sensitive_change_needs_different_approver;test_t02_disable_pay_blocks_new_orders_keeps_callbacks_and_refunds,impacts and second approver tested; approver before/after view not asserted
@@ -270,7 +270,7 @@ V4-25.02.03,partial,test_lesson_plan_needs_a_different_reviewer;test_qr_check_in
 V4-25.02.04,partial,test_driver_sees_only_own_route_and_records_boarding;test_driver_link_requires_driver_role,driver sees own trips and records boarding; offline queue not tested on a device
 A-03.03.03,partial,test_lesson_plan_needs_a_different_reviewer;test_homework_post_and_family_acknowledgement;test_quiz_builder_attempt_marking_and_titles,"lesson plans, homework and quizzes; study materials covered by LMS tests"
 V4-07.04.02,partial,test_homework_post_and_family_acknowledgement;test_ptm_slots_booking_and_private_notes,"diary/homework acknowledgement, PTM slots and confidential notes; achievements and house points not built"
-V4-09.03.01,partial,test_marks_import_uses_marks_entry_rules,marks import goes through faculty-scoped marks entry and absent codes; rubric and anonymous evaluation not built
+V4-09.03.01,partial,test_marks_import_uses_marks_entry_rules;test_on_screen_evaluation_blind_marking_and_release;test_evaluator_cannot_release_own_batch,"faculty-scoped marks entry, absent codes, blind on-screen evaluation with second-person release; rubric not built"
 V4-15.03.01,partial,test_health_checkup_privacy;test_clinic_records_isolated_to_clinic_role,"health checkups restricted to clinic, families see own child only"
 V4-24.01.02,partial,test_staff_import_validates_everything_then_applies_once;test_marks_import_uses_marks_entry_rules;test_fee_import_is_staged_then_posted_by_someone_else,"CSV staff, marks and fee dues imports; legacy API/database import not built"
 V4-16.03.01,partial,test_canteen_menu_sale_day_totals_and_cancel,"menu, sale, day totals and cancel; meal subscriptions and tokens not built"
