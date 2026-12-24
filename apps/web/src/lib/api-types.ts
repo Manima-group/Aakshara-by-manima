@@ -7387,6 +7387,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institution/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Matrix */
+        get: operations["matrix_api_v1_institution_retention_get"];
+        put?: never;
+        /** Propose */
+        post: operations["propose_api_v1_institution_retention_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institution/retention/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_v1_institution_retention_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institution/retention/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview
+         * @description How many records are older than each approved rule allows. Nothing is deleted.
+         */
+        get: operations["preview_api_v1_institution_retention_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institution/retention/{rule_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_v1_institution_retention__rule_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institution/subscription": {
         parameters: {
             query?: never;
@@ -10463,6 +10535,27 @@ export interface paths {
         patch: operations["update_student_api_v1_students__student_id__patch"];
         trace?: never;
     };
+    "/api/v1/students/{student_id}/campus-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Campus Transfer
+         * @description Move a student to a class on another campus of the same institution in the same year (V4-07.05.04). The old
+         *     enrollment is kept as 'transferred' (history is never rewritten) and a new one starts on the target campus.
+         */
+        post: operations["campus_transfer_api_v1_students__student_id__campus_transfer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/{student_id}/clearance": {
         parameters: {
             query?: never;
@@ -11877,6 +11970,16 @@ export interface components {
             mode: "off" | "inherit";
             /** Reason */
             reason: string;
+        };
+        /** CampusTransferIn */
+        CampusTransferIn: {
+            /** Reason */
+            reason: string;
+            /**
+             * To Section Id
+             * Format: uuid
+             */
+            to_section_id: string;
         };
         /** CancelDecisionIn */
         CancelDecisionIn: {
@@ -13599,6 +13702,18 @@ export interface components {
              * @enum {string}
              */
             source_system: "legacy_school_erp_csv" | "college_sheet";
+        };
+        /** ProposeIn */
+        ProposeIn: {
+            /** Basis */
+            basis: string;
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "financial" | "academic" | "admissions" | "health" | "counselling" | "discipline" | "communications" | "security" | "audit";
+            /** Keep Months */
+            keep_months?: number | null;
         };
         /** PtmIn */
         PtmIn: {
@@ -16224,6 +16339,13 @@ export interface components {
              * @default true
              */
             stopped: boolean;
+        };
+        /** DecideIn */
+        aakshara__modules__tenancy__routes_retention__DecideIn: {
+            /** Approve */
+            approve: boolean;
+            /** Note */
+            note?: string | null;
         };
     };
     responses: never;
@@ -31538,6 +31660,134 @@ export interface operations {
             };
         };
     };
+    matrix_api_v1_institution_retention_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    propose_api_v1_institution_retention_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_v1_institution_retention_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    preview_api_v1_institution_retention_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    decide_api_v1_institution_retention__rule_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__tenancy__routes_retention__DecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_subscription_api_v1_institution_subscription_get: {
         parameters: {
             query?: never;
@@ -37613,6 +37863,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StudentPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    campus_transfer_api_v1_students__student_id__campus_transfer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampusTransferIn"];
             };
         };
         responses: {

@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 296 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 297 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -4121,6 +4121,19 @@ erDiagram
         UUID id PK
         DATETIME created_at
     }
+    retention_rule {
+        VARCHAR domain
+        BIGINT keep_months
+        VARCHAR basis
+        VARCHAR status
+        UUID approved_by FK
+        DATETIME decided_at
+        VARCHAR decision_note
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
     support_access_grant {
         UUID id PK
         UUID tenant_id FK
@@ -4152,5 +4165,5 @@ erDiagram
     }
 ```
 
-Cross-domain references: `membership.user_id` → `app_user`, `support_access_grant.support_user_id` → `app_user`
+Cross-domain references: `membership.user_id` → `app_user`, `retention_rule.approved_by` → `app_user`, `support_access_grant.support_user_id` → `app_user`
 

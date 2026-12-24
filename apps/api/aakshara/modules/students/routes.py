@@ -220,6 +220,47 @@ def clearance(student_id: uuid.UUID, action: str = Query(default="graduate", pat
             "items": items, "can_override": bool(set(ctx.principal.roles) & OVERRIDE_ROLES)}
 
 
+class CampusTransferIn(BaseModel):
+    to_section_id: uuid.UUID
+    reason: str = Field(min_length=5, max_length=1000)
+
+
+@router.post("/{student_id}/campus-transfer")
+def campus_transfer(student_id: uuid.UUID, body: CampusTransferIn,
+                    ctx: Ctx = access("student.master", "students.student.transfer")):
+    """Move a student to a class on another campus of the same institution in the same year (V4-07.05.04). The old
+    enrollment is kept as 'transferred' (history is never rewritten) and a new one starts on the target campus."""
+    from ..academics.models import AcademicYear
+    from ..academics.routes import assert_year_editable
+
+    s = get_student(ctx, student_id)
+    if s.status != "active":
+        raise Conflict("Only active students can change campus", code="invalid_transition")
+    target = ctx.db.get(Section, body.to_section_id)
+    if target is None or not campus_allowed(ctx, target.campus_id):
+        raise NotFound("Section not found")
+    if target.campus_id == s.campus_id:
+        raise Unprocessable("The class is on the student's current campus", code="same_campus")
+    cur = ctx.db.scalar(select(Enrollment).where(Enrollment.student_id == s.id, Enrollment.status == "active",
+                                                 Enrollment.academic_year_id == target.academic_year_id)
+                        .with_for_update())
+    if cur is None:
+        raise Conflict("No active enrollment in that academic year", code="no_active_enrollment")
+    assert_year_editable(ctx.db.get(AcademicYear, target.academic_year_id), "enrollment")
+    before = {"campus_id": str(s.campus_id), "section_id": str(cur.section_id)}
+    cur.status = "transferred"
+    ctx.db.flush()
+    ctx.db.add(Enrollment(tenant_id=ctx.tenant_id, student_id=s.id, academic_year_id=target.academic_year_id,
+                          section_id=target.id, status="active", source="campus_transfer", created_by=ctx.user_id))
+    s.campus_id = target.campus_id
+    s.version += 1
+    after = {"campus_id": str(target.campus_id), "section_id": str(target.id)}
+    ctx.db.add(StudentEvent(tenant_id=ctx.tenant_id, student_id=s.id, kind="campus_transfer",
+                            detail={**after, "from": before}, reason=body.reason, created_by=ctx.user_id))
+    ctx.audit("student.campus_transferred", "student", s.id, before=before, after=after, reason=body.reason)
+    return student_out(ctx, s, detail=True)
+
+
 @router.post("/{student_id}/lifecycle")
 def lifecycle(student_id: uuid.UUID, body: LifecycleIn, ctx: Ctx = access("student.master", "students.student.transfer")):
     s = get_student(ctx, student_id)

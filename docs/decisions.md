@@ -136,3 +136,12 @@ Families upload a supporting document to `/academics/leave/evidence` (PDF/PNG/JP
 
 ## D-DISC-01 — Discipline incidents are restricted records (2026-12-24)
 Teachers and HODs report incidents for students they teach and see only the status of their own reports. Only the principal role reads the detail and closes an incident (and not one they reported). The owner's and auditor's wildcard read does not open them. Not exposed to reports, search or Kokila. Families are not shown incidents in-app; the principal records whether the family was informed.
+
+## D-MIN-01 — Minimum necessary student fields for operational roles (2026-12-24)
+Clinic staff see date of birth and blood group but not the home address. Clinic, gate, transport, library, hostel and driver roles never see institution-defined custom fields. Owner, principal and campus admin are unchanged.
+
+## D-CAMPUS-02 — Campus transfer (2026-12-24)
+`POST /students/{id}/campus-transfer` moves an active student to a class on another campus in the same year. The old enrollment stays as `transferred`, a new one starts with source `campus_transfer`, and the move goes on the timeline and in the audit history. Fee records stay with the institution.
+
+## D-RET-01 — Retention matrix (2026-12-24)
+Each institution keeps a rule per data area (financial, academic, admissions, health, counselling, discipline, communications, security, audit). There are no built-in periods: an area without an approved rule keeps everything. A rule needs a policy reference; the principal or owner proposes and a different person holding tenancy.retention.approve (the owner) approves. Only a preview of affected records exists; deletion is blocked-on-Manima C12.

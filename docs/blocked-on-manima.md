@@ -30,3 +30,4 @@ decision. Live access stays disabled until each item is cleared. Nothing here wa
 | C9 | Staging load test | p95 target not met on the shared 4-vCPU sandbox (see `docs/evidence/LOAD-SUMMARY.md`) | Staging-sized environment to rerun V4-35 |
 | C10 | pillow CVE-2026-137940 (K14) | Ignored only for this ID in CI | Upstream fix release |
 | C11 | CCTV live viewing | Camera register, checks and approved footage requests built; no video in the app (D-CCTV-01) | Recorder/VMS provider API, credentials and a privacy review before any live or recorded view is shown |
+| C12 | Retention deletion | Retention rules per data area with owner approval and a preview of affected records (D-RET-01); nothing is deleted | Legal/education-policy review of each period, backup expiry aligned to the same rules, and Manima approval before any purge job is switched on |

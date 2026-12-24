@@ -33,6 +33,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "regulatory", label: "Government returns", group: "Settings", features: ["integration.gov"], permissions: ["regulatory.template.read", "regulatory.export.read"] },
   { slug: "members", label: "Staff & roles", group: "Settings", features: ["core.rbac"], permissions: ["tenancy.member.read"] },
   { slug: "audit", label: "Audit history", group: "Settings", features: ["core.audit"], permissions: ["audit.event.read"] },
+  { slug: "retention", label: "Data retention", group: "Settings", features: ["core.tenancy"], permissions: ["tenancy.retention.read"] },
   { slug: "entitlements", label: "Modules & features", group: "Settings", features: ["core.tenancy"], permissions: ["tenancy.entitlement.request"] },
   { slug: "branding", label: "Branding", group: "Settings", features: ["documents.whitelabel"], permissions: ["tenancy.branding.update"] },
 

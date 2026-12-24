@@ -12,7 +12,7 @@ import { useSession } from "@/lib/session";
 import { fieldErrors, useApi } from "@/lib/useApi";
 
 type Student = {
-  id: string; admission_no: string; full_name: string; first_name: string; last_name: string; status: string; is_adult: boolean; version: number;
+  id: string; admission_no: string; full_name: string; first_name: string; last_name: string; status: string; is_adult: boolean; version: number; campus_id?: string;
   date_of_birth?: string | null; gender?: string | null; house?: string | null; blood_group?: string | null; address?: string | null;
   guardian_visibility?: string | null; enrollments?: { id: string; section: string; semester: number | null; roll_no: string | null; status: string }[];
 };
@@ -25,7 +25,7 @@ type Res = { session_id: string; session: string; pct: number | null; sgpa: numb
 type Pickup = { id: string; full_name: string; relation: string; active: boolean };
 
 const ACTIONS: Record<string, string[]> = {
-  active: ["withdraw", "defer", "transfer_out", "graduate"],
+  active: ["campus_transfer", "withdraw", "defer", "transfer_out", "graduate"],
   deferred: ["withdraw", "readmit"],
   withdrawn: ["readmit"],
   transferred: ["readmit"],
@@ -343,12 +343,19 @@ function Lifecycle({ st, onDone }: { st: Student; onDone: () => void }) {
   const [err, setErr] = useState<unknown>(null);
   const [msg, setMsg] = useState("");
   const cl = useApi<Clear>(action && NEEDS_CLEARANCE.includes(action) ? `/students/${st.id}/clearance?action=${action}` : null);
-  const secs = useApi<{ id: string; name: string }[]>(action === "readmit" ? "/academics/sections" : null);
+  const pickSection = action === "readmit" || action === "campus_transfer";
+  const secsAll = useApi<{ id: string; name: string; campus_id?: string }[]>(pickSection ? "/academics/sections" : null);
+  const secs = { data: action === "campus_transfer" ? secsAll.data?.filter((x) => x.campus_id !== st.campus_id) : secsAll.data };
   if (!actions.length) return msg ? <p role="status">{msg}</p> : null;
   const pending = cl.data?.items.filter((i) => i.status === "pending") ?? [];
   async function go() {
     setErr(null);
     try {
+      if (action === "campus_transfer") {
+        await api(`/students/${st.id}/campus-transfer`, { body: { to_section_id: sectionId, reason } });
+        setMsg("Moved to the new campus. The old class stays on record as transferred.");
+        setAction(null); setReason(""); setSectionId(""); onDone(); return;
+      }
       const r = await api<{ status: string; tc_requested?: boolean; clearance_overridden?: string[] }>(`/students/${st.id}/lifecycle`, { body: { action, reason, override_clearance: override, issue_tc: tc, section_id: sectionId || null } });
       setMsg(`Status is now ${humanize(r.status)}.${r.tc_requested ? " A Transfer Certificate was requested; approve it in Document Studio." : ""}${r.clearance_overridden?.length ? ` Clearance overridden: ${r.clearance_overridden.join(", ")}.` : ""}`);
       setAction(null); setReason(""); setOverride(false); onDone();
@@ -379,8 +386,8 @@ function Lifecycle({ st, onDone }: { st: Student; onDone: () => void }) {
             {action !== "graduate" && <label className="check"><input type="checkbox" checked={tc} onChange={(e) => setTc(e.target.checked)} /> Request a Transfer Certificate</label>}
           </div>
         )}
-        {action === "readmit" && (
-          <Field id="lc_sec" label="Rejoin class" required>{(a) => <select {...a} className="select" value={sectionId} onChange={(e) => setSectionId(e.target.value)}><option value="">Choose…</option>{secs.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
+        {pickSection && (
+          <Field id="lc_sec" label={action === "campus_transfer" ? "Class on the new campus" : "Rejoin class"} required>{(a) => <select {...a} className="select" value={sectionId} onChange={(e) => setSectionId(e.target.value)}><option value="">Choose…</option>{secs.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
         )}
         <Field id="lc_reason" label="Reason" required hint="At least 5 characters">{(a) => <textarea {...a} className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
         {err ? <ApiErrorView error={err} /> : null}

@@ -253,7 +253,7 @@ V4-30.09.01,full,test_hr_payroll_and_placement_have_no_student_finance,HR and pa
 V4-30.13.01,partial,test_auditor_is_read_only;test_hr_payroll_and_placement_have_no_student_finance,auditor permissions are read-only and writes are refused; placement has no finance; sharing approval not asserted
 V4-30.08.01,full,test_refund_cap_and_maker_checker;test_cashier_cannot_approve_own_shift_variance;test_manual_journal_maker_cannot_approve_own,"refund, shift variance and manual journal need a different approver"
 V4-30.05.01,full,test_principal_cannot_delegate_roles_or_extend_plan;test_tenant_admin_can_request_not_grant,"owner and principal can only request features, never grant them"
-V4-30.11.01,partial,test_operational_staff_get_minimal_data;test_gate_staff_see_only_operational_details,"transport and gate refused on finance, HR and members; clinic not asserted here"
+V4-30.11.01,full,test_operational_staff_get_minimal_data;test_gate_staff_see_only_operational_details;test_clinic_staff_see_minimum_necessary_records,"transport, gate and clinic refused on finance/HR/members; clinic gets health fields only, no address or custom fields"
 V4-30.12.01,full,test_operational_staff_get_minimal_data;test_borrowing_records_restricted_to_library_staff;test_warden_cannot_open_unrelated_academic_or_finance_records,library and hostel limited to their operational records
 V4-30.14.07,full,test_operational_staff_get_minimal_data;test_gate_staff_see_only_operational_details,transport and gate staff get operational data only
 V4-30.15.02,full,test_generated_permission_matrix_matches_registry,docs/reference/permissions.csv matches the executable registry for every role
@@ -279,3 +279,13 @@ A-03.04.01,partial,test_hall_tickets_registrations_and_seat_plan;test_marks_impo
 V4-12.02.01,partial,test_purchase_requests_are_checked_against_budget;test_procurement_requester_cannot_approve;test_store_procurement_lists_and_second_person,"budget and per-request limit checked on approval; quotation comparison, PO, receipt and bill match covered by procurement tests; supplier returns not built"
 V4-09.01.02,full,test_scheme_versions_are_immutable_and_sessions_keep_theirs,a scheme change is a new version; earlier versions cannot be updated or deleted in the database; sessions keep their version
 V4-09.02.05,full,test_extra_time_and_accessible_formats_without_reasons,"only arrangements (extra time, large print, braille, scribe, reader, separate room) are stored; reasons refused; hall ticket shows the arrangement"
+V4-38.02.01,full,test_school_a_and_school_b_demonstrate_different_module_sets,School A features enabled and modules respond
+V4-38.02.02,full,test_school_a_and_school_b_demonstrate_different_module_sets,School B limited set; admissions/transport/LMS refused server-side
+A-24.06.01,full,test_school_a_and_school_b_demonstrate_different_module_sets,
+A-24.06.02,full,test_school_a_and_school_b_demonstrate_different_module_sets,
+V4-34.02.02,full,test_retention_rules_need_a_second_approver_and_ship_without_durations,per-domain matrix with policy reference; legal periods themselves are Manima/legal input (C12)
+V4-34.02.04,full,test_retention_rules_need_a_second_approver_and_ship_without_durations,no built-in durations: every area keeps indefinitely until a rule is approved
+V4-34.02.05,full,test_retention_rules_need_a_second_approver_and_ship_without_durations,rule takes effect only after a different owner approves; preview only
+V4-27.08.01,full,test_offline_sync_idempotent_and_version_conflict;test_device_events_deduped_and_never_overwrite_manual;test_correction_requires_other_approver_and_version,"idempotent record, dedupe and approved corrections"
+V4-07.05.04,partial,test_clearance_blocks_then_override_tc_and_readmit;test_campus_transfer_keeps_history_and_moves_the_student;test_adult_student_controls_guardian_visibility;test_revoked_or_expired_pickup_never_accepted,"withdrawn/transfer, campus transfer, adult privacy and revoked pickup tested; retained/backlog and multiple-guardian cases not asserted together"
+A-13.02.03,partial,test_retention_rules_need_a_second_approver_and_ship_without_durations,retention rules and export exist; deletion workflow off pending legal review (C12)

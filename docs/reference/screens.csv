@@ -7,6 +7,7 @@ web,/app/setup,Setup guide,Settings,core.tenancy,academics.structure.administer;
 web,/app/regulatory,Government returns,Settings,integration.gov,regulatory.template.read;regulatory.export.read,,both,dedicated
 web,/app/members,Staff & roles,Settings,core.rbac,tenancy.member.read,,both,dedicated
 web,/app/audit,Audit history,Settings,core.audit,audit.event.read,,both,dedicated
+web,/app/retention,Data retention,Settings,core.tenancy,tenancy.retention.read,,both,dedicated
 web,/app/entitlements,Modules & features,Settings,core.tenancy,tenancy.entitlement.request,,both,dedicated
 web,/app/branding,Branding,Settings,documents.whitelabel,tenancy.branding.update,,both,dedicated
 web,/app/admissions,Admissions pipeline,Admissions,admissions.crm,admissions.lead.read;admissions.application.read,/admissions/applications,both,generic workspace

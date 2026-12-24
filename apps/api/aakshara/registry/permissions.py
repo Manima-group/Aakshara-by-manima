@@ -30,6 +30,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "branding": ("read", "update", "publish"),
         "entitlement": ("read", "request"),
         "data": ("export",),
+        "retention": ("read", "propose", "approve"),  # V4-34.02: approve = qualified owner, not the proposer
     },
     "audit": {"event": ("read", "export")},
     "students": {
@@ -295,7 +296,7 @@ TENANT_ROLES["hod"] += ["campus.lab.read", "exams.evaluation.evaluate", "connect
 TENANT_ROLES["store_manager"] += ["campus.lab.*"]
 TENANT_ROLES["hr"] += ["connect.birthday.read", "connect.birthday.send"]
 TENANT_ROLES["gate_security"] += ["campus.cctv.read", "campus.cctv.operate"]
-TENANT_ROLES["principal"] += ["campus.cctv.approve"]
+TENANT_ROLES["principal"] += ["campus.cctv.approve", "tenancy.retention.read", "tenancy.retention.propose"]
 # Discipline incidents (V4-07.04.03): teachers report, only the principal reads detail and closes (D-DISC-01).
 TENANT_ROLES["faculty"] += ["students.discipline.create"]
 TENANT_ROLES["hod"] += ["students.discipline.create"]

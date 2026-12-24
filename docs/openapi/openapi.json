@@ -1514,6 +1514,27 @@
         "title": "CampusPolicyIn",
         "type": "object"
       },
+      "CampusTransferIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          },
+          "to_section_id": {
+            "format": "uuid",
+            "title": "To Section Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to_section_id",
+          "reason"
+        ],
+        "title": "CampusTransferIn",
+        "type": "object"
+      },
       "CancelDecisionIn": {
         "properties": {
           "approve": {
@@ -6043,6 +6064,50 @@
           "source_system"
         ],
         "title": "ProjectIn",
+        "type": "object"
+      },
+      "ProposeIn": {
+        "properties": {
+          "basis": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Basis",
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "financial",
+              "academic",
+              "admissions",
+              "health",
+              "counselling",
+              "discipline",
+              "communications",
+              "security",
+              "audit"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "keep_months": {
+            "anyOf": [
+              {
+                "maximum": 1200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Months"
+          }
+        },
+        "required": [
+          "domain",
+          "basis"
+        ],
+        "title": "ProposeIn",
         "type": "object"
       },
       "PtmIn": {
@@ -12639,6 +12704,31 @@
           "reason"
         ],
         "title": "StopIn",
+        "type": "object"
+      },
+      "aakshara__modules__tenancy__routes_retention__DecideIn": {
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "DecideIn",
         "type": "object"
       }
     }
@@ -32892,6 +32982,152 @@
         ]
       }
     },
+    "/api/v1/institution/retention": {
+      "get": {
+        "operationId": "matrix_api_v1_institution_retention_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Matrix",
+        "tags": [
+          "institution-retention"
+        ]
+      },
+      "post": {
+        "operationId": "propose_api_v1_institution_retention_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose",
+        "tags": [
+          "institution-retention"
+        ]
+      }
+    },
+    "/api/v1/institution/retention/history": {
+      "get": {
+        "operationId": "history_api_v1_institution_retention_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "History",
+        "tags": [
+          "institution-retention"
+        ]
+      }
+    },
+    "/api/v1/institution/retention/preview": {
+      "get": {
+        "description": "How many records are older than each approved rule allows. Nothing is deleted.",
+        "operationId": "preview_api_v1_institution_retention_preview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "institution-retention"
+        ]
+      }
+    },
+    "/api/v1/institution/retention/{rule_id}/decide": {
+      "post": {
+        "operationId": "decide_api_v1_institution_retention__rule_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__tenancy__routes_retention__DecideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide",
+        "tags": [
+          "institution-retention"
+        ]
+      }
+    },
     "/api/v1/institution/subscription": {
       "get": {
         "description": "The institution's own Manima subscription and Manima invoices (V4-05.05.03). Core: stays available\nwhile the tenant is in grace, suspended or cancelled so it can see and settle what it owes.",
@@ -41090,6 +41326,58 @@
           }
         },
         "summary": "Update Student",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{student_id}/campus-transfer": {
+      "post": {
+        "description": "Move a student to a class on another campus of the same institution in the same year (V4-07.05.04). The old\nenrollment is kept as 'transferred' (history is never rewritten) and a new one starts on the target campus.",
+        "operationId": "campus_transfer_api_v1_students__student_id__campus_transfer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampusTransferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Campus Transfer",
         "tags": [
           "students"
         ]

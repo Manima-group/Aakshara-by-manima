@@ -83,3 +83,17 @@ class SupportAccessGrant(Base):
     approved_by: Mapped[uuid.UUID | None]
     expires_at: Mapped[datetime]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class RetentionRule(TenantModel):
+    """Retention matrix row (V4-34.02). No built-in durations: a domain with no approved rule keeps everything.
+    A proposal becomes current only when a different person with tenancy.retention.approve approves it."""
+
+    __tablename__ = "retention_rule"
+    domain: Mapped[str] = mapped_column(String(30))
+    keep_months: Mapped[int | None]  # None = keep indefinitely
+    basis: Mapped[str] = mapped_column(String(1000))  # the policy / legal reference the approver relied on
+    status: Mapped[str] = mapped_column(String(20), default="proposed")  # proposed|approved|rejected|superseded
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))

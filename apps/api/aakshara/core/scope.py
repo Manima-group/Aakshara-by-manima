@@ -91,11 +91,25 @@ def campus_allowed(ctx: Ctx, campus_id: uuid.UUID | None) -> bool:
 
 SENSITIVE_STUDENT_FIELDS = {"blood_group", "address", "date_of_birth"}
 SENSITIVE_READERS = {"institution_owner", "principal", "campus_admin", "clinic"}
+# Minimum necessary (V4-30.11): clinic sees health-relevant fields but not the home address; operational roles never
+# see institution-defined custom fields, which may hold anything.
+FIELD_READERS = {"address": SENSITIVE_READERS - {"clinic"}}
+OPERATIONAL_ROLES = {"clinic", "gate_security", "transport_manager", "librarian", "driver", "hostel_warden"}
 
 
 def mask_student(ctx: Ctx, data: dict) -> dict:
     """Field-level masking: health/identity/address only for authorised roles or own guardians/self."""
     p = ctx.principal
-    if set(p.roles) & SENSITIVE_READERS or "guardian" in p.roles or "student" in p.roles:
+    roles = set(p.roles)
+    if "guardian" in roles or "student" in roles:
         return data
-    return {k: ("[restricted]" if k in SENSITIVE_STUDENT_FIELDS and v is not None else v) for k, v in data.items()}
+    out = {}
+    for k, v in data.items():
+        readers = FIELD_READERS.get(k, SENSITIVE_READERS) if k in SENSITIVE_STUDENT_FIELDS else None
+        if readers is not None and v is not None and not roles & readers:
+            v = "[restricted]"
+        elif k == "custom" and v and roles and roles <= OPERATIONAL_ROLES:
+            v = "[restricted]"
+        out[k] = v
+    return out
+
