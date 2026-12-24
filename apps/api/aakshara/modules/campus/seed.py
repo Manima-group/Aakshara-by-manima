@@ -24,6 +24,14 @@ from .models import (
 )
 
 
+def _link_driver(db: Session, tid: uuid.UUID, slug: str) -> None:
+    """The demo driver record signs in to the driver app as driver@<tenant> (synthetic)."""
+    u = db.scalar(select(User).where(User.email == f"driver@{slug}.example"))
+    d = db.scalar(select(Driver).where(Driver.tenant_id == tid, Driver.full_name == "Demo Driver (synthetic)"))
+    if u is not None and d is not None and d.user_id is None:
+        d.user_id = u.id
+
+
 def _transport(db: Session, tid: uuid.UUID) -> None:
     if db.scalar(select(Vehicle.id).where(Vehicle.tenant_id == tid).limit(1)):
         return
@@ -88,6 +96,8 @@ def _school_library(db: Session, tid: uuid.UUID) -> None:
 def seed(db: Session, tenants: dict[str, uuid.UUID]) -> None:
     if "school-a" in tenants:
         _transport(db, tenants["school-a"])
+        db.flush()
+        _link_driver(db, tenants["school-a"], "school-a")
         _school_library(db, tenants["school-a"])
     if "college-c" in tenants:
         _college(db, tenants["college-c"])

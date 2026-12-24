@@ -12,7 +12,7 @@ from aakshara.core.clock import institution_today
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, NotFound, Unprocessable
-from ...core.scope import campus_allowed, get_student, student_scope
+from ...core.scope import STAFF_WIDE_ROLES, campus_allowed, get_student, student_scope
 from ...core.text import clean_plain
 from ..students.models import Student
 from .common import aware, get_or_404, insert_or_conflict, now, sid, staff_only
@@ -45,6 +45,7 @@ class DriverIn(BaseModel):
     licence_last4: str | None = Field(default=None, pattern=r"^[0-9A-Za-z]{4}$")
     licence_valid_until: date | None = None
     phone: str | None = Field(default=None, max_length=32)
+    user_id: uuid.UUID | None = None  # staff login with the driver role, for the driver app
 
 
 class StopIn(BaseModel):
@@ -110,6 +111,21 @@ def route_out(ctx: Ctx, r: TransportRoute, with_load: bool = True) -> dict:
     return out
 
 
+def driver_routes(ctx: Ctx) -> set[uuid.UUID] | None:
+    """For a driver-only login, the routes they drive (None for everyone else). Drivers see and act on nothing else."""
+    roles = set(ctx.principal.roles or [])
+    if "driver" not in roles or roles & STAFF_WIDE_ROLES:
+        return None
+    return set(ctx.db.scalars(select(TransportRoute.id).join(Driver, Driver.id == TransportRoute.driver_id)
+                              .where(Driver.user_id == ctx.user_id)))
+
+
+def _own_route(ctx: Ctx, route_id) -> None:
+    mine = driver_routes(ctx)
+    if mine is not None and route_id not in mine:
+        raise NotFound("Route not found")
+
+
 @router.post("/vehicles", status_code=201)
 def create_vehicle(body: VehicleIn, ctx: Ctx = access(T, "campus.transport.administer")):
     v = insert_or_conflict(ctx, Vehicle(registration_no=clean_plain(body.registration_no).upper(), capacity=body.capacity,
@@ -133,7 +149,7 @@ def list_vehicles(ctx: Ctx = access(T, "campus.transport.administer")):
 @router.get("/drivers")
 def list_drivers(ctx: Ctx = access(T, "campus.transport.administer")):
     today = institution_today()
-    return [{"id": str(d.id), "full_name": d.full_name, "licence_last4": d.licence_last4,
+    return [{"id": str(d.id), "full_name": d.full_name, "licence_last4": d.licence_last4, "has_login": d.user_id is not None,
              "licence_valid_until": d.licence_valid_until.isoformat() if d.licence_valid_until else None,
              "licence_alert": d.licence_valid_until is None or d.licence_valid_until < today + timedelta(days=30)}
             for d in ctx.db.scalars(select(Driver).order_by(Driver.full_name))]
@@ -141,8 +157,14 @@ def list_drivers(ctx: Ctx = access(T, "campus.transport.administer")):
 
 @router.post("/drivers", status_code=201)
 def create_driver(body: DriverIn, ctx: Ctx = access(T, "campus.transport.administer")):
+    if body.user_id is not None:
+        from ..tenancy.models import Membership
+
+        m = ctx.db.scalar(select(Membership).where(Membership.user_id == body.user_id))
+        if m is None or "driver" not in (m.roles or []):
+            raise Unprocessable("The login must be a staff member with the Bus Driver role", code="driver_role_required")
     d = Driver(full_name=clean_plain(body.full_name), licence_last4=body.licence_last4,
-               licence_valid_until=body.licence_valid_until, phone=body.phone)
+               licence_valid_until=body.licence_valid_until, phone=body.phone, user_id=body.user_id)
     ctx.db.add(d)
     ctx.db.flush()
     ctx.audit("transport.driver.created", "driver", d.id)
@@ -174,7 +196,8 @@ def create_route(body: RouteIn, ctx: Ctx = access(T, "campus.transport.administe
 def list_routes(ctx: Ctx = access(T, "campus.transport.read", self_service_ok=False)):
     staff_only(ctx)
     rs = ctx.db.scalars(select(TransportRoute).order_by(TransportRoute.code))
-    return [route_out(ctx, r) for r in rs if campus_allowed(ctx, r.campus_id)]
+    mine = driver_routes(ctx)
+    return [route_out(ctx, r) for r in rs if campus_allowed(ctx, r.campus_id) and (mine is None or r.id in mine)]
 
 
 @router.get("/routes/{route_id}/riders")
@@ -185,6 +208,7 @@ def route_riders(route_id: uuid.UUID, trip_id: uuid.UUID | None = None,
     r = get_or_404(ctx, TransportRoute, route_id, "Route")
     if not campus_allowed(ctx, r.campus_id):
         raise NotFound("Route not found")
+    _own_route(ctx, r.id)
     stops = {x.id: x for x in ctx.db.scalars(select(TransportStop).where(TransportStop.route_id == r.id))}
     rows = ctx.db.execute(select(TransportAllocation, Student).join(Student, Student.id == TransportAllocation.student_id)
                           .where(TransportAllocation.route_id == r.id, TransportAllocation.active.is_(True),
@@ -205,7 +229,9 @@ def route_riders(route_id: uuid.UUID, trip_id: uuid.UUID | None = None,
 
 @router.get("/trips")
 def list_trips(day: date, ctx: Ctx = access(T, "campus.transport.operate")):
-    routes = {r.id: r for r in ctx.db.scalars(select(TransportRoute)) if campus_allowed(ctx, r.campus_id)}
+    mine = driver_routes(ctx)
+    routes = {r.id: r for r in ctx.db.scalars(select(TransportRoute))
+              if campus_allowed(ctx, r.campus_id) and (mine is None or r.id in mine)}
     out = []
     for t in ctx.db.scalars(select(Trip).where(Trip.day == day, Trip.route_id.in_(list(routes)))):
         boarded = ctx.db.scalar(select(func.count(func.distinct(BoardingEvent.student_id))).where(
@@ -214,6 +240,35 @@ def list_trips(day: date, ctx: Ctx = access(T, "campus.transport.operate")):
         out.append({"id": str(t.id), "route_id": str(r.id), "route": f"{r.code} · {r.name}", "direction": t.direction,
                     "status": t.status, "boarded": boarded, "exception_note": t.exception_note})
     return sorted(out, key=lambda x: (x["route"], x["direction"]))
+
+
+@router.get("/my-trips")
+def my_trips(day: date | None = None, ctx: Ctx = access(T, "campus.transport.operate")):
+    """Driver app: today's routes for the signed-in driver, each with its stops, both trips (if started) and the
+    riders with their latest boarding event on each trip. Riders' contact details are never included."""
+    mine = driver_routes(ctx)
+    if mine is None:
+        raise NotFound("No driver profile is linked to this login", code="driver_not_linked")
+    d = day or institution_today()
+    out = []
+    for r in ctx.db.scalars(select(TransportRoute).where(TransportRoute.id.in_(mine)).order_by(TransportRoute.code)):
+        stops = list(ctx.db.scalars(select(TransportStop).where(TransportStop.route_id == r.id).order_by(TransportStop.sequence)))
+        trips = {t.direction: t for t in ctx.db.scalars(select(Trip).where(Trip.route_id == r.id, Trip.day == d))}
+        last: dict = {}
+        for t in trips.values():
+            for e in ctx.db.scalars(select(BoardingEvent).where(BoardingEvent.trip_id == t.id).order_by(BoardingEvent.occurred_at)):
+                last[(t.id, e.student_id)] = e.kind
+        sname = {x.id: x for x in stops}
+        riders = ctx.db.execute(select(TransportAllocation, Student).join(Student, Student.id == TransportAllocation.student_id)
+                                .where(TransportAllocation.route_id == r.id, TransportAllocation.active.is_(True))).all()
+        out.append({"route_id": str(r.id), "code": r.code, "name": r.name, "attendant": r.attendant_name,
+                    "stops": [{"id": str(x.id), "name": x.name, "sequence": x.sequence, "pickup_time": x.pickup_time} for x in stops],
+                    "trips": {k: {"id": str(t.id), "status": t.status, "exception_note": t.exception_note} for k, t in trips.items()},
+                    "riders": sorted(({"student_id": str(st.id), "name": st.full_name, "stop": sname[a.stop_id].name if a.stop_id in sname else None,
+                                      "sequence": sname[a.stop_id].sequence if a.stop_id in sname else 0,
+                                      "last": {k: last.get((t.id, st.id)) for k, t in trips.items()}} for a, st in riders),
+                                     key=lambda x: (x["sequence"], x["name"]))})
+    return {"day": d.isoformat(), "routes": out}
 
 
 @router.post("/allocations", status_code=201)
@@ -252,6 +307,7 @@ def end_allocation(allocation_id: uuid.UUID, ctx: Ctx = access(T, "campus.transp
 @router.post("/trips", status_code=201)
 def create_trip(body: TripIn, ctx: Ctx = access(T, "campus.transport.operate")):
     r = get_or_404(ctx, TransportRoute, body.route_id, "Route")
+    _own_route(ctx, r.id)
     t = insert_or_conflict(ctx, Trip(route_id=r.id, day=body.day, direction=body.direction, vehicle_id=r.vehicle_id,
                                      driver_id=r.driver_id), "trip_exists", "Trip already exists for this route/day/direction")
     return {"id": str(t.id), "status": t.status}
@@ -260,6 +316,7 @@ def create_trip(body: TripIn, ctx: Ctx = access(T, "campus.transport.operate")):
 @router.post("/trips/{trip_id}/status")
 def trip_status(trip_id: uuid.UUID, body: TripStatusIn, ctx: Ctx = access(T, "campus.transport.operate")):
     t = get_or_404(ctx, Trip, trip_id, "Trip")
+    _own_route(ctx, t.route_id)
     if t.status == "completed":
         raise Conflict("Trip already completed", code="trip_completed")
     if body.status == "exception" and not body.note:
@@ -273,6 +330,7 @@ def trip_status(trip_id: uuid.UUID, body: TripStatusIn, ctx: Ctx = access(T, "ca
 @router.post("/trips/{trip_id}/boarding")
 def boarding(trip_id: uuid.UUID, body: BoardingIn, ctx: Ctx = access(T, "campus.transport.operate")):
     t = get_or_404(ctx, Trip, trip_id, "Trip")
+    _own_route(ctx, t.route_id)
     existing = ctx.db.scalar(select(BoardingEvent).where(BoardingEvent.event_ref == body.event_ref))
     if existing is not None:
         if existing.trip_id != t.id or existing.student_id != body.student_id or existing.kind != body.kind:

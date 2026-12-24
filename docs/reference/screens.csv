@@ -76,5 +76,10 @@ web,/platform/tenants,,Control Centre,,,,both,dedicated page
 web,/platform/tenants/[id],,Control Centre,,,,both,dedicated page
 web,/verify/[token],,Public,,,,both,dedicated page
 mobile,AttendanceScreen.tsx,AttendanceScreen,Mobile,,,,both,native screen
+mobile,BusScreen.tsx,BusScreen,Mobile,,,,both,native screen
+mobile,ChildrenScreen.tsx,ChildrenScreen,Mobile,,,,both,native screen
+mobile,DriverScreen.tsx,DriverScreen,Mobile,,,,both,native screen
+mobile,FeesScreen.tsx,FeesScreen,Mobile,,,,both,native screen
 mobile,HomeScreen.tsx,HomeScreen,Mobile,,,,both,native screen
 mobile,LoginScreen.tsx,LoginScreen,Mobile,,,,both,native screen
+mobile,MessagesScreen.tsx,MessagesScreen,Mobile,,,,both,native screen

@@ -203,6 +203,7 @@ GET,/api/v1/campus/transport/drivers,tenant,campus.transport,campus.transport.ad
 POST,/api/v1/campus/transport/drivers,tenant,campus.transport,campus.transport.administer,
 POST,/api/v1/campus/transport/gps/pings,tenant,campus.gps,campus.transport.operate,
 GET,/api/v1/campus/transport/my-children/status,tenant,campus.transport,campus.transport.read,
+GET,/api/v1/campus/transport/my-trips,tenant,campus.transport,campus.transport.operate,
 GET,/api/v1/campus/transport/routes,tenant,campus.transport,campus.transport.read,
 POST,/api/v1/campus/transport/routes,tenant,campus.transport,campus.transport.administer,
 GET,/api/v1/campus/transport/routes/{route_id}/riders,tenant,campus.transport,campus.transport.read,

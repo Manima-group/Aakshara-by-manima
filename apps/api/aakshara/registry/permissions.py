@@ -210,6 +210,8 @@ TENANT_ROLES: dict[str, list[str]] = {
                              "admissions.application.update", "admissions.seat.read", "admissions.offer.read"],
     "transport_manager": ["campus.transport.*", "students.student.read"],
     "gate_security": ["campus.gate.read", "campus.gate.operate"],
+    # Driver app: own routes and riders only (scoped in routes_transport and core.scope).
+    "driver": ["campus.transport.read", "campus.transport.operate"],
     "clinic": ["students.health.*", "students.student.read"],
     "counsellor": ["students.counselling.*", "students.student.read"],
     "librarian": ["campus.library.*", "students.student.read"],

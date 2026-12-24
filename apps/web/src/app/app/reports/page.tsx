@@ -10,7 +10,7 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 type DField = { name: string; type: string; label: string; sensitive: boolean };
-type Dataset = { key: string; label: string; description: string; fields: DField[] };
+type Dataset = { key: string; label: string; description: string; fields: DField[]; starters?: { name: string; spec: Spec }[] };
 type Filter = { field: string; op: string; value: string };
 type Spec = { dataset: string; fields?: string[]; group_by?: string[]; aggregations?: { fn: string; field?: string }[]; filters?: { field: string; op: string; value: unknown }[]; sort?: { field: string; dir: string }[]; limit?: number };
 type Result = { columns: string[]; rows: Record<string, unknown>[]; row_count: number; capped: boolean; suppressed_small_cohorts: number };
@@ -22,16 +22,17 @@ type Person = { id: string; name: string; can_export: boolean };
 const OPS: Record<string, string> = { eq: "is", ne: "is not", contains: "contains", gt: "more than", ge: "at least", lt: "less than", le: "at most" };
 
 function Reports() {
-  const [tab, setTab] = useState("build");
+  const [tab, setTab] = useState("ready");
   const [load, setLoad] = useState<{ def: DefDetail } | null>(null);
   return (
     <>
       <PageHead title="Reports" crumbs={[{ href: "/app", label: "Home" }, { label: "Reports" }]}>
         <p className="muted">Build a list or a summary from approved data, then download it or save it to run again. You only ever see records and fields your role allows, and the same check runs again for everyone who receives a scheduled copy.</p>
       </PageHead>
-      <Tabs tabs={[{ id: "build", label: "Build a report" }, { id: "saved", label: "Saved reports" }, { id: "mine", label: "Sent to me" }]} active={tab} onChange={setTab} label="Reports" />
+      <Tabs tabs={[{ id: "ready", label: "Ready-made" }, { id: "build", label: "Build a report" }, { id: "saved", label: "Saved reports" }, { id: "mine", label: "Sent to me" }]} active={tab} onChange={setTab} label="Reports" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="stack">
-        {tab === "build" && <Builder key={load?.def.id ?? "new"} loaded={load?.def ?? null} onSaved={() => setTab("saved")} />}
+        {tab === "ready" && <ReadyMade onOpen={(name, spec) => { setLoad({ def: { id: "", name, current_version: 0, spec, versions: [], schedules: [] } }); setTab("build"); }} />}
+        {tab === "build" && <Builder key={load ? `${load.def.id}-${load.def.name}` : "new"} loaded={load?.def ?? null} onSaved={() => setTab("saved")} />}
         {tab === "saved" && <Saved onOpen={(def) => { setLoad({ def }); setTab("build"); }} />}
         {tab === "mine" && <Mine />}
       </div>
@@ -48,6 +49,8 @@ function Builder({ loaded, onSaved }: { loaded: DefDetail | null; onSaved: () =>
   const [mode, setMode] = useState<"list" | "summary">(s0?.aggregations?.length ? "summary" : "list");
   const [fields, setFields] = useState<string[]>(s0?.fields ?? []);
   const [groupBy, setGroupBy] = useState(s0?.group_by?.[0] ?? "");
+  // Totals beside the count: one function per numeric field (sum/avg/min/max), e.g. "Balance (₹)" summed.
+  const [measures, setMeasures] = useState<Record<string, string>>(() => Object.fromEntries((s0?.aggregations ?? []).filter((a) => a.fn !== "count" && a.field).map((a) => [a.field!, a.fn])));
   const [filters, setFilters] = useState<Filter[]>((s0?.filters ?? []).map((f) => ({ field: f.field, op: f.op, value: String(f.value) })));
   const [sort, setSort] = useState(s0?.sort?.[0]?.field ?? "");
   const [dir, setDir] = useState(s0?.sort?.[0]?.dir ?? "asc");
@@ -61,12 +64,13 @@ function Builder({ loaded, onSaved }: { loaded: DefDetail | null; onSaved: () =>
   if (!cat.data.length) return <EmptyState title="No data you can report on">Your role has no report datasets switched on.</EmptyState>;
   const ds = cat.data.find((d) => d.key === dataset) ?? null;
   const fieldOf = (n: string) => ds?.fields.find((f) => f.name === n);
-  const columns = mode === "summary" ? [groupBy, "count"].filter(Boolean) : fields;
+  const measureCols = Object.entries(measures).filter(([, fn]) => fn).map(([f, fn]) => `${fn}_${f}`);
+  const columns = mode === "summary" ? [groupBy, "count", ...measureCols].filter(Boolean) : fields;
 
   function spec(): Spec {
     const flt = filters.filter((f) => f.field && f.value !== "").map((f) => ({ field: f.field, op: f.op, value: fieldOf(f.field)?.type === "number" ? Number(f.value) : fieldOf(f.field)?.type === "bool" ? f.value === "true" : f.value }));
     const base: Spec = { dataset, filters: flt, limit: 500 };
-    if (mode === "summary") Object.assign(base, { fields: [], group_by: groupBy ? [groupBy] : [], aggregations: [{ fn: "count" }] });
+    if (mode === "summary") Object.assign(base, { fields: [], group_by: groupBy ? [groupBy] : [], aggregations: [{ fn: "count" }, ...Object.entries(measures).filter(([, fn]) => fn).map(([field, fn]) => ({ fn, field }))] });
     else base.fields = fields;
     if (sort && columns.includes(sort)) base.sort = [{ field: sort, dir }];
     return base;
@@ -82,7 +86,7 @@ function Builder({ loaded, onSaved }: { loaded: DefDetail | null; onSaved: () =>
   async function save(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setMsg(null);
     try {
-      if (loaded) { const r = await api<{ version: number }>(`/reports/definitions/${loaded.id}/versions`, { body: { spec: spec() } }); setMsg(`Saved as version ${r.version} of “${loaded.name}”.`); }
+      if (loaded?.id) { const r = await api<{ version: number }>(`/reports/definitions/${loaded.id}/versions`, { body: { spec: spec() } }); setMsg(`Saved as version ${r.version} of “${loaded.name}”.`); }
       else {
         const slug = saveName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 45) || "report";
         const key = `${/^[a-z]/.test(slug) ? slug : `r-${slug}`}-${crypto.randomUUID().slice(0, 6)}`;
@@ -91,12 +95,17 @@ function Builder({ loaded, onSaved }: { loaded: DefDetail | null; onSaved: () =>
       }
     } catch (x) { setErr(x); }
   }
-  const label = (n: string) => n === "count" ? "Number of records" : fieldOf(n)?.label ?? n;
+  const AGG: Record<string, string> = { sum: "Total", avg: "Average", min: "Lowest", max: "Highest" };
+  const label = (n: string) => {
+    if (n === "count") return "Number of records";
+    const m = /^(sum|avg|min|max)_(.+)$/.exec(n);
+    return m && fieldOf(m[2]) ? `${AGG[m[1]]} ${fieldOf(m[2])!.label}` : fieldOf(n)?.label ?? n;
+  };
   const ready = !!ds && (mode === "summary" ? true : fields.length > 0);
   return (
     <>
       <form className="card stack" onSubmit={run} aria-labelledby="rb-h">
-        <h2 id="rb-h" style={{ fontSize: 16, margin: 0 }}>{loaded ? `Editing “${loaded.name}” (version ${loaded.current_version})` : "What do you want to see?"}</h2>
+        <h2 id="rb-h" style={{ fontSize: 16, margin: 0 }}>{loaded?.id ? `Editing “${loaded.name}” (version ${loaded.current_version})` : loaded ? `Ready-made: ${loaded.name}` : "What do you want to see?"}</h2>
         <div className="grid-2">
           <Field id="rb-ds" label="Data" required hint={ds?.description}>{(a) => <select {...a} className="input" value={dataset} onChange={(e) => { setDataset(e.target.value); setFields([]); setGroupBy(""); setFilters([]); setSort(""); setResult(null); }}><option value="">Choose…</option>{cat.data!.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</select>}</Field>
           {ds && (
@@ -112,7 +121,16 @@ function Builder({ loaded, onSaved }: { loaded: DefDetail | null; onSaved: () =>
           </div></fieldset>
         )}
         {ds && mode === "summary" && (
-          <Field id="rb-group" label="Count by" hint="Leave empty for one total.">{(a) => <select {...a} className="input" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="">Total only</option>{ds.fields.filter((f) => f.type !== "number").map((f) => <option key={f.name} value={f.name}>{f.label}</option>)}</select>}</Field>
+          <>
+            <Field id="rb-group" label="Count by" hint="Leave empty for one total.">{(a) => <select {...a} className="input" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="">Total only</option>{ds.fields.filter((f) => f.type !== "number").map((f) => <option key={f.name} value={f.name}>{f.label}</option>)}</select>}</Field>
+            {ds.fields.some((f) => f.type === "number") && (
+              <fieldset><legend>Also show</legend><div className="radio-row" style={{ flexWrap: "wrap" }}>{ds.fields.filter((f) => f.type === "number").map((f) => (
+                <span key={f.name}><label htmlFor={`rb-m-${f.name}`}>{f.label}</label>{" "}
+                  <select id={`rb-m-${f.name}`} className="input" style={{ width: "auto" }} value={measures[f.name] ?? ""} onChange={(e) => setMeasures({ ...measures, [f.name]: e.target.value })}>
+                    <option value="">—</option><option value="sum">Total</option><option value="avg">Average</option><option value="min">Lowest</option><option value="max">Highest</option></select></span>))}
+              </div></fieldset>
+            )}
+          </>
         )}
         {ds && (
           <fieldset className="stack"><legend>Only include records where</legend>
@@ -156,13 +174,30 @@ function Builder({ loaded, onSaved }: { loaded: DefDetail | null; onSaved: () =>
           )}
           {can("studio.report.author") && (
             <form className="filter-bar" onSubmit={save}>
-              {!loaded && <><label htmlFor="rs-name">Save as</label><input id="rs-name" className="input" style={{ maxWidth: 280 }} required minLength={2} maxLength={200} value={saveName} onChange={(e) => setSaveName(e.target.value)} /></>}
-              <button type="submit" className="btn btn-ghost btn-sm">{loaded ? "Save as a new version" : "Save report"}</button>
+              {!loaded?.id && <><label htmlFor="rs-name">Save as</label><input id="rs-name" className="input" style={{ maxWidth: 280 }} required minLength={2} maxLength={200} value={saveName} onChange={(e) => setSaveName(e.target.value)} /></>}
+              <button type="submit" className="btn btn-ghost btn-sm">{loaded?.id ? "Save as a new version" : "Save report"}</button>
             </form>
           )}
         </section>
       )}
     </>
+  );
+}
+
+/** One-click starting points for the common school and college reports; each opens in the builder to run or adjust. */
+function ReadyMade({ onOpen }: { onOpen: (name: string, spec: Spec) => void }) {
+  const cat = useApi<Dataset[]>("/reports/catalog");
+  if (cat.loading || !cat.data) return cat.error ? <ApiErrorView error={cat.error} onRetry={cat.reload} /> : <LoadingState />;
+  const ds = cat.data.filter((d) => d.starters?.length);
+  if (!ds.length) return <EmptyState title="No ready-made reports for your role">Build your own under Build a report.</EmptyState>;
+  return (
+    <div className="grid-2">{ds.map((d) => (
+      <section key={d.key} className="card stack" aria-labelledby={`rm-${d.key}`}>
+        <h2 id={`rm-${d.key}`} className="h3">{d.label}</h2>
+        <p className="meta">{d.description}</p>
+        <ul className="item-list">{d.starters!.map((s) => <li key={s.name}>{s.name} <button type="button" className="btn btn-ghost btn-sm" aria-label={`Open ${s.name}`} onClick={() => onOpen(s.name, s.spec)}>Open</button></li>)}</ul>
+      </section>))}
+    </div>
   );
 }
 

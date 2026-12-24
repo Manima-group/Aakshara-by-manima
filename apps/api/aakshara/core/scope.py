@@ -46,6 +46,13 @@ def student_scope(ctx: Ctx) -> Select:
             or_(Student.is_adult.is_(False), Student.guardian_visibility != "none"))))
     if "student" in roles:
         conds.append(Student.user_id == p.user_id)
+    if "driver" in roles:
+        from ..modules.campus.models import Driver, TransportAllocation, TransportRoute
+
+        mine = select(TransportRoute.id).join(Driver, Driver.id == TransportRoute.driver_id).where(Driver.user_id == p.user_id)
+        conds.append(exists(select(TransportAllocation.id).where(
+            TransportAllocation.student_id == Student.id, TransportAllocation.active.is_(True),
+            TransportAllocation.route_id.in_(mine))))
     if not conds:
         return select(Student.id).where(Student.id.is_(None))
     return select(Student.id).where(or_(*conds))

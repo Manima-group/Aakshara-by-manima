@@ -771,6 +771,7 @@ erDiagram
         VARCHAR licence_last4
         DATE licence_valid_until
         VARCHAR phone
+        UUID user_id FK
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -1214,7 +1215,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `boarding_event.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `student_allergy.student_id` → `student`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
+Cross-domain references: `boarding_event.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `student_allergy.student_id` → `student`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
 
 ## career
 

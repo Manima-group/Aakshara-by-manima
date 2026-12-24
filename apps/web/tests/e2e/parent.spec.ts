@@ -31,7 +31,7 @@ test("parent sees dues, pays through sandbox checkout and downloads the issued r
   // The PDF opens through a short-lived signed link (SEC-13); assert the browser actually fetched it.
   const [req] = await Promise.all([
     page.context().waitForEvent("request", (r) => r.url().includes("/api/v1/files/blob?t=")),
-    fees.getByRole("button", { name: /Download receipt .* as PDF/ }).first().click(),
+    fees.getByRole("button", { name: /Download PDF of receipt / }).first().click(),
   ]);
   const res = await req.response();
   expect(res?.status()).toBe(200);

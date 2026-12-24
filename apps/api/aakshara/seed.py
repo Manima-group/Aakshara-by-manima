@@ -96,6 +96,7 @@ TENANT_USERS = {
     "studio_admin": ("studio", "Studio Admin"),
     "hod": ("hod", "Head of Department"),
     "lms_coordinator": ("lms", "LMS Coordinator"),
+    "driver": ("driver", "Bus Driver"),
 }
 
 

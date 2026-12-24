@@ -5,6 +5,7 @@ object scope (core.scope.student_scope) are applied to the base query BEFORE fil
 """
 from __future__ import annotations
 
+import operator
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -123,6 +124,9 @@ def _register_builtin() -> None:
         "semester": Field(Section.semester, "number", "Semester"),
         "academic_year": Field(AcademicYear.code, "text", "Academic year"),
     }))
+    from . import reports_domain
+
+    reports_domain.register()
 
 
 def catalog_for(ctx: Ctx) -> list[dict]:
@@ -133,7 +137,10 @@ def catalog_for(ctx: Ctx) -> list[dict]:
         eff = ctx.feature(ds.feature)
         if not (eff and eff.enabled) or not ctx.principal.has(ds.permission):
             continue
+        from .reports_domain import STARTERS
+
         out.append({"key": ds.key, "label": ds.label, "description": ds.description, "joins": ds.joins,
+                    "starters": STARTERS.get(ds.key, []),
                     "fields": [{"name": k, "type": f.type, "label": f.label, "sensitive": f.sensitive}
                                for k, f in ds.fields.items() if f.permission is None or ctx.principal.has(f.permission)]})
     return out
@@ -217,8 +224,13 @@ def build(ctx: Ctx, spec: dict) -> tuple[Select, list[str], Dataset]:
             q = q.where(f.expr.ilike("%" + str(_coerce(f, v)).replace("%", r"\%").replace("_", r"\_") + "%"))
         else:
             v = _coerce(f, v)
-            q = q.where({"eq": f.expr == v, "ne": f.expr != v, "lt": f.expr < v, "le": f.expr <= v,
-                         "gt": f.expr > v, "ge": f.expr >= v}[op])
+            if f.type == "bool" and op not in ("eq", "ne"):
+                raise Unprocessable("Yes/no fields support only 'is' and 'is not'", code="filter_invalid")
+            # Build only the chosen comparison: SQLAlchemy refuses </> against True/False, so an eager dict of all six
+            # made every yes/no filter fail with a server error.
+            cmp = {"eq": operator.eq, "ne": operator.ne, "lt": operator.lt, "le": operator.le, "gt": operator.gt,
+                   "ge": operator.ge}[op]
+            q = q.where(cmp(f.expr, v))
     for s in spec.get("sort") or []:
         name = s.get("field") if isinstance(s, dict) else None
         if name not in names:

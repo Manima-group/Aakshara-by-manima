@@ -2133,6 +2133,18 @@
               }
             ],
             "title": "Phone"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
           }
         },
         "required": [
@@ -18550,6 +18562,55 @@
           }
         },
         "summary": "My Children Status",
+        "tags": [
+          "campus-transport"
+        ]
+      }
+    },
+    "/api/v1/campus/transport/my-trips": {
+      "get": {
+        "description": "Driver app: today's routes for the signed-in driver, each with its stops, both trips (if started) and the\nriders with their latest boarding event on each trip. Riders' contact details are never included.",
+        "operationId": "my_trips_api_v1_campus_transport_my_trips_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Trips",
         "tags": [
           "campus-transport"
         ]

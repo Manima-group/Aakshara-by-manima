@@ -2973,6 +2973,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/transport/my-trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Trips
+         * @description Driver app: today's routes for the signed-in driver, each with its stops, both trips (if started) and the
+         *     riders with their latest boarding event on each trip. Riders' contact details are never included.
+         */
+        get: operations["my_trips_api_v1_campus_transport_my_trips_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/transport/routes": {
         parameters: {
             query?: never;
@@ -10630,6 +10651,8 @@ export interface components {
             licence_valid_until?: string | null;
             /** Phone */
             phone?: string | null;
+            /** User Id */
+            user_id?: string | null;
         };
         /** EmployeeIn */
         EmployeeIn: {
@@ -20247,6 +20270,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    my_trips_api_v1_campus_transport_my_trips_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

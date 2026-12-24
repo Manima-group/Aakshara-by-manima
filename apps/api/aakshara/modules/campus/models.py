@@ -30,6 +30,7 @@ class Driver(TenantModel):
     licence_last4: Mapped[str | None] = mapped_column(String(4))
     licence_valid_until: Mapped[date | None] = mapped_column(Date)
     phone: Mapped[str | None] = mapped_column(String(32))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"), index=True)  # driver app login
 
 
 class TransportRoute(TenantModel):
