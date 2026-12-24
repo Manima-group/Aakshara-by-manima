@@ -334,3 +334,9 @@ ul.clearance li.pending { border-color: #f0d27a; background: #fffdf3; }
 .radio-row label { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
 .tt-grid td { min-width: 96px; vertical-align: top; }
 .kpi-grid > .card + .card, .stack > .kpi-grid > * + * { margin-top: 0; }
+
+/* Setup guide */
+.progress { height: 10px; border-radius: 999px; background: var(--tint); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--blue); }
+.setup-form { border-top: 1px solid var(--line); padding-top: 12px; }
+.row-group { align-items: end; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }

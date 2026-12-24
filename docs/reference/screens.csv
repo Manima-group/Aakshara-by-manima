@@ -2,6 +2,7 @@ app,route,label,group,features_any,permissions_any,api_endpoint,edition,kind
 web,/app/inbox,Inbox,Overview,core.tenancy,(any staff),,both,dedicated
 web,/app/students,Students,Students,student.master,students.student.read,,both,dedicated
 web,/app/academics,Academic structure,Academics,academics.structure,academics.structure.read,,both,dedicated
+web,/app/setup,Setup guide,Settings,core.tenancy,academics.structure.administer;finance.fee.administer;people.employee.create;campus.transport.administer;campus.hostel.administer,,both,dedicated
 web,/app/members,Staff & roles,Settings,core.rbac,tenancy.member.read,,both,dedicated
 web,/app/audit,Audit history,Settings,core.audit,audit.event.read,,both,dedicated
 web,/app/entitlements,Modules & features,Settings,core.tenancy,tenancy.entitlement.request,,both,dedicated

@@ -697,7 +697,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Terms */
+        get: operations["list_terms_api_v1_academics_terms_get"];
         put?: never;
         /** Create Term */
         post: operations["create_term_api_v1_academics_terms_post"];
@@ -2169,7 +2170,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Plans */
+        get: operations["list_plans_api_v1_campus_hostel_mess_plans_get"];
         put?: never;
         /** Add Plan */
         post: operations["add_plan_api_v1_campus_hostel_mess_plans_post"];
@@ -2834,7 +2836,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Drivers */
+        get: operations["list_drivers_api_v1_campus_transport_drivers_get"];
         put?: never;
         /** Create Driver */
         post: operations["create_driver_api_v1_campus_transport_drivers_post"];
@@ -15329,6 +15332,37 @@ export interface operations {
             };
         };
     };
+    list_terms_api_v1_academics_terms_get: {
+        parameters: {
+            query?: {
+                academic_year_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_term_api_v1_academics_terms_post: {
         parameters: {
             query?: never;
@@ -18393,6 +18427,26 @@ export interface operations {
             };
         };
     };
+    list_plans_api_v1_campus_hostel_mess_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     add_plan_api_v1_campus_hostel_mess_plans_post: {
         parameters: {
             query?: never;
@@ -19750,6 +19804,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_drivers_api_v1_campus_transport_drivers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

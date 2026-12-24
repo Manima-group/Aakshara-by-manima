@@ -27,6 +27,8 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "inbox", label: "Inbox", group: "Overview", features: ["core.tenancy"], permissions: [] },
   { slug: "students", label: "Students", group: "Students", features: ["student.master"], permissions: ["students.student.read"] },
   { slug: "academics", label: "Academic structure", group: "Academics", features: ["academics.structure"], permissions: ["academics.structure.read"] },
+  { slug: "setup", label: "Setup guide", group: "Settings", features: ["core.tenancy"],
+    permissions: ["academics.structure.administer", "finance.fee.administer", "people.employee.create", "campus.transport.administer", "campus.hostel.administer"] },
   { slug: "members", label: "Staff & roles", group: "Settings", features: ["core.rbac"], permissions: ["tenancy.member.read"] },
   { slug: "audit", label: "Audit history", group: "Settings", features: ["core.audit"], permissions: ["audit.event.read"] },
   { slug: "entitlements", label: "Modules & features", group: "Settings", features: ["core.tenancy"], permissions: ["tenancy.entitlement.request"] },

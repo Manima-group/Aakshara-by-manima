@@ -135,6 +135,15 @@ def create_term(body: TermIn, ctx: Ctx = access(F, "academics.structure.administ
     return {"id": str(t.id)}
 
 
+@router.get("/terms")
+def list_terms(academic_year_id: uuid.UUID | None = None, ctx: Ctx = access(F, "academics.structure.read")):
+    stmt = select(Term).order_by(Term.start_date)
+    if academic_year_id:
+        stmt = stmt.where(Term.academic_year_id == academic_year_id)
+    return [{"id": str(t.id), "academic_year_id": str(t.academic_year_id), "name": t.name,
+             "start_date": t.start_date.isoformat(), "end_date": t.end_date.isoformat()} for t in ctx.db.scalars(stmt)]
+
+
 @router.get("/structure")
 def structure(ctx: Ctx = access(F, "academics.structure.read")):
     return {

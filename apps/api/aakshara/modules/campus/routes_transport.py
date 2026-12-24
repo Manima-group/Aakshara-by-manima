@@ -130,6 +130,15 @@ def list_vehicles(ctx: Ctx = access(T, "campus.transport.administer")):
             for v in ctx.db.scalars(select(Vehicle).order_by(Vehicle.registration_no))]
 
 
+@router.get("/drivers")
+def list_drivers(ctx: Ctx = access(T, "campus.transport.administer")):
+    today = institution_today()
+    return [{"id": str(d.id), "full_name": d.full_name, "licence_last4": d.licence_last4,
+             "licence_valid_until": d.licence_valid_until.isoformat() if d.licence_valid_until else None,
+             "licence_alert": d.licence_valid_until is None or d.licence_valid_until < today + timedelta(days=30)}
+            for d in ctx.db.scalars(select(Driver).order_by(Driver.full_name))]
+
+
 @router.post("/drivers", status_code=201)
 def create_driver(body: DriverIn, ctx: Ctx = access(T, "campus.transport.administer")):
     d = Driver(full_name=clean_plain(body.full_name), licence_last4=body.licence_last4,

@@ -12470,6 +12470,52 @@
       }
     },
     "/api/v1/academics/terms": {
+      "get": {
+        "operationId": "list_terms_api_v1_academics_terms_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "academic_year_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Academic Year Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Terms",
+        "tags": [
+          "academics"
+        ]
+      },
       "post": {
         "operationId": "create_term_api_v1_academics_terms_post",
         "requestBody": {
@@ -16446,6 +16492,23 @@
       }
     },
     "/api/v1/campus/hostel/mess/plans": {
+      "get": {
+        "operationId": "list_plans_api_v1_campus_hostel_mess_plans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Plans",
+        "tags": [
+          "campus-hostel"
+        ]
+      },
       "post": {
         "operationId": "add_plan_api_v1_campus_hostel_mess_plans_post",
         "requestBody": {
@@ -18162,6 +18225,23 @@
       }
     },
     "/api/v1/campus/transport/drivers": {
+      "get": {
+        "operationId": "list_drivers_api_v1_campus_transport_drivers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Drivers",
+        "tags": [
+          "campus-transport"
+        ]
+      },
       "post": {
         "operationId": "create_driver_api_v1_campus_transport_drivers_post",
         "requestBody": {

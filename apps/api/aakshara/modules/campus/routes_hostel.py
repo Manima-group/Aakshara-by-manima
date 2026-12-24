@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, NotFound, Unprocessable
@@ -247,6 +247,15 @@ def my_hostel(ctx: Ctx = access(H, "campus.hostel.read")):
             room = ctx.db.get(HostelRoom, bed.room_id)
             out.append({"student_id": str(s.id), "building": room.building, "room": room.code, "bed": bed.code})
     return out
+
+
+@router.get("/mess/plans")
+def list_plans(ctx: Ctx = access(MESS, "campus.hostel.read", self_service_ok=False)):
+    staff_only(ctx)
+    return [{"id": str(p.id), "name": p.name, "monthly_fee_minor": p.monthly_fee_minor, "meals": p.meals,
+             "subscribers": ctx.db.scalar(select(func.count()).select_from(MessSubscription)
+                                          .where(MessSubscription.plan_id == p.id, MessSubscription.active.is_(True)))}
+            for p in ctx.db.scalars(select(MessPlan).order_by(MessPlan.name))]
 
 
 @router.post("/mess/plans", status_code=201)
