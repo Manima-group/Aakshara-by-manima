@@ -485,3 +485,90 @@ def _stamp_campus_created_by(session, _flush_ctx, _instances):
     for obj in session.new:
         if type(obj).__module__ == __name__ and getattr(obj, "created_by", None) is None:
             obj.created_by = uid
+
+
+# ---------------- Fixed assets, post register, health checkups (gap build 2026-12-24) ----------------
+
+
+class FixedAsset(TenantModel):
+    """Tagged equipment and furniture with a custodian and straight-line depreciation."""
+
+    __tablename__ = "fixed_asset"
+    tag: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(40))
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    location: Mapped[str | None] = mapped_column(String(120))
+    custodian: Mapped[str | None] = mapped_column(String(200))
+    serial_no: Mapped[str | None] = mapped_column(String(80))
+    vendor: Mapped[str | None] = mapped_column(String(200))
+    purchase_date: Mapped[date | None] = mapped_column(Date)
+    cost_minor: Mapped[int] = mapped_column(default=0)
+    salvage_minor: Mapped[int] = mapped_column(default=0)
+    useful_life_months: Mapped[int] = mapped_column(default=60)
+    warranty_until: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20), default="in_use")  # in_use|in_store|repair|lost|disposed
+    disposed_on: Mapped[date | None] = mapped_column(Date)
+    disposal_note: Mapped[str | None] = mapped_column(String(500))
+    disposal_requested_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    disposal_requested_at: Mapped[datetime | None]
+    version: Mapped[int] = mapped_column(default=1)
+    __table_args__ = (UniqueConstraint("tenant_id", "tag"),)
+
+
+class AssetMovement(TenantModel):
+    """Append-only history of where an asset went and who holds it."""
+
+    __tablename__ = "asset_movement"
+    asset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("fixed_asset.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # registered|moved|repair|returned|lost|disposed|verified
+    from_location: Mapped[str | None] = mapped_column(String(120))
+    to_location: Mapped[str | None] = mapped_column(String(120))
+    custodian: Mapped[str | None] = mapped_column(String(200))
+    note: Mapped[str | None] = mapped_column(String(500))
+
+
+class PostalEntry(TenantModel):
+    """Front-office register of letters, parcels and couriers coming in or going out."""
+
+    __tablename__ = "postal_entry"
+    ref_no: Mapped[str] = mapped_column(String(30))
+    direction: Mapped[str] = mapped_column(String(10))  # inward|outward
+    kind: Mapped[str] = mapped_column(String(20))  # letter|parcel|courier|legal|cheque
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    party: Mapped[str] = mapped_column(String(200))  # sender for inward, recipient for outward
+    addressee: Mapped[str | None] = mapped_column(String(200))  # person/department inside the institution
+    carrier: Mapped[str | None] = mapped_column(String(120))
+    tracking_no: Mapped[str | None] = mapped_column(String(80))
+    note: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(20), default="received")  # received|handed_over|dispatched|returned
+    handed_to: Mapped[str | None] = mapped_column(String(200))
+    handed_at: Mapped[datetime | None]
+    __table_args__ = (UniqueConstraint("tenant_id", "ref_no"),)
+
+
+class HealthCheckup(TenantModel):
+    """A school health checkup campaign (e.g. annual medical, dental or eye camp) for some or all sections."""
+
+    __tablename__ = "health_checkup"
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(20))  # general|dental|vision|hearing
+    held_on: Mapped[date] = mapped_column(Date)
+    conducted_by: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open|published
+    published_at: Mapped[datetime | None]
+
+
+class CheckupResult(TenantModel):
+    __tablename__ = "checkup_result"
+    checkup_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("health_checkup.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    height_mm: Mapped[int | None]
+    weight_g: Mapped[int | None]
+    vision_left: Mapped[str | None] = mapped_column(String(10))
+    vision_right: Mapped[str | None] = mapped_column(String(10))
+    dental: Mapped[str | None] = mapped_column(String(200))
+    hearing: Mapped[str | None] = mapped_column(String(40))
+    findings: Mapped[str | None] = mapped_column(String(1000))
+    referral: Mapped[str | None] = mapped_column(String(500))
+    __table_args__ = (UniqueConstraint("tenant_id", "checkup_id", "student_id"),)

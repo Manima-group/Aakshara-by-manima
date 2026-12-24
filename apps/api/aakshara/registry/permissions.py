@@ -39,6 +39,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "service": ("read", "create", "update", "approve"),
         "health": ("read", "create", "update"),
         "counselling": ("read", "create", "update"),
+        "checkup": ("read",),  # a family's own checkup results (published campaigns only)
     },
     "admissions": {
         "lead": ("read", "create", "update", "export"),
@@ -49,7 +50,8 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "academics": {
         "structure": ("read", "administer"),
-        "attendance": ("read", "create", "correct", "approve"),
+        "attendance": ("read", "create", "correct", "approve", "self_mark"),
+        "lesson_plan": ("read", "create", "approve"),
         "timetable": ("read", "administer", "publish"),
         "rollover": ("read", "administer", "approve"),
         "leave": ("read", "create", "approve"),
@@ -115,6 +117,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "maintenance": ("read", "create", "administer"),
         "event": ("read", "administer", "register"),
         "lost_found": ("read", "create", "administer"),
+        "postal": ("read", "operate"),
     },
     "career": {
         "placement": ("read", "administer", "apply"),
@@ -138,6 +141,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "ticket": ("read", "create", "update", "administer"),
         "notice": ("read", "publish"),
         "preference": ("read", "update"),
+        "kb": ("read", "administer"),
     },
     "ai": {"assistant": ("use", "administer")},
     "migration": {"project": ("read", "administer", "approve", "execute")},
@@ -267,6 +271,16 @@ TENANT_ROLES["faculty"] += ["campus.facility.read", "campus.facility.book", "cam
 TENANT_ROLES["hr"] += ["people.expense.*", "people.appraisal.*"]
 TENANT_ROLES["student"] += ["campus.library.read", "career.alumni.read", "campus.event.read", "campus.event.register"]
 TENANT_ROLES["guardian"] += ["campus.event.read", "campus.event.register"]
+
+# Gap build 2026-12-24: lesson planner, QR self check-in, post register, health checkups, knowledge base.
+TENANT_ROLES["faculty"] += ["academics.lesson_plan.read", "academics.lesson_plan.create"]
+TENANT_ROLES["campus_admin"] += ["academics.lesson_plan.read"]
+TENANT_ROLES["student"] += ["academics.attendance.self_mark", "students.checkup.read"]
+TENANT_ROLES["guardian"] += ["students.checkup.read"]
+TENANT_ROLES["gate_security"] += ["campus.postal.read", "campus.postal.operate"]
+for _r in TENANT_ROLES:
+    if _r not in ("auditor",):
+        TENANT_ROLES[_r] = [*TENANT_ROLES[_r], "connect.kb.read"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:

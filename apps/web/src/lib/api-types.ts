@@ -95,6 +95,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academics/attendance/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Qr */
+        post: operations["open_qr_api_v1_academics_attendance_qr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/attendance/qr/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Qr Check In */
+        post: operations["qr_check_in_api_v1_academics_attendance_qr_check_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/attendance/qr/{window_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qr Window
+         * @description The classroom screen polls this for the current code and the live count.
+         */
+        get: operations["qr_window_api_v1_academics_attendance_qr__window_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/attendance/qr/{window_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Qr
+         * @description Close the window and list who has not checked in, so the teacher can finish the register.
+         */
+        post: operations["close_qr_api_v1_academics_attendance_qr__window_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academics/attendance/records/{record_id}/corrections": {
         parameters: {
             query?: never;
@@ -409,6 +483,116 @@ export interface paths {
         put?: never;
         /** Decide Leave */
         post: operations["decide_leave_api_v1_academics_leave__leave_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/lesson-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plans
+         * @description Teachers see their own plans. Reviewers (academics.lesson_plan.approve) see plans in their campuses;
+         *     with no filter they get the review queue first.
+         */
+        get: operations["list_plans_api_v1_academics_lesson_plans_get"];
+        put?: never;
+        /** Create Plan */
+        post: operations["create_plan_api_v1_academics_lesson_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/lesson-plans/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coverage
+         * @description Per subject: how many lessons are planned, approved and taught in a section.
+         */
+        get: operations["coverage_api_v1_academics_lesson_plans_coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/lesson-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Plan */
+        put: operations["update_plan_api_v1_academics_lesson_plans__plan_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/lesson-plans/{plan_id}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Delivered */
+        post: operations["mark_delivered_api_v1_academics_lesson_plans__plan_id__delivered_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/lesson-plans/{plan_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Plan */
+        post: operations["review_plan_api_v1_academics_lesson_plans__plan_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/lesson-plans/{plan_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Plan */
+        post: operations["submit_plan_api_v1_academics_lesson_plans__plan_id__submit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1682,6 +1866,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assets */
+        get: operations["list_assets_api_v1_campus_assets_get"];
+        put?: never;
+        /** Register Asset */
+        post: operations["register_asset_api_v1_campus_assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Asset */
+        get: operations["get_asset_api_v1_campus_assets__asset_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/assets/{asset_id}/dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dispose Asset */
+        post: operations["dispose_asset_api_v1_campus_assets__asset_id__dispose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/assets/{asset_id}/dispose-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Disposal
+         * @description Ask to write an asset off. A different person with campus.inventory.approve confirms it (maker-checker).
+         */
+        post: operations["request_disposal_api_v1_campus_assets__asset_id__dispose_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/assets/{asset_id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Asset */
+        post: operations["move_asset_api_v1_campus_assets__asset_id__movements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/canteen/menu": {
         parameters: {
             query?: never;
@@ -1734,6 +2007,102 @@ export interface paths {
         put?: never;
         /** Cancel Order */
         post: operations["cancel_order_api_v1_campus_canteen_orders__order_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/clinic/checkups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Checkups */
+        get: operations["list_checkups_api_v1_campus_clinic_checkups_get"];
+        put?: never;
+        /** Create Checkup */
+        post: operations["create_checkup_api_v1_campus_clinic_checkups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/clinic/checkups-mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Checkups
+         * @description Parents and students: published checkup results for their own children only.
+         */
+        get: operations["my_checkups_api_v1_campus_clinic_checkups_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/clinic/checkups/{checkup_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Checkup */
+        post: operations["publish_checkup_api_v1_campus_clinic_checkups__checkup_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/clinic/checkups/{checkup_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checkup Results */
+        get: operations["checkup_results_api_v1_campus_clinic_checkups__checkup_id__results_get"];
+        /**
+         * Record Result
+         * @description Add or replace one student's result while the campaign is open.
+         */
+        put: operations["record_result_api_v1_campus_clinic_checkups__checkup_id__results_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/clinic/checkups/{checkup_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Checkup Summary
+         * @description Counts only, for principals and owners who may not see individual medical detail.
+         */
+        get: operations["checkup_summary_api_v1_campus_clinic_checkups__checkup_id__summary_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2700,6 +3069,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/postal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Post */
+        get: operations["list_post_api_v1_campus_postal_get"];
+        put?: never;
+        /** Log Post */
+        post: operations["log_post_api_v1_campus_postal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/postal/{entry_id}/hand-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand Over */
+        post: operations["hand_over_api_v1_campus_postal__entry_id__hand_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/postal/{entry_id}/returned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Returned */
+        post: operations["mark_returned_api_v1_campus_postal__entry_id__returned_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/procurement/bills/{bill_id}/approve": {
         parameters: {
             query?: never;
@@ -3619,6 +4040,59 @@ export interface paths {
         get: operations["list_deliveries_api_v1_connect_deliveries_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connect/kb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Articles */
+        get: operations["list_articles_api_v1_connect_kb_get"];
+        put?: never;
+        /** Create Article */
+        post: operations["create_article_api_v1_connect_kb_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connect/kb/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Article */
+        get: operations["get_article_api_v1_connect_kb__article_id__get"];
+        /** Update Article */
+        put: operations["update_article_api_v1_connect_kb__article_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connect/kb/{article_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Feedback */
+        post: operations["feedback_api_v1_connect_kb__article_id__feedback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9975,6 +10449,56 @@ export interface components {
              */
             note: string;
         };
+        /** ArticleIn */
+        ArticleIn: {
+            /**
+             * Audience
+             * @default all
+             */
+            audience: string;
+            /** Body */
+            body: string;
+            /**
+             * Category
+             * @default General
+             */
+            category: string;
+            /**
+             * Status
+             * @default draft
+             */
+            status: string;
+            /** Tags */
+            tags?: string[];
+            /** Title */
+            title: string;
+        };
+        /** ArticleUpdate */
+        ArticleUpdate: {
+            /**
+             * Audience
+             * @default all
+             */
+            audience: string;
+            /** Body */
+            body: string;
+            /**
+             * Category
+             * @default General
+             */
+            category: string;
+            /**
+             * Status
+             * @default draft
+             */
+            status: string;
+            /** Tags */
+            tags?: string[];
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+        };
         /** AskIn */
         AskIn: {
             /** Context */
@@ -9988,6 +10512,44 @@ export interface components {
         AssessIn: {
             /** Student Ids */
             student_ids?: string[] | null;
+        };
+        /** AssetIn */
+        AssetIn: {
+            /** Campus Id */
+            campus_id?: string | null;
+            /** Category */
+            category: string;
+            /**
+             * Cost Minor
+             * @default 0
+             */
+            cost_minor: number;
+            /** Custodian */
+            custodian?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Name */
+            name: string;
+            /** Purchase Date */
+            purchase_date?: string | null;
+            /**
+             * Salvage Minor
+             * @default 0
+             */
+            salvage_minor: number;
+            /** Serial No */
+            serial_no?: string | null;
+            /** Tag */
+            tag: string;
+            /**
+             * Useful Life Months
+             * @default 60
+             */
+            useful_life_months: number;
+            /** Vendor */
+            vendor?: string | null;
+            /** Warranty Until */
+            warranty_until?: string | null;
         };
         /** AssignmentIn */
         AssignmentIn: {
@@ -10304,6 +10866,11 @@ export interface components {
             /** Outcome */
             outcome: string;
         };
+        /** CheckInIn */
+        CheckInIn: {
+            /** Code */
+            code: string;
+        };
         /** CheckoutIn */
         CheckoutIn: {
             /**
@@ -10313,6 +10880,20 @@ export interface components {
             damage_charges_minor: number;
             /** Note */
             note?: string | null;
+        };
+        /** CheckupIn */
+        CheckupIn: {
+            /** Conducted By */
+            conducted_by?: string | null;
+            /**
+             * Held On
+             * Format: date
+             */
+            held_on: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
         };
         /** ClaimIn */
         ClaimIn: {
@@ -10492,6 +11073,11 @@ export interface components {
              */
             valid_until: string;
         };
+        /** DeliveredIn */
+        DeliveredIn: {
+            /** Note */
+            note?: string | null;
+        };
         /** DemoEnquiryIn */
         DemoEnquiryIn: {
             /** Captcha Token */
@@ -10600,6 +11186,21 @@ export interface components {
              * @default false
              */
             verified: boolean;
+        };
+        /** DisposeIn */
+        DisposeIn: {
+            /**
+             * Approve
+             * @default true
+             */
+            approve: boolean;
+            /** On Date */
+            on_date?: string | null;
+        };
+        /** DisposeRequestIn */
+        DisposeRequestIn: {
+            /** Reason */
+            reason: string;
         };
         /** DisputeIn */
         DisputeIn: {
@@ -10850,13 +11451,6 @@ export interface components {
             /** Program Id */
             program_id?: string | null;
         };
-        /** FeedbackIn */
-        FeedbackIn: {
-            /** Feedback */
-            feedback: string;
-            /** Score */
-            score: number;
-        };
         /** FieldIn */
         FieldIn: {
             /** Entity */
@@ -10992,6 +11586,11 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HandOverIn */
+        HandOverIn: {
+            /** Handed To */
+            handed_to: string;
         };
         /** HireIn */
         HireIn: {
@@ -11383,6 +11982,17 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** MoveIn */
+        MoveIn: {
+            /** Custodian */
+            custodian?: string | null;
+            /** Kind */
+            kind: string;
+            /** Note */
+            note?: string | null;
+            /** To Location */
+            to_location?: string | null;
+        };
         /** NightIn */
         NightIn: {
             /**
@@ -11702,6 +12312,41 @@ export interface components {
              */
             plan_version_id: string;
         };
+        /** PlanUpdate */
+        PlanUpdate: {
+            /** Activities */
+            activities: string;
+            /** Homework */
+            homework?: string | null;
+            /** Objectives */
+            objectives: string;
+            /**
+             * Period
+             * @default 0
+             */
+            period: number;
+            /**
+             * Plan Date
+             * Format: date
+             */
+            plan_date: string;
+            /** Resources */
+            resources?: string | null;
+            /**
+             * Section Id
+             * Format: uuid
+             */
+            section_id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Topic */
+            topic: string;
+            /** Version */
+            version: number;
+        };
         /** PlanVersionIn */
         PlanVersionIn: {
             /**
@@ -11808,13 +12453,6 @@ export interface components {
             item_id: string;
             /** Qty */
             qty: number;
-        };
-        /** PostIn */
-        PostIn: {
-            /** Body */
-            body: string;
-            /** Parent Id */
-            parent_id?: string | null;
         };
         /** PreferenceIn */
         PreferenceIn: {
@@ -12005,6 +12643,26 @@ export interface components {
             qty: number;
             /** Unit Minor */
             unit_minor: number;
+        };
+        /** QrOpenIn */
+        QrOpenIn: {
+            /**
+             * Minutes
+             * @default 10
+             */
+            minutes: number;
+            /**
+             * Period
+             * @default 0
+             */
+            period: number;
+            /**
+             * Section Id
+             * Format: uuid
+             */
+            section_id: string;
+            /** Subject Id */
+            subject_id?: string | null;
         };
         /** QuizIn */
         QuizIn: {
@@ -12266,6 +12924,30 @@ export interface components {
             accept: boolean;
             /** Reason */
             reason?: string | null;
+        };
+        /** ResultIn */
+        ResultIn: {
+            /** Dental */
+            dental?: string | null;
+            /** Findings */
+            findings?: string | null;
+            /** Hearing */
+            hearing?: string | null;
+            /** Height Mm */
+            height_mm?: number | null;
+            /** Referral */
+            referral?: string | null;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Vision Left */
+            vision_left?: string | null;
+            /** Vision Right */
+            vision_right?: string | null;
+            /** Weight G */
+            weight_g?: number | null;
         };
         /** ReturnIn */
         ReturnIn: {
@@ -13160,6 +13842,46 @@ export interface components {
              */
             slot_id: string;
         };
+        /** PlanIn */
+        aakshara__modules__academics__routes_planner__PlanIn: {
+            /** Activities */
+            activities: string;
+            /** Homework */
+            homework?: string | null;
+            /** Objectives */
+            objectives: string;
+            /**
+             * Period
+             * @default 0
+             */
+            period: number;
+            /**
+             * Plan Date
+             * Format: date
+             */
+            plan_date: string;
+            /** Resources */
+            resources?: string | null;
+            /**
+             * Section Id
+             * Format: uuid
+             */
+            section_id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Topic */
+            topic: string;
+        };
+        /** ReviewIn */
+        aakshara__modules__academics__routes_planner__ReviewIn: {
+            /** Decision */
+            decision: string;
+            /** Note */
+            note?: string | null;
+        };
         /** AssignIn */
         aakshara__modules__admissions__routes__AssignIn: {
             /**
@@ -13197,6 +13919,25 @@ export interface components {
              * Format: date-time
              */
             scheduled_at: string;
+        };
+        /** PostIn */
+        aakshara__modules__campus__routes_assets__PostIn: {
+            /** Addressee */
+            addressee?: string | null;
+            /** Campus Id */
+            campus_id?: string | null;
+            /** Carrier */
+            carrier?: string | null;
+            /** Direction */
+            direction: string;
+            /** Kind */
+            kind: string;
+            /** Note */
+            note?: string | null;
+            /** Party */
+            party: string;
+            /** Tracking No */
+            tracking_no?: string | null;
         };
         /** CancelIn */
         aakshara__modules__campus__routes_facilities__CancelIn: {
@@ -13470,6 +14211,11 @@ export interface components {
             student_id?: string | null;
             /** Subject */
             subject: string;
+        };
+        /** FeedbackIn */
+        aakshara__modules__communications__routes_kb__FeedbackIn: {
+            /** Helpful */
+            helpful: boolean;
         };
         /** BulkIn */
         aakshara__modules__documents__routes__BulkIn: {
@@ -13760,6 +14506,13 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** PostIn */
+        aakshara__modules__lms__routes__PostIn: {
+            /** Body */
+            body: string;
+            /** Parent Id */
+            parent_id?: string | null;
+        };
         /** QuestionIn */
         aakshara__modules__lms__routes__QuestionIn: {
             /**
@@ -13824,6 +14577,13 @@ export interface components {
             approve: boolean;
             /** Reason */
             reason?: string | null;
+        };
+        /** FeedbackIn */
+        aakshara__modules__people__routes__FeedbackIn: {
+            /** Feedback */
+            feedback: string;
+            /** Score */
+            score: number;
         };
         /** LeaveIn */
         aakshara__modules__people__routes__LeaveIn: {
@@ -14221,6 +14981,134 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_qr_api_v1_academics_attendance_qr_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrOpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    qr_check_in_api_v1_academics_attendance_qr_check_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    qr_window_api_v1_academics_attendance_qr__window_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                window_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_qr_api_v1_academics_attendance_qr__window_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                window_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14958,6 +15846,241 @@ export interface operations {
                 "application/json": components["schemas"]["LeaveDecideIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plans_api_v1_academics_lesson_plans_get: {
+        parameters: {
+            query?: {
+                section_id?: string | null;
+                status?: string | null;
+                start?: string | null;
+                end?: string | null;
+                mine?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_plan_api_v1_academics_lesson_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__academics__routes_planner__PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    coverage_api_v1_academics_lesson_plans_coverage_get: {
+        parameters: {
+            query: {
+                section_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_plan_api_v1_academics_lesson_plans__plan_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_delivered_api_v1_academics_lesson_plans__plan_id__delivered_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveredIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_plan_api_v1_academics_lesson_plans__plan_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__academics__routes_planner__ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_plan_api_v1_academics_lesson_plans__plan_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -17525,6 +18648,209 @@ export interface operations {
             };
         };
     };
+    list_assets_api_v1_campus_assets_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                category?: string | null;
+                status?: string | null;
+                campus_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_asset_api_v1_campus_assets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_asset_api_v1_campus_assets__asset_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dispose_asset_api_v1_campus_assets__asset_id__dispose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisposeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_disposal_api_v1_campus_assets__asset_id__dispose_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisposeRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_asset_api_v1_campus_assets__asset_id__movements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     canteen_menu_api_v1_campus_canteen_menu_get: {
         parameters: {
             query?: never;
@@ -17604,6 +18930,207 @@ export interface operations {
             header?: never;
             path: {
                 order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_checkups_api_v1_campus_clinic_checkups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_checkup_api_v1_campus_clinic_checkups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_checkups_api_v1_campus_clinic_checkups_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    publish_checkup_api_v1_campus_clinic_checkups__checkup_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkup_results_api_v1_campus_clinic_checkups__checkup_id__results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_result_api_v1_campus_clinic_checkups__checkup_id__results_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkup_summary_api_v1_campus_clinic_checkups__checkup_id__summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkup_id: string;
             };
             cookie?: never;
         };
@@ -19730,6 +21257,138 @@ export interface operations {
             };
         };
     };
+    list_post_api_v1_campus_postal_get: {
+        parameters: {
+            query?: {
+                direction?: string | null;
+                status?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_post_api_v1_campus_postal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_assets__PostIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_api_v1_campus_postal__entry_id__hand_over_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_returned_api_v1_campus_postal__entry_id__returned_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     approve_bill_api_v1_campus_procurement_bills__bill_id__approve_post: {
         parameters: {
             query?: never;
@@ -21583,6 +23242,173 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_articles_api_v1_connect_kb_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                category?: string | null;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_article_api_v1_connect_kb_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_article_api_v1_connect_kb__article_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_article_api_v1_connect_kb__article_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_api_v1_connect_kb__article_id__feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__communications__routes_kb__FeedbackIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -27211,7 +29037,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PostIn"];
+                "application/json": components["schemas"]["aakshara__modules__lms__routes__PostIn"];
             };
         };
         responses: {
@@ -29592,7 +31418,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FeedbackIn"];
+                "application/json": components["schemas"]["aakshara__modules__people__routes__FeedbackIn"];
             };
         };
         responses: {

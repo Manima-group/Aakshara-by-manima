@@ -213,3 +213,44 @@ class RolloverRun(TenantModel):
     section_map: Mapped[dict] = mapped_column(JSON, default=dict)  # old section -> new section
     approved_by: Mapped[uuid.UUID | None]
     executed_count: Mapped[int] = mapped_column(default=0)
+
+
+# ---------------- Lesson planner and QR attendance (gap build 2026-12-24) ----------------
+
+
+class LessonPlan(TenantModel):
+    """A teacher's plan for one lesson. Submitted plans are reviewed by a different person (HOD/principal)."""
+
+    __tablename__ = "lesson_plan"
+    section_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("section.id"), index=True)
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subject.id"))
+    teacher_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"), index=True)
+    plan_date: Mapped[date] = mapped_column(Date)
+    period: Mapped[int] = mapped_column(default=0)
+    topic: Mapped[str] = mapped_column(String(200))
+    objectives: Mapped[str] = mapped_column(Text)
+    activities: Mapped[str] = mapped_column(Text)
+    resources: Mapped[str | None] = mapped_column(Text)
+    homework: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="draft")  # draft|submitted|approved|returned|delivered
+    reviewer_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    review_note: Mapped[str | None] = mapped_column(String(1000))
+    reviewed_at: Mapped[datetime | None]
+    delivered_note: Mapped[str | None] = mapped_column(String(1000))
+    version: Mapped[int] = mapped_column(default=1)
+    __table_args__ = (CheckConstraint("status IN ('draft','submitted','approved','returned','delivered')", name="status"),)
+
+
+class QrAttendanceWindow(TenantModel):
+    """A short check-in window a teacher opens on the classroom screen. The code shown rotates; the secret
+    that signs it never leaves the server."""
+
+    __tablename__ = "qr_attendance_window"
+    section_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("section.id"), index=True)
+    on_date: Mapped[date] = mapped_column(Date)
+    period: Mapped[int] = mapped_column(default=0)
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("subject.id"))
+    opened_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"))
+    closes_at: Mapped[datetime]
+    secret: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open|closed

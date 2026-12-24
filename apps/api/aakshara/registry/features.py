@@ -48,6 +48,7 @@ FEATURES: list[Feature] = [
     F("academics.leave", "Student leave", "academics", depends=("academics.attendance",)),
     F("academics.diary", "Digital diary and homework", "academics", depends=("student.master", "academics.structure")),
     F("academics.ptm", "Parent-teacher meetings", "academics", depends=("student.master", "academics.structure")),
+    F("academics.lesson_plan", "Lesson planner", "academics", depends=("academics.structure",)),
     F("academics.exams", "Examinations", "exams", depends=("academics.structure",), history_protected=True),
     F("exams.vault", "Confidential question vault", "exams", depends=("academics.exams",)),
     F("exams.revaluation", "Revaluation", "exams", depends=("academics.exams",)),
@@ -116,6 +117,7 @@ FEATURES: list[Feature] = [
     F("campus.sports", "Sports, houses and clubs", "campus", depends=("student.master",)),
     F("campus.events", "Events", "campus", depends=("core.tenancy",)),
     F("campus.lost_found", "Lost and found", "campus", depends=("core.tenancy",)),
+    F("campus.postal", "Post and courier register", "campus", depends=("core.tenancy",)),
     F("student.health", "Clinic and health records", "students", depends=("student.master",)),
     F("student.counselling", "Counselling", "students", depends=("student.master",)),
     F("student.support", "Student support services", "students", depends=("student.master",)),
@@ -140,6 +142,7 @@ FEATURES: list[Feature] = [
     F("connect.whatsapp", "WhatsApp Business", "connect", provider="whatsapp", quota_unit="messages"),
     F("connect.push", "Push notifications", "connect", provider="push"),
     F("connect.helpdesk", "Helpdesk and tickets", "connect", depends=("core.tenancy",)),
+    F("connect.kb", "Knowledge base", "connect", depends=("core.tenancy",)),
     # AI
     F("ai.kokila", "Kokila AI", "ai", provider="kokila", quota_unit="ai_units"),
     F("ai.admissions", "Kokila admissions agent", "ai", depends=("ai.kokila", "admissions.crm")),

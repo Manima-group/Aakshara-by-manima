@@ -129,3 +129,19 @@ class PollResponse(TenantModel):
     user_id: Mapped[uuid.UUID]
     option_index: Mapped[int]
     __table_args__ = (UniqueConstraint("tenant_id", "poll_id", "user_id"),)
+
+
+class KbArticle(TenantModel):
+    """Knowledge base: how-to answers for staff, parents and students (gap build 2026-12-24)."""
+
+    __tablename__ = "kb_article"
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(60), default="General")
+    audience: Mapped[str] = mapped_column(String(20), default="all")  # all|staff|guardians|students
+    status: Mapped[str] = mapped_column(String(20), default="draft")  # draft|published|archived
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    helpful: Mapped[int] = mapped_column(default=0)
+    not_helpful: Mapped[int] = mapped_column(default=0)
+    updated_at: Mapped[datetime | None]
+    version: Mapped[int] = mapped_column(default=1)

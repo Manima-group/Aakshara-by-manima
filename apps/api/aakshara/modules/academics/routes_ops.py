@@ -146,11 +146,21 @@ def take_attendance(body: SessionIn, ctx: Ctx = access(FA, "academics.attendance
         status = m.status
         if status == "absent" and _approved_leave(ctx, m.student_id, body.on_date):
             leave_conflicts.append(str(m.student_id))  # flagged, never silently rewritten
-        r = AttendanceRecord(tenant_id=ctx.tenant_id, session_id=s.id, student_id=m.student_id, status=status,
-                             source="teacher", note=m.note)
-        ctx.db.add(r)
-        ctx.db.flush()
-        _event(ctx, r, None, "teacher")
+        # A device or QR check-in may already have opened this register: the teacher's mark is final and is
+        # applied over it (with an event), instead of inserting a second row for the same student.
+        r = ctx.db.scalar(select(AttendanceRecord).where(AttendanceRecord.session_id == s.id,
+                                                         AttendanceRecord.student_id == m.student_id))
+        if r is None:
+            r = AttendanceRecord(tenant_id=ctx.tenant_id, session_id=s.id, student_id=m.student_id, status=status,
+                                 source="teacher", note=m.note)
+            ctx.db.add(r)
+            ctx.db.flush()
+            _event(ctx, r, None, "teacher")
+        elif r.status != status or m.note:
+            before = r.status
+            r.status, r.source, r.note, r.version = status, "teacher", m.note or r.note, r.version + 1
+            ctx.db.flush()
+            _event(ctx, r, before, "teacher")
     alerts = 0
     if body.period == 0:  # daily register: tell guardians of each absent child (Connect applies consent/preferences)
         for m in body.records:
