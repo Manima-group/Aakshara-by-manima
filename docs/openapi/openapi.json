@@ -303,6 +303,63 @@
         "title": "AppraisalIn",
         "type": "object"
       },
+      "ApprovalIn": {
+        "properties": {
+          "approval_ref": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Ref"
+          },
+          "approved_intake": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Approved Intake",
+            "type": "integer"
+          },
+          "program_id": {
+            "format": "uuid",
+            "title": "Program Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "approved",
+            "pattern": "^(approved|provisional|withdrawn)$",
+            "title": "Status",
+            "type": "string"
+          },
+          "university_id": {
+            "format": "uuid",
+            "title": "University Id",
+            "type": "string"
+          },
+          "valid_from": {
+            "format": "date",
+            "title": "Valid From",
+            "type": "string"
+          },
+          "valid_until": {
+            "format": "date",
+            "title": "Valid Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program_id",
+          "university_id",
+          "approved_intake",
+          "valid_from",
+          "valid_until"
+        ],
+        "title": "ApprovalIn",
+        "type": "object"
+      },
       "ApproveIn": {
         "properties": {
           "note": {
@@ -1872,6 +1929,26 @@
         "title": "CourseIn",
         "type": "object"
       },
+      "CsvIn": {
+        "properties": {
+          "csv": {
+            "maxLength": 1000000,
+            "minLength": 3,
+            "title": "Csv",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "title": "CsvIn",
+        "type": "object"
+      },
       "CustomValuesIn": {
         "properties": {
           "values": {
@@ -2919,6 +2996,38 @@
           "due_at"
         ],
         "title": "ExtensionIn",
+        "type": "object"
+      },
+      "FeeCsvIn": {
+        "properties": {
+          "csv": {
+            "maxLength": 1000000,
+            "minLength": 3,
+            "title": "Csv",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "title": "FeeCsvIn",
         "type": "object"
       },
       "FeeHeadIn": {
@@ -4240,6 +4349,37 @@
           "lines"
         ],
         "title": "ManualJournalIn",
+        "type": "object"
+      },
+      "MarksCsvIn": {
+        "properties": {
+          "csv": {
+            "maxLength": 500000,
+            "minLength": 3,
+            "title": "Csv",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "overwrite": {
+            "default": false,
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv",
+          "subject_id"
+        ],
+        "title": "MarksCsvIn",
         "type": "object"
       },
       "MarksIn": {
@@ -6321,37 +6461,30 @@
         "title": "RefundIn",
         "type": "object"
       },
-      "RegIn": {
+      "RegCsvIn": {
         "properties": {
-          "academic_year_id": {
-            "format": "uuid",
-            "title": "Academic Year Id",
+          "csv": {
+            "maxLength": 1000000,
+            "minLength": 3,
+            "title": "Csv",
             "type": "string"
           },
-          "semester": {
-            "maximum": 12.0,
-            "minimum": 1.0,
-            "title": "Semester",
-            "type": "integer"
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
           },
-          "student_id": {
+          "university_id": {
             "format": "uuid",
-            "title": "Student Id",
-            "type": "string"
-          },
-          "subject_id": {
-            "format": "uuid",
-            "title": "Subject Id",
+            "title": "University Id",
             "type": "string"
           }
         },
         "required": [
-          "student_id",
-          "subject_id",
-          "academic_year_id",
-          "semester"
+          "csv",
+          "university_id"
         ],
-        "title": "RegIn",
+        "title": "RegCsvIn",
         "type": "object"
       },
       "RegisterIn": {
@@ -8332,6 +8465,75 @@
         "title": "UnitIn",
         "type": "object"
       },
+      "UniversityIn": {
+        "properties": {
+          "affiliated_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Affiliated Since"
+          },
+          "affiliation_no": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Affiliation No"
+          },
+          "code": {
+            "pattern": "^[A-Za-z0-9_-]{2,20}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "UniversityIn",
+        "type": "object"
+      },
       "VacancyIn": {
         "properties": {
           "campus_id": {
@@ -8768,6 +8970,39 @@
         "title": "GradeIn",
         "type": "object"
       },
+      "aakshara__modules__academics__routes__RegIn": {
+        "properties": {
+          "academic_year_id": {
+            "format": "uuid",
+            "title": "Academic Year Id",
+            "type": "string"
+          },
+          "semester": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Semester",
+            "type": "integer"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "subject_id",
+          "academic_year_id",
+          "semester"
+        ],
+        "title": "RegIn",
+        "type": "object"
+      },
       "aakshara__modules__academics__routes__ReopenIn": {
         "properties": {
           "approver_user_id": {
@@ -8794,6 +9029,38 @@
           "approver_user_id"
         ],
         "title": "ReopenIn",
+        "type": "object"
+      },
+      "aakshara__modules__academics__routes_affiliation__RegIn": {
+        "properties": {
+          "registered_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered On"
+          },
+          "registration_no": {
+            "pattern": "^[A-Za-z0-9/_-]{3,40}$",
+            "title": "Registration No",
+            "type": "string"
+          },
+          "university_id": {
+            "format": "uuid",
+            "title": "University Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "university_id",
+          "registration_no"
+        ],
+        "title": "RegIn",
         "type": "object"
       },
       "aakshara__modules__academics__routes_ops__BlockIn": {
@@ -11452,6 +11719,278 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/academics/affiliation/programmes": {
+      "get": {
+        "description": "Every programme with its approvals. Flags: no current approval, approval expiring soon, enrolment above intake.",
+        "operationId": "list_approvals_api_v1_academics_affiliation_programmes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Approvals",
+        "tags": [
+          "academic-affiliation"
+        ]
+      },
+      "post": {
+        "operationId": "add_approval_api_v1_academics_affiliation_programmes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Approval",
+        "tags": [
+          "academic-affiliation"
+        ]
+      }
+    },
+    "/api/v1/academics/affiliation/registrations": {
+      "get": {
+        "description": "Students in the active year (optionally one programme) with their registration number at this university.",
+        "operationId": "registrations_api_v1_academics_affiliation_registrations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "university_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "University Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "program_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Program Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "missing_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Missing Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrations",
+        "tags": [
+          "academic-affiliation"
+        ]
+      }
+    },
+    "/api/v1/academics/affiliation/registrations/import": {
+      "post": {
+        "operationId": "import_registrations_api_v1_academics_affiliation_registrations_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegCsvIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Registrations",
+        "tags": [
+          "academic-affiliation"
+        ]
+      }
+    },
+    "/api/v1/academics/affiliation/students/{student_id}/registration": {
+      "put": {
+        "operationId": "set_registration_api_v1_academics_affiliation_students__student_id__registration_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__academics__routes_affiliation__RegIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Registration",
+        "tags": [
+          "academic-affiliation"
+        ]
+      }
+    },
+    "/api/v1/academics/affiliation/universities": {
+      "get": {
+        "operationId": "list_universities_api_v1_academics_affiliation_universities_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Universities",
+        "tags": [
+          "academic-affiliation"
+        ]
+      },
+      "post": {
+        "operationId": "add_university_api_v1_academics_affiliation_universities_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UniversityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add University",
+        "tags": [
+          "academic-affiliation"
+        ]
+      }
+    },
     "/api/v1/academics/attendance/absences": {
       "get": {
         "description": "Absence alert candidates for a day (outbox-driven notification is owned by communications).",
@@ -12162,7 +12701,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegIn"
+                "$ref": "#/components/schemas/aakshara__modules__academics__routes__RegIn"
               }
             }
           },
@@ -25065,6 +25604,57 @@
         ]
       }
     },
+    "/api/v1/exams/sessions/{session_id}/marks/import": {
+      "post": {
+        "operationId": "import_marks_api_v1_exams_sessions__session_id__marks_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarksCsvIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Marks",
+        "tags": [
+          "exams-imports"
+        ]
+      }
+    },
     "/api/v1/exams/sessions/{session_id}/marksheet": {
       "get": {
         "description": "Students x components grid for one paper, limited to the sections the caller may see.",
@@ -26490,6 +27080,204 @@
         "summary": "Create Fee Head",
         "tags": [
           "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/fee-imports": {
+      "get": {
+        "operationId": "list_fee_imports_api_v1_finance_fee_imports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Fee Imports",
+        "tags": [
+          "finance-imports"
+        ]
+      },
+      "post": {
+        "operationId": "stage_fee_import_api_v1_finance_fee_imports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeCsvIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stage Fee Import",
+        "tags": [
+          "finance-imports"
+        ]
+      }
+    },
+    "/api/v1/finance/fee-imports/template": {
+      "get": {
+        "operationId": "fee_template_api_v1_finance_fee_imports_template_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Fee Template",
+        "tags": [
+          "finance-imports"
+        ]
+      }
+    },
+    "/api/v1/finance/fee-imports/{batch_id}": {
+      "get": {
+        "operationId": "get_fee_import_api_v1_finance_fee_imports__batch_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fee Import",
+        "tags": [
+          "finance-imports"
+        ]
+      }
+    },
+    "/api/v1/finance/fee-imports/{batch_id}/cancel": {
+      "post": {
+        "operationId": "cancel_fee_import_api_v1_finance_fee_imports__batch_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Fee Import",
+        "tags": [
+          "finance-imports"
+        ]
+      }
+    },
+    "/api/v1/finance/fee-imports/{batch_id}/post": {
+      "post": {
+        "operationId": "post_fee_import_api_v1_finance_fee_imports__batch_id__post_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Fee Import",
+        "tags": [
+          "finance-imports"
         ]
       }
     },
@@ -33063,6 +33851,64 @@
         "summary": "Create Employee",
         "tags": [
           "people"
+        ]
+      }
+    },
+    "/api/v1/people/employees/import": {
+      "post": {
+        "operationId": "import_staff_api_v1_people_employees_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CsvIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Staff",
+        "tags": [
+          "people-imports"
+        ]
+      }
+    },
+    "/api/v1/people/employees/import/template": {
+      "get": {
+        "operationId": "staff_template_api_v1_people_employees_import_template_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Staff Template",
+        "tags": [
+          "people-imports"
         ]
       }
     },

@@ -1,6 +1,8 @@
 permission,accountant,admission_counsellor,auditor,campus_admin,cashier,clinic,counsellor,driver,exam_controller,faculty,gate_security,guardian,hod,hostel_warden,hr,institution_owner,librarian,lms_coordinator,migration_admin,payroll,placement_officer,platform_auditor,platform_billing,platform_migration,platform_operator,platform_owner,platform_support,principal,research_coordinator,reseller,store_manager,student,studio_admin,transport_manager
 (requires MFA),MFA,,,MFA,,,,,MFA,,,,,,,MFA,,,MFA,MFA,,MFA,MFA,MFA,MFA,MFA,MFA,MFA,,MFA,,,,
 (scope),tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,tenant,platform,platform,platform,platform,platform,platform,tenant,tenant,platform,tenant,tenant,tenant,tenant
+academics.affiliation.administer,,,,,,,,,,,,,,,,Y,,,,,,,,,,,,Y,,,,,,
+academics.affiliation.read,,,Y,,,,,,Y,,,,Y,,,Y,,,,,,,,,,,,Y,,,,,,
 academics.attendance.approve,,,,,,,,,,,,,Y,,,Y,,,,,,,,,,,,Y,,,,,,
 academics.attendance.correct,,,,,,,,,,Y,,,,,,Y,,,,,,,,,,,,Y,,,,,,
 academics.attendance.create,,,,,,,,,,Y,,,,,,Y,,,,,,,,,,,,Y,,,,,,

@@ -156,3 +156,45 @@ class CreditTransfer(TenantModel):
     evidence_file_id: Mapped[uuid.UUID | None]
     status: Mapped[str] = mapped_column(String(20), default="requested")  # requested|approved|rejected
     decided_by: Mapped[uuid.UUID | None]
+
+
+# ---------------- University affiliation (Kalashala, gap build 2026-12-24) ----------------
+
+
+class AffiliatingUniversity(TenantModel):
+    __tablename__ = "affiliating_university"
+    code: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(200))
+    affiliation_no: Mapped[str | None] = mapped_column(String(80))
+    affiliated_since: Mapped[date | None] = mapped_column(Date)
+    valid_until: Mapped[date | None] = mapped_column(Date)
+    contact: Mapped[str | None] = mapped_column(String(200))
+    __table_args__ = (UniqueConstraint("tenant_id", "code"),)
+
+
+class ProgramAffiliation(TenantModel):
+    """Which university approves a programme, for how many seats, until when."""
+
+    __tablename__ = "program_affiliation"
+    program_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("program.id"), index=True)
+    university_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("affiliating_university.id"))
+    approved_intake: Mapped[int]
+    approval_ref: Mapped[str | None] = mapped_column(String(120))
+    valid_from: Mapped[date] = mapped_column(Date)
+    valid_until: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20), default="approved")  # approved|provisional|withdrawn
+    __table_args__ = (UniqueConstraint("tenant_id", "program_id", "university_id", "valid_from"),
+                      CheckConstraint("valid_until > valid_from", name="dates"),
+                      CheckConstraint("approved_intake >= 0", name="intake"))
+
+
+class UniversityRegistration(TenantModel):
+    """A student's registration / enrolment number at the affiliating university."""
+
+    __tablename__ = "university_registration"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    university_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("affiliating_university.id"))
+    registration_no: Mapped[str] = mapped_column(String(40))
+    registered_on: Mapped[date | None] = mapped_column(Date)
+    __table_args__ = (UniqueConstraint("tenant_id", "university_id", "registration_no"),
+                      UniqueConstraint("tenant_id", "university_id", "student_id"))

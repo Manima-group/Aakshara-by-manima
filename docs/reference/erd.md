@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 279 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 283 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -13,6 +13,18 @@ erDiagram
         VARCHAR status
         DATE reopen_until
         TEXT reopen_reason
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    affiliating_university {
+        VARCHAR code
+        VARCHAR name
+        VARCHAR affiliation_no
+        DATE affiliated_since
+        DATE valid_until
+        VARCHAR contact
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -234,6 +246,21 @@ erDiagram
         UUID created_by
     }
     department ||--o{ program : "department_id"
+    program_affiliation {
+        UUID program_id FK
+        UUID university_id FK
+        BIGINT approved_intake
+        VARCHAR approval_ref
+        DATE valid_from
+        DATE valid_until
+        VARCHAR status
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    program ||--o{ program_affiliation : "program_id"
+    affiliating_university ||--o{ program_affiliation : "university_id"
     ptm_slot {
         UUID teacher_user_id FK
         UUID section_id FK
@@ -417,9 +444,20 @@ erDiagram
         UUID created_by
     }
     academic_year ||--o{ timetable_version : "academic_year_id"
+    university_registration {
+        UUID student_id FK
+        UUID university_id FK
+        VARCHAR registration_no
+        DATE registered_on
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    affiliating_university ||--o{ university_registration : "university_id"
 ```
 
-Cross-domain references: `attendance_correction.evidence_file_id` → `stored_file`, `attendance_device_event.student_id` → `student`, `attendance_device_map.student_id` → `student`, `attendance_event.student_id` → `student`, `attendance_record.student_id` → `student`, `attendance_session.taken_by` → `app_user`, `course_registration.student_id` → `student`, `credit_transfer.student_id` → `student`, `department.campus_id` → `campus`, `diary_ack.student_id` → `student`, `diary_ack.user_id` → `app_user`, `enrollment.student_id` → `student`, `faculty_block.user_id` → `app_user`, `lesson_plan.reviewer_user_id` → `app_user`, `lesson_plan.teacher_user_id` → `app_user`, `ptm_slot.booked_student_id` → `student`, `ptm_slot.teacher_user_id` → `app_user`, `qr_attendance_window.opened_by` → `app_user`, `room.campus_id` → `campus`, `section.campus_id` → `campus`, `section.class_teacher_user_id` → `app_user`, `student_leave_request.evidence_file_id` → `stored_file`, `student_leave_request.student_id` → `student`, `substitution_request.absent_user_id` → `app_user`, `substitution_request.substitute_user_id` → `app_user`, `teaching_assignment.user_id` → `app_user`, `timetable_slot.user_id` → `app_user`
+Cross-domain references: `attendance_correction.evidence_file_id` → `stored_file`, `attendance_device_event.student_id` → `student`, `attendance_device_map.student_id` → `student`, `attendance_event.student_id` → `student`, `attendance_record.student_id` → `student`, `attendance_session.taken_by` → `app_user`, `course_registration.student_id` → `student`, `credit_transfer.student_id` → `student`, `department.campus_id` → `campus`, `diary_ack.student_id` → `student`, `diary_ack.user_id` → `app_user`, `enrollment.student_id` → `student`, `faculty_block.user_id` → `app_user`, `lesson_plan.reviewer_user_id` → `app_user`, `lesson_plan.teacher_user_id` → `app_user`, `ptm_slot.booked_student_id` → `student`, `ptm_slot.teacher_user_id` → `app_user`, `qr_attendance_window.opened_by` → `app_user`, `room.campus_id` → `campus`, `section.campus_id` → `campus`, `section.class_teacher_user_id` → `app_user`, `student_leave_request.evidence_file_id` → `stored_file`, `student_leave_request.student_id` → `student`, `substitution_request.absent_user_id` → `app_user`, `substitution_request.substitute_user_id` → `app_user`, `teaching_assignment.user_id` → `app_user`, `timetable_slot.user_id` → `app_user`, `university_registration.student_id` → `student`
 
 ## admissions
 
@@ -2324,6 +2362,23 @@ erDiagram
         VARCHAR income_account
         BOOLEAN refundable
         BIGINT priority
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    fee_import_batch {
+        VARCHAR number
+        VARCHAR status
+        VARCHAR note
+        JSON rows
+        BIGINT row_count
+        BIGINT student_count
+        BIGINT total_minor
+        VARCHAR file_sha256
+        UUID posted_by
+        DATETIME posted_at
+        BIGINT invoice_count
         UUID id PK
         UUID tenant_id
         DATETIME created_at

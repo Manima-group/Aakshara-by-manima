@@ -429,3 +429,22 @@ class Disbursement(TenantModel):
     verified: Mapped[bool] = mapped_column(Boolean, default=False)
     payment_id: Mapped[uuid.UUID | None]
     __table_args__ = (UniqueConstraint("tenant_id", "reference"),)
+
+
+class FeeImportBatch(TenantModel):
+    """Fee dues imported from a spreadsheet (gap build 2026-12-24). Staged by one person, posted to the ledger by a
+    different person with finance.invoice.approve. Rows are validated at staging and frozen in the batch."""
+
+    __tablename__ = "fee_import_batch"
+    number: Mapped[str] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(20), default="staged")  # staged|posted|cancelled
+    note: Mapped[str | None] = mapped_column(String(500))
+    rows: Mapped[list] = mapped_column(JSON, default=list)
+    row_count: Mapped[int] = mapped_column(default=0)
+    student_count: Mapped[int] = mapped_column(default=0)
+    total_minor: Mapped[int] = mapped_column(default=0)
+    file_sha256: Mapped[str] = mapped_column(String(64))
+    posted_by: Mapped[uuid.UUID | None]
+    posted_at: Mapped[datetime | None]
+    invoice_count: Mapped[int] = mapped_column(default=0)
+    __table_args__ = (UniqueConstraint("tenant_id", "number"),)

@@ -52,6 +52,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "structure": ("read", "administer"),
         "attendance": ("read", "create", "correct", "approve", "self_mark"),
         "lesson_plan": ("read", "create", "approve"),
+        "affiliation": ("read", "administer"),
         "timetable": ("read", "administer", "publish"),
         "rollover": ("read", "administer", "approve"),
         "leave": ("read", "create", "approve"),
@@ -278,6 +279,7 @@ TENANT_ROLES["campus_admin"] += ["academics.lesson_plan.read"]
 TENANT_ROLES["student"] += ["academics.attendance.self_mark", "students.checkup.read"]
 TENANT_ROLES["guardian"] += ["students.checkup.read"]
 TENANT_ROLES["gate_security"] += ["campus.postal.read", "campus.postal.operate"]
+TENANT_ROLES["exam_controller"] += ["academics.affiliation.read"]
 for _r in TENANT_ROLES:
     if _r not in ("auditor",):
         TENANT_ROLES[_r] = [*TENANT_ROLES[_r], "connect.kb.read"]
