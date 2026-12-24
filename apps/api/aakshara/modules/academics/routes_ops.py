@@ -663,12 +663,22 @@ def _my_sections(ctx: Ctx) -> list[dict]:
     subj: dict[uuid.UUID, list[dict]] = {}
     for sid, sub in tas:
         subj.setdefault(sid, []).append({"id": str(sub.id), "name": sub.name, "code": sub.code})
+    every_subject = None
     out = []
     for s in rows:
         if not (wide or s.class_teacher_user_id == p.user_id or s.id in subj):
             continue
+        mine = subj.get(s.id, [])
+        if not mine:  # class teacher or staff-wide role with no subject assignment here: offer the school's subjects
+            if every_subject is None:
+                every_subject = [{"id": str(x.id), "name": x.name, "code": x.code}
+                                 for x in ctx.db.scalars(select(Subject).order_by(Subject.code).limit(60))]
+            mine = every_subject
+        y = years[s.academic_year_id]
         out.append({"id": str(s.id), "name": s.name, "class_teacher": s.class_teacher_user_id == p.user_id,
-                    "subjects": sorted(subj.get(s.id, []), key=lambda x: x["code"])})
+                    "year": y.code, "year_status": y.status, "subjects": sorted(mine, key=lambda x: x["code"])})
+    # this year's classes first, then next year's draft classes
+    out.sort(key=lambda x: (x["year_status"] != "active", x["name"]))
     return out
 
 

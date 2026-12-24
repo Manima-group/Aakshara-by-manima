@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { PortalForms } from "@/components/app/FormFill";
+import { KbReader } from "@/components/app/KbReader";
+import { CheckInTab, HealthTab } from "./ParentExtras";
 import { Field, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
@@ -24,8 +26,11 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
     ...(on("academics.diary") && can("academics.diary.read") ? [{ id: "diary", label: "Homework & notes" }] : []),
     ...(on("academics.leave") && can("academics.leave.read") ? [{ id: "leave", label: "Leave" }] : []),
     ...(!isStudent && on("academics.ptm") && can("academics.ptm.read") ? [{ id: "ptm", label: "Meet the teacher" }] : []),
+    ...(isStudent && on("academics.attendance") && can("academics.attendance.self_mark") ? [{ id: "checkin", label: "Class check-in" }] : []),
     ...(on("studio.forms") && can("studio.form.respond") ? [{ id: "forms", label: "Surveys" }] : []),
+    ...(on("student.health") && can("students.checkup.read") ? [{ id: "health", label: "Health checkups" }] : []),
     { id: "messages", label: "Messages" },
+    ...(on("connect.kb") && can("connect.kb.read") ? [{ id: "help", label: "Help" }] : []),
   ];
   const [tab, setTab] = useState(tabs[0]?.id ?? "messages");
   return (
@@ -39,6 +44,9 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
         {tab === "leave" && <LeaveTab id={studentId} canRequest={can("academics.leave.create")} />}
         {tab === "ptm" && <PtmTab studentId={studentId} />}
         {tab === "forms" && <PortalForms />}
+        {tab === "checkin" && <CheckInTab />}
+        {tab === "health" && <HealthTab studentId={studentId} />}
+        {tab === "help" && <KbReader />}
         {tab === "messages" && <Messages />}
       </div>
     </section>

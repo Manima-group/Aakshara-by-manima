@@ -21,3 +21,8 @@ export function formatDate(iso?: string | null): string {
 export function humanize(s: string): string {
   return s.replace(/[_.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+/** Class name for pickers: next year's draft classes carry their year so they are not confused with this year's. */
+export function sectionLabel(s: { name: string; year?: string; year_status?: string }): string {
+  return s.year_status && s.year_status !== "active" ? `${s.name} (${s.year}, ${s.year_status === "draft" ? "next year" : s.year_status})` : s.name;
+}

@@ -5,9 +5,10 @@ import { ModuleGate } from "@/components/app/ModuleGate";
 import { Field, PageHead } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
+import { sectionLabel } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
-type Sec = { id: string; name: string; class_teacher: boolean; subjects: { id: string; name: string; code: string }[] };
+type Sec = { id: string; name: string; year?: string; year_status?: string; class_teacher: boolean; subjects: { id: string; name: string; code: string }[] };
 type Entry = { id: string; section_id: string; section: string | null; kind: string; title: string; body: string; due_date: string | null; requires_ack: boolean; created_at: string };
 type Acks = { acknowledged: number; pending: string[] };
 
@@ -32,7 +33,7 @@ function Homework() {
           <div className="filter-bar">
             <label htmlFor="hw-sec">Class</label>
             <select id="hw-sec" className="select" value={sel.id} onChange={(e) => setSection(e.target.value)}>
-              {secs.data.map((s) => <option key={s.id} value={s.id}>{s.name}{s.class_teacher ? " (class teacher)" : ""}</option>)}
+              {secs.data.map((s) => <option key={s.id} value={s.id}>{sectionLabel(s)}{s.class_teacher ? " (class teacher)" : ""}</option>)}
             </select>
           </div>
           <Post key={sel.id} sec={sel} />

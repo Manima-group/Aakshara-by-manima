@@ -10,7 +10,9 @@ web,/app/entitlements,Modules & features,Settings,core.tenancy,tenancy.entitleme
 web,/app/branding,Branding,Settings,documents.whitelabel,tenancy.branding.update,,both,dedicated
 web,/app/admissions,Admissions pipeline,Admissions,admissions.crm,admissions.lead.read;admissions.application.read,/admissions/applications,both,generic workspace
 web,/app/attendance,Attendance,Academics,academics.attendance,academics.attendance.read,/academics/attendance/sessions,both,generic workspace
+web,/app/class-check-in,Class check-in (QR),Academics,academics.attendance,academics.attendance.create,,both,dedicated
 web,/app/timetable,Timetable,Academics,academics.timetable,academics.timetable.read,/academics/timetable/mine,both,generic workspace
+web,/app/lesson-plans,Lesson plans,Academics,academics.lesson_plan,academics.lesson_plan.read,,both,dedicated
 web,/app/rollover,Year rollover,Academics,academics.rollover,academics.rollover.read,,both,generic workspace
 web,/app/exams,Examinations,Exams,academics.exams,exams.exam.read;exams.marks.read;exams.result.read,/exams/sessions,both,generic workspace
 web,/app/homework,Homework & diary,Academics,academics.diary,academics.diary.create,,both,dedicated
@@ -31,11 +33,14 @@ web,/app/my-hr,My leave & payslips,People,people.hr,people.self.read,,both,dedic
 web,/app/payroll,Payroll,People,people.payroll,people.payroll.read,/people/payroll-runs,both,generic workspace
 web,/app/transport,Transport,Campus,campus.transport,campus.transport.read,/campus/transport/routes,both,generic workspace
 web,/app/gate,Gate & visitors,Campus,campus.gate,campus.gate.read,/campus/gate/log,both,generic workspace
+web,/app/post-register,Post register,Campus,campus.postal,campus.postal.read,,both,dedicated
 web,/app/library,Library,Campus,campus.library,campus.library.read,/campus/library/books,both,generic workspace
 web,/app/hostel,Hostel,Campus,campus.hostel,campus.hostel.read,/campus/hostel/occupancy,both,generic workspace
 web,/app/clinic,Clinic,Campus,student.health;student.counselling,students.health.read;students.counselling.read,,both,generic workspace
+web,/app/checkups,Health checkups,Campus,student.health,students.health.read,,both,dedicated
 web,/app/canteen,Canteen counter,Campus,campus.canteen,campus.canteen.read,,both,dedicated
 web,/app/inventory,Inventory & procurement,Campus,campus.inventory,campus.inventory.read,/campus/inventory/items,both,generic workspace
+web,/app/assets,Asset register,Campus,campus.inventory,campus.inventory.read,,both,dedicated
 web,/app/facilities,Facilities & maintenance,Campus,campus.facilities;campus.maintenance,campus.facility.read;campus.maintenance.read,/campus/facilities/resources,both,generic workspace
 web,/app/events,Events & sports,Campus,campus.events;campus.sports,campus.event.read,/campus/events,both,generic workspace
 web,/app/placements,Placements,Career,career.placements,career.placement.read,/career/drives,college,generic workspace
@@ -45,6 +50,7 @@ web,/app/reports,Reports,Studios,studio.reports,studio.report.read,/reports/defi
 web,/app/migration,Migration Centre,Migration,migration.core,migration.project.read,/migration/projects,both,generic workspace
 web,/app/connect,Notices & messages,Connect,connect.email;connect.sms;connect.whatsapp;connect.helpdesk,connect.notice.read;connect.message.read,/connect/notices,both,generic workspace
 web,/app/helpdesk,Helpdesk,Connect,connect.helpdesk,connect.ticket.read,/connect/tickets,both,generic workspace
+web,/app/help,Help and how-to,Connect,connect.kb,connect.kb.read,,both,dedicated
 web,/app/kokila,Kokila assistant,Connect,ai.kokila,ai.assistant.use,/ai/kokila/calls,both,generic workspace
 web,/,,Public,,,,both,dedicated page
 web,/activate,,Public,,,,both,dedicated page
