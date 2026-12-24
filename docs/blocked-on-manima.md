@@ -29,3 +29,4 @@ decision. Live access stays disabled until each item is cleared. Nothing here wa
 | C8 | Mobile release | Expo app in `apps/mobile`; no device or store builds yet | Apple/Google developer accounts, signing keys, push provider |
 | C9 | Staging load test | p95 target not met on the shared 4-vCPU sandbox (see `docs/evidence/LOAD-SUMMARY.md`) | Staging-sized environment to rerun V4-35 |
 | C10 | pillow CVE-2026-137940 (K14) | Ignored only for this ID in CI | Upstream fix release |
+| C11 | CCTV live viewing | Camera register, checks and approved footage requests built; no video in the app (D-CCTV-01) | Recorder/VMS provider API, credentials and a privacy review before any live or recorded view is shown |

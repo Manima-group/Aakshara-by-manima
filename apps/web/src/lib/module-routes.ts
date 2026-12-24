@@ -81,6 +81,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
     endpoint: "/campus/transport/routes", columns: [c("code", "Route"), c("name", "Name"), c("capacity", "Capacity"), c("status", "Status", "status")] },
   { slug: "gate", label: "Gate & visitors", group: "Campus", features: ["campus.gate"], permissions: ["campus.gate.read"], workspace: true,
     endpoint: "/campus/gate/log", columns: [c("subject", "Who"), c("kind", "Event"), c("outcome", "Outcome", "status"), c("at", "When", "date")] },
+  { slug: "cctv", label: "CCTV", group: "Campus", features: ["campus.cctv"], permissions: ["campus.cctv.read"] },
   { slug: "post-register", label: "Post register", group: "Campus", features: ["campus.postal"], permissions: ["campus.postal.read"] },
   { slug: "library", label: "Library", group: "Campus", features: ["campus.library"], permissions: ["campus.library.read"], workspace: true,
     endpoint: "/campus/library/books", columns: [c("title", "Title"), c("isbn", "ISBN"), c("copies", "Copies")] },

@@ -1305,6 +1305,83 @@
         "title": "BrandingIn",
         "type": "object"
       },
+      "CameraIn": {
+        "properties": {
+          "area": {
+            "pattern": "^(gate|corridor|classroom|playground|parking|office|lab|hostel|other)$",
+            "title": "Area",
+            "type": "string"
+          },
+          "campus_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campus Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "maximum": 256.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "code": {
+            "pattern": "^[A-Za-z0-9/_-]{2,30}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Location",
+            "type": "string"
+          },
+          "recorder": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorder"
+          },
+          "retention_days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "status": {
+            "default": "working",
+            "pattern": "^(working|faulty|offline|removed)$",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "location",
+          "area"
+        ],
+        "title": "CameraIn",
+        "type": "object"
+      },
       "CampusIn": {
         "properties": {
           "address": {
@@ -1471,6 +1548,32 @@
           "outcome"
         ],
         "title": "ChargebackResolveIn",
+        "type": "object"
+      },
+      "CheckIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "pattern": "^(working|faulty|offline)$",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "CheckIn",
         "type": "object"
       },
       "CheckInIn": {
@@ -6627,6 +6730,50 @@
         "title": "ReportSpecIn",
         "type": "object"
       },
+      "RequestIn": {
+        "properties": {
+          "camera_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Camera Ids",
+            "type": "array"
+          },
+          "from_at": {
+            "format": "date-time",
+            "title": "From At",
+            "type": "string"
+          },
+          "purpose": {
+            "pattern": "^(incident|safety|lost_property|complaint|police)$",
+            "title": "Purpose",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Reason",
+            "type": "string"
+          },
+          "to_at": {
+            "format": "date-time",
+            "title": "To At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "camera_ids",
+          "from_at",
+          "to_at",
+          "purpose",
+          "reason"
+        ],
+        "title": "RequestIn",
+        "type": "object"
+      },
       "ResearchIn": {
         "properties": {
           "ethics_required": {
@@ -9753,6 +9900,41 @@
           "party"
         ],
         "title": "PostIn",
+        "type": "object"
+      },
+      "aakshara__modules__campus__routes_cctv__CloseIn": {
+        "properties": {
+          "outcome": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "CloseIn",
+        "type": "object"
+      },
+      "aakshara__modules__campus__routes_cctv__DecideIn": {
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "note": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approve",
+          "note"
+        ],
+        "title": "DecideIn",
         "type": "object"
       },
       "aakshara__modules__campus__routes_facilities__BookingIn": {
@@ -17993,6 +18175,389 @@
         "summary": "Cancel Order",
         "tags": [
           "campus-stores"
+        ]
+      }
+    },
+    "/api/v1/campus/cctv/cameras": {
+      "get": {
+        "operationId": "cameras_api_v1_campus_cctv_cameras_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cameras",
+        "tags": [
+          "campus-cctv"
+        ]
+      },
+      "post": {
+        "operationId": "add_camera_api_v1_campus_cctv_cameras_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Camera",
+        "tags": [
+          "campus-cctv"
+        ]
+      }
+    },
+    "/api/v1/campus/cctv/cameras/{camera_id}": {
+      "put": {
+        "operationId": "update_camera_api_v1_campus_cctv_cameras__camera_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "camera_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Camera Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Camera",
+        "tags": [
+          "campus-cctv"
+        ]
+      }
+    },
+    "/api/v1/campus/cctv/cameras/{camera_id}/checks": {
+      "get": {
+        "operationId": "camera_checks_api_v1_campus_cctv_cameras__camera_id__checks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "camera_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Camera Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Camera Checks",
+        "tags": [
+          "campus-cctv"
+        ]
+      },
+      "post": {
+        "operationId": "check_camera_api_v1_campus_cctv_cameras__camera_id__checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "camera_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Camera Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Camera",
+        "tags": [
+          "campus-cctv"
+        ]
+      }
+    },
+    "/api/v1/campus/cctv/footage-requests": {
+      "get": {
+        "operationId": "footage_requests_api_v1_campus_cctv_footage_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Footage Requests",
+        "tags": [
+          "campus-cctv"
+        ]
+      },
+      "post": {
+        "operationId": "request_footage_api_v1_campus_cctv_footage_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Footage",
+        "tags": [
+          "campus-cctv"
+        ]
+      }
+    },
+    "/api/v1/campus/cctv/footage-requests/{request_id}/close": {
+      "post": {
+        "operationId": "close_api_v1_campus_cctv_footage_requests__request_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_cctv__CloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close",
+        "tags": [
+          "campus-cctv"
+        ]
+      }
+    },
+    "/api/v1/campus/cctv/footage-requests/{request_id}/decide": {
+      "post": {
+        "operationId": "decide_api_v1_campus_cctv_footage_requests__request_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_cctv__DecideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide",
+        "tags": [
+          "campus-cctv"
         ]
       }
     },

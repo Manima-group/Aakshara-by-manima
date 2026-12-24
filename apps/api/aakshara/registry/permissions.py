@@ -121,6 +121,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "lost_found": ("read", "create", "administer"),
         "postal": ("read", "operate"),
         "lab": ("read", "operate", "administer"),
+        "cctv": ("read", "operate", "administer", "approve"),
     },
     "career": {
         "placement": ("read", "administer", "apply"),
@@ -292,6 +293,8 @@ TENANT_ROLES["faculty"] += ["campus.lab.read", "campus.lab.operate", "exams.eval
 TENANT_ROLES["hod"] += ["campus.lab.read", "exams.evaluation.evaluate", "connect.birthday.read", "connect.birthday.send"]
 TENANT_ROLES["store_manager"] += ["campus.lab.*"]
 TENANT_ROLES["hr"] += ["connect.birthday.read", "connect.birthday.send"]
+TENANT_ROLES["gate_security"] += ["campus.cctv.read", "campus.cctv.operate"]
+TENANT_ROLES["principal"] += ["campus.cctv.approve"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:

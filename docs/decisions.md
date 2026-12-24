@@ -103,3 +103,10 @@ guardians, or the staff member), sent through Connect so preferences and migrati
 once per sender per person per year. 29 February birthdays show on 28 February in other years. Staff date of birth
 is a new optional field on the employee record and in the staff CSV import. Automatic or SMS/WhatsApp wishes are not
 built; they would need Manima's approval for external messaging.
+
+## D-CCTV-01 CCTV register without video (2026-12-24)
+Feature `campus.cctv`. The app keeps the camera register, append-only daily checks (gate/security staff) and footage
+requests (reason, at most 24 hours, inside the camera's retention period). A different person with
+`campus.cctv.approve` (principal, owner, campus admin) must approve before footage is viewed on the institution's own
+recorder, and the outcome is recorded. No stream URL, recorder password or video is stored or shown. A live viewing
+integration needs a provider, credentials and Manima approval.

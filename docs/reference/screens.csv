@@ -35,6 +35,7 @@ web,/app/my-hr,My leave & payslips,People,people.hr,people.self.read,,both,dedic
 web,/app/payroll,Payroll,People,people.payroll,people.payroll.read,/people/payroll-runs,both,generic workspace
 web,/app/transport,Transport,Campus,campus.transport,campus.transport.read,/campus/transport/routes,both,generic workspace
 web,/app/gate,Gate & visitors,Campus,campus.gate,campus.gate.read,/campus/gate/log,both,generic workspace
+web,/app/cctv,CCTV,Campus,campus.cctv,campus.cctv.read,,both,dedicated
 web,/app/post-register,Post register,Campus,campus.postal,campus.postal.read,,both,dedicated
 web,/app/library,Library,Campus,campus.library,campus.library.read,/campus/library/books,both,generic workspace
 web,/app/hostel,Hostel,Campus,campus.hostel,campus.hostel.read,/campus/hostel/occupancy,both,generic workspace

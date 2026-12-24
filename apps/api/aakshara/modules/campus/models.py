@@ -644,3 +644,47 @@ class LabBooking(TenantModel):
     purpose: Mapped[str] = mapped_column(String(300))
     status: Mapped[str] = mapped_column(String(20), default="booked")  # booked|cancelled|done
     cancel_reason: Mapped[str | None] = mapped_column(String(300))
+
+
+# ---------------- CCTV camera register (gap build 2026-12-24; no live video in the app) ----------------
+
+
+class Camera(TenantModel):
+    """A CCTV camera on the register. Video stays on the institution's recorder; the app holds no stream URL."""
+
+    __tablename__ = "cctv_camera"
+    code: Mapped[str] = mapped_column(String(30))
+    location: Mapped[str] = mapped_column(String(200))
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    area: Mapped[str] = mapped_column(String(20))  # gate|corridor|classroom|playground|parking|office|lab|hostel|other
+    recorder: Mapped[str | None] = mapped_column(String(120))
+    channel: Mapped[int | None]
+    retention_days: Mapped[int] = mapped_column(default=30)
+    status: Mapped[str] = mapped_column(String(20), default="working")  # working|faulty|offline|removed
+    last_checked_at: Mapped[datetime | None]
+    __table_args__ = (UniqueConstraint("tenant_id", "code"),)
+
+
+class CameraCheck(TenantModel):
+    """Append-only daily checks of whether a camera is recording."""
+
+    __tablename__ = "cctv_check"
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cctv_camera.id"), index=True)
+    status: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str | None] = mapped_column(String(500))
+
+
+class FootageRequest(TenantModel):
+    """A request to view or copy recorded footage. Needs a reason and a different person's approval."""
+
+    __tablename__ = "cctv_footage_request"
+    camera_ids: Mapped[list] = mapped_column(JSON)
+    from_at: Mapped[datetime]
+    to_at: Mapped[datetime]
+    purpose: Mapped[str] = mapped_column(String(20))  # incident|safety|lost_property|complaint|police
+    reason: Mapped[str] = mapped_column(String(1000))
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|approved|rejected|closed
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))
+    outcome: Mapped[str | None] = mapped_column(String(500))

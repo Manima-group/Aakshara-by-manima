@@ -120,6 +120,7 @@ FEATURES: list[Feature] = [
     F("campus.lost_found", "Lost and found", "campus", depends=("core.tenancy",)),
     F("campus.postal", "Post and courier register", "campus", depends=("core.tenancy",)),
     F("campus.labs", "Science and computer labs", "campus", depends=("core.tenancy",)),
+    F("campus.cctv", "CCTV camera register and footage requests", "campus", depends=("core.tenancy",)),
     F("student.health", "Clinic and health records", "students", depends=("student.master",)),
     F("student.counselling", "Counselling", "students", depends=("student.master",)),
     F("student.support", "Student support services", "students", depends=("student.master",)),
