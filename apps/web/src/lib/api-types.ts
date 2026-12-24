@@ -290,6 +290,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academics/diary/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diary Sections
+         * @description Sections the caller may post homework to (taught or class-teacher sections; every allowed section for staff-wide
+         *     roles), each with the subjects the caller teaches there. Only years that still accept entries.
+         */
+        get: operations["diary_sections_api_v1_academics_diary_sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academics/diary/{entry_id}/ack": {
         parameters: {
             query?: never;
@@ -6423,7 +6444,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Questions
+         * @description Question bank for the quiz builder: the latest version of each question key (teachers only; includes the key).
+         */
+        get: operations["list_questions_api_v1_lms_courses__course_id__questions_get"];
         put?: never;
         /** Add Question */
         post: operations["add_question_api_v1_lms_courses__course_id__questions_post"];
@@ -14464,6 +14489,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    diary_sections_api_v1_academics_diary_sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -27000,6 +27045,37 @@ export interface operations {
                 "application/json": components["schemas"]["ProgressIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_questions_api_v1_lms_courses__course_id__questions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

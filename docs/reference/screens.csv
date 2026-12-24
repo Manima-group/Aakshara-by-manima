@@ -12,6 +12,7 @@ web,/app/attendance,Attendance,Academics,academics.attendance,academics.attendan
 web,/app/timetable,Timetable,Academics,academics.timetable,academics.timetable.read,/academics/timetable/mine,both,generic workspace
 web,/app/rollover,Year rollover,Academics,academics.rollover,academics.rollover.read,,both,generic workspace
 web,/app/exams,Examinations,Exams,academics.exams,exams.exam.read;exams.marks.read;exams.result.read,/exams/sessions,both,generic workspace
+web,/app/homework,Homework & diary,Academics,academics.diary,academics.diary.create,,both,dedicated
 web,/app/lms,Aakshara Learn,Learning,lms.core,lms.course.read,/lms/courses,both,generic workspace
 web,/app/fees,Fees & invoices,Finance,finance.fees,finance.invoice.read,/finance/invoices,both,generic workspace
 web,/app/cashier,Cashier counter,Finance,finance.offline,finance.cashier.operate,/finance/shifts,both,generic workspace
@@ -55,6 +56,8 @@ web,/kalashala,,Public,,,,both,dedicated page
 web,/login,,Public,,,,both,dedicated page
 web,/offline,,Public,,,,both,dedicated page
 web,/parent,,Parent,,,,both,dedicated page
+web,/parent/learn,,Parent,,,,both,dedicated page
+web,/parent/learn/[id],,Parent,,,,both,dedicated page
 web,/parent/placements,,Parent,,,,both,dedicated page
 web,/pathashala,,Public,,,,both,dedicated page
 web,/platform,,Control Centre,,,,both,dedicated page

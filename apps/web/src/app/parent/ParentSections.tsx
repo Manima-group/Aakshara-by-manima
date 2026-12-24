@@ -11,7 +11,7 @@ type Att = { percentage: number | null; days: number; absences: string[]; record
 type Res = { session_id: string; session: string; pct: string | null; sgpa: string | null; rank: number | null; passed: boolean; backlogs: string[]; subjects: Record<string, { grade?: string; total?: number; max?: number; status?: string; credits?: number }> };
 type Leave = { id: string; student_id: string; from_date: string; to_date: string; days: number; status: string; reason?: string };
 type Msg = { id: string; event: string; text: string | null; created_at: string };
-type Diary = { id: string; kind: string; title: string; body: string | null; due_date: string | null };
+type Diary = { id: string; kind: string; title: string; body: string | null; due_date: string | null; requires_ack: boolean; acknowledged: boolean };
 
 const d = (iso: string) => formatDate(`${iso}T00:00:00`);
 
@@ -32,7 +32,7 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} style={{ paddingTop: 12 }}>
         {tab === "attendance" && <Attendance id={studentId} />}
         {tab === "results" && <Results id={studentId} />}
-        {tab === "diary" && <DiaryTab />}
+        {tab === "diary" && <DiaryTab studentId={studentId} />}
         {tab === "leave" && <LeaveTab id={studentId} canRequest={can("academics.leave.create")} />}
         {tab === "messages" && <Messages />}
       </div>
@@ -86,17 +86,26 @@ function Results({ id }: { id: string }) {
   );
 }
 
-function DiaryTab() {
+function DiaryTab({ studentId }: { studentId: string }) {
   const r = useApi<Diary[]>("/academics/diary");
+  const [err, setErr] = useState<unknown>(null);
+  async function ack(id: string) {
+    setErr(null);
+    try { await api(`/academics/diary/${id}/ack`, { body: { student_id: studentId } }); r.reload(); } catch (x) { setErr(x); }
+  }
   if (r.loading) return <LoadingState />;
   if (r.error) return <ApiErrorView error={r.error} onRetry={r.reload} />;
   if (!r.data?.length) return <EmptyState title="Nothing from teachers yet" />;
   return (
-    <ul className="card-list">
-      {r.data.map((e) => (
-        <li key={e.id} className="card"><strong>{e.title}</strong> <span className="badge badge-info">{humanize(e.kind)}</span>{e.due_date && <span className="meta"> · due {d(e.due_date)}</span>}{e.body && <p>{e.body}</p>}</li>
-      ))}
-    </ul>
+    <>
+      {err ? <ApiErrorView error={err} /> : null}
+      <ul className="card-list">
+        {r.data.map((e) => (
+          <li key={e.id} className="card"><strong>{e.title}</strong> <span className="badge badge-info">{humanize(e.kind)}</span>{e.due_date && <span className="meta"> · due {d(e.due_date)}</span>}{e.body && <p>{e.body}</p>}
+            {e.requires_ack && (e.acknowledged ? <p className="meta">You acknowledged this.</p> : <button type="button" className="btn btn-primary btn-sm" onClick={() => ack(e.id)}>I have read this</button>)}</li>
+        ))}
+      </ul>
+    </>
   );
 }
 

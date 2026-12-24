@@ -676,6 +676,19 @@ def add_question(course_id: uuid.UUID, body: QuestionIn, ctx: Ctx = access("lms.
     return {"id": str(q.id), "version_no": n}
 
 
+@router.get("/courses/{course_id}/questions")
+def list_questions(course_id: uuid.UUID, ctx: Ctx = access("lms.quiz", "lms.quiz.create")):
+    """Question bank for the quiz builder: the latest version of each question key (teachers only; includes the key)."""
+    c = svc.get_course(ctx, course_id)
+    svc.require_teacher(ctx, c)
+    latest: dict[str, LmsQuestion] = {}
+    for q in ctx.db.scalars(select(LmsQuestion).where(LmsQuestion.course_id == c.id).order_by(LmsQuestion.version_no)):
+        latest[q.question_key] = q
+    return [{"id": str(q.id), "question_key": q.question_key, "version_no": q.version_no, "kind": q.kind, "prompt": q.prompt,
+             "options": q.options, "answer": q.answer, "marks": q.marks, "difficulty": q.difficulty}
+            for q in sorted(latest.values(), key=lambda x: x.question_key)]
+
+
 class QuizIn(BaseModel):
     title: str = Field(min_length=2, max_length=200)
     question_keys: list[str] = Field(min_length=1, max_length=200)
@@ -717,9 +730,19 @@ def _quiz(ctx: Ctx, qid: uuid.UUID) -> tuple[LmsQuiz, LmsCourse]:
 @router.get("/courses/{course_id}/quizzes")
 def list_quizzes(course_id: uuid.UUID, ctx: Ctx = access("lms.quiz", "lms.quiz.read")):
     c = svc.get_course(ctx, course_id)
+    quizzes = list(ctx.db.scalars(select(LmsQuiz).where(LmsQuiz.course_id == c.id).order_by(LmsQuiz.created_at)))
+    mine: dict[uuid.UUID, list[dict]] = {}
+    if "student" in ctx.principal.roles:
+        st = ctx.db.scalar(select(Student).where(Student.user_id == ctx.user_id))
+        if st is not None and quizzes:
+            for at in ctx.db.scalars(select(LmsAttempt).where(LmsAttempt.student_id == st.id,
+                                                              LmsAttempt.quiz_id.in_([z.id for z in quizzes]))
+                                     .order_by(LmsAttempt.attempt_no)):
+                mine.setdefault(at.quiz_id, []).append({"id": str(at.id), "attempt_no": at.attempt_no, "status": at.status})
     return [{"id": str(z.id), "title": z.title, "time_limit_s": z.time_limit_s, "attempts_allowed": z.attempts_allowed,
-             "questions": len(z.question_ids), "closes_at": z.closes_at.isoformat() if z.closes_at else None}
-            for z in ctx.db.scalars(select(LmsQuiz).where(LmsQuiz.course_id == c.id))]
+             "questions": len(z.question_ids), "opens_at": z.opens_at.isoformat() if z.opens_at else None,
+             "closes_at": z.closes_at.isoformat() if z.closes_at else None, "my_attempts": mine.get(z.id, [])}
+            for z in quizzes]
 
 
 def _questions(ctx: Ctx, ids: list[str]) -> dict[str, LmsQuestion]:
@@ -861,9 +884,14 @@ def quiz_attempts(quiz_id: uuid.UUID, ctx: Ctx = access("lms.quiz", "lms.quiz.gr
     z, c = _quiz(ctx, quiz_id)
     svc.require_teacher(ctx, c)
     out = []
-    for at in ctx.db.scalars(select(LmsAttempt).where(LmsAttempt.quiz_id == z.id)):
+    attempts = list(ctx.db.scalars(select(LmsAttempt).where(LmsAttempt.quiz_id == z.id).order_by(LmsAttempt.created_at)))
+    sts = {st.id: st for st in ctx.db.scalars(select(Student).where(Student.id.in_({a.student_id for a in attempts})))}
+    for at in attempts:
         ans = ctx.db.scalar(select(LmsAttemptAnswer).where(LmsAttemptAnswer.attempt_id == at.id))
-        out.append({"id": str(at.id), "student_id": str(at.student_id), "status": at.status, "auto_score": at.auto_score,
+        st = sts.get(at.student_id)
+        out.append({"id": str(at.id), "student_id": str(at.student_id), "student": st.full_name if st else None,
+                    "admission_no": st.admission_no if st else None, "attempt_no": at.attempt_no,
+                    "status": at.status, "auto_score": at.auto_score,
                     "manual_score": at.manual_score, "max_score": at.max_score, "answers": ans.answers if ans else None})
     return out
 
@@ -925,6 +953,17 @@ def _weighted(c: LmsCourse, grades: list[LmsGrade]) -> int | None:
     return total // wsum
 
 
+def _item_titles(ctx: Ctx, c: LmsCourse) -> dict:
+    """Gradebook item titles: assignment grades key on the assignment, quiz grades on the attempt (titled by its quiz)."""
+    titles = {a.id: a.title for a in ctx.db.scalars(select(LmsAssignment).where(LmsAssignment.course_id == c.id))}
+    quizzes = {z.id: z.title for z in ctx.db.scalars(select(LmsQuiz).where(LmsQuiz.course_id == c.id))}
+    if quizzes:
+        for aid, qid, no in ctx.db.execute(select(LmsAttempt.id, LmsAttempt.quiz_id, LmsAttempt.attempt_no)
+                                           .where(LmsAttempt.quiz_id.in_(list(quizzes)))):
+            titles[aid] = f"{quizzes[qid]} (try {no})" if no > 1 else quizzes[qid]
+    return titles
+
+
 @router.get("/courses/{course_id}/gradebook")
 def gradebook(course_id: uuid.UUID, ctx: Ctx = access(CORE, "lms.gradebook.read")):
     c = svc.get_course(ctx, course_id)
@@ -932,8 +971,7 @@ def gradebook(course_id: uuid.UUID, ctx: Ctx = access(CORE, "lms.gradebook.read"
     rows: dict[uuid.UUID, list[LmsGrade]] = {}
     for g in ctx.db.scalars(select(LmsGrade).where(LmsGrade.course_id == c.id)):
         rows.setdefault(g.student_id, []).append(g)
-    titles = {a.id: a.title for a in ctx.db.scalars(select(LmsAssignment).where(LmsAssignment.course_id == c.id))}
-    titles.update({z.id: z.title for z in ctx.db.scalars(select(LmsQuiz).where(LmsQuiz.course_id == c.id))})
+    titles = _item_titles(ctx, c)
     sts = {st.id: st for st in ctx.db.scalars(select(Student).where(Student.id.in_(list(rows))))} if rows else {}
     out = [{"student_id": str(sid), "name": sts[sid].full_name if sid in sts else None,
             "admission_no": sts[sid].admission_no if sid in sts else None,
@@ -961,8 +999,9 @@ def my_grades(course_id: uuid.UUID, ctx: Ctx = access(CORE, "lms.gradebook.read"
     st = svc.learner(ctx)
     gs = list(ctx.db.scalars(select(LmsGrade).where(LmsGrade.course_id == c.id, LmsGrade.student_id == st.id,
                                                     LmsGrade.published.is_(True))))
-    return {"items": [{"item_type": g.item_type, "item_id": str(g.item_id), "score": g.score, "max_score": g.max_score}
-                      for g in gs], "weighted_pct_x100": _weighted(c, gs)}
+    titles = _item_titles(ctx, c)
+    return {"items": [{"item_type": g.item_type, "item_id": str(g.item_id), "title": titles.get(g.item_id), "score": g.score,
+                       "max_score": g.max_score} for g in gs], "weighted_pct_x100": _weighted(c, gs)}
 
 
 @router.post("/courses/{course_id}/grade-sync")

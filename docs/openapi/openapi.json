@@ -11368,6 +11368,26 @@
         ]
       }
     },
+    "/api/v1/academics/diary/sections": {
+      "get": {
+        "description": "Sections the caller may post homework to (taught or class-teacher sections; every allowed section for staff-wide\nroles), each with the subjects the caller teaches there. Only years that still accept entries.",
+        "operationId": "diary_sections_api_v1_academics_diary_sections_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Diary Sections",
+        "tags": [
+          "academic-ops"
+        ]
+      }
+    },
     "/api/v1/academics/diary/{entry_id}/ack": {
       "post": {
         "operationId": "ack_diary_api_v1_academics_diary__entry_id__ack_post",
@@ -27768,6 +27788,46 @@
       }
     },
     "/api/v1/lms/courses/{course_id}/questions": {
+      "get": {
+        "description": "Question bank for the quiz builder: the latest version of each question key (teachers only; includes the key).",
+        "operationId": "list_questions_api_v1_lms_courses__course_id__questions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Course Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Questions",
+        "tags": [
+          "lms"
+        ]
+      },
       "post": {
         "operationId": "add_question_api_v1_lms_courses__course_id__questions_post",
         "parameters": [

@@ -634,6 +634,29 @@ def _visible_sections(ctx: Ctx) -> list[uuid.UUID]:
                                                                    Enrollment.student_id.in_(student_scope(ctx)))))
 
 
+@router.get("/diary/sections")
+def diary_sections(ctx: Ctx = access(FD, "academics.diary.create")):
+    """Sections the caller may post homework to (taught or class-teacher sections; every allowed section for staff-wide
+    roles), each with the subjects the caller teaches there. Only years that still accept entries."""
+    p = ctx.principal
+    wide = bool(set(p.roles) & STAFF_WIDE_ROLES)
+    years = {y.id: y for y in ctx.db.scalars(select(AcademicYear).where(AcademicYear.status.in_(("draft", "active", "closing"))))}
+    q = select(Section).where(Section.academic_year_id.in_(list(years)))
+    rows = [s for s in ctx.db.scalars(q.order_by(Section.name)) if campus_allowed(ctx, s.campus_id)]
+    tas = ctx.db.execute(select(TeachingAssignment.section_id, Subject).join(Subject, Subject.id == TeachingAssignment.subject_id)
+                         .where(TeachingAssignment.user_id == p.user_id)).all()
+    subj: dict[uuid.UUID, list[dict]] = {}
+    for sid, sub in tas:
+        subj.setdefault(sid, []).append({"id": str(sub.id), "name": sub.name, "code": sub.code})
+    out = []
+    for s in rows:
+        if not (wide or s.class_teacher_user_id == p.user_id or s.id in subj):
+            continue
+        out.append({"id": str(s.id), "name": s.name, "class_teacher": s.class_teacher_user_id == p.user_id,
+                    "subjects": sorted(subj.get(s.id, []), key=lambda x: x["code"])})
+    return out
+
+
 @router.post("/diary", status_code=201)
 def create_diary(body: DiaryIn, ctx: Ctx = access(FD, "academics.diary.create")):
     sec = _section(ctx, body.section_id)
@@ -657,10 +680,13 @@ def list_diary(section_id: uuid.UUID | None = None, ctx: Ctx = access(FD, "acade
     if section_id:
         q = q.where(DiaryEntry.section_id == section_id)
     acked = set(ctx.db.scalars(select(DiaryAck.entry_id).where(DiaryAck.user_id == ctx.user_id)))
-    return [{"id": str(e.id), "section_id": str(e.section_id), "kind": e.kind, "title": e.title, "body": e.body,
+    entries = list(ctx.db.scalars(q.order_by(DiaryEntry.created_at.desc()).limit(100)))
+    names = {s.id: s.name for s in ctx.db.scalars(select(Section).where(Section.id.in_({e.section_id for e in entries})))}
+    return [{"id": str(e.id), "section_id": str(e.section_id), "section": names.get(e.section_id), "kind": e.kind,
+             "title": e.title, "body": e.body, "created_at": e.created_at.isoformat(),
              "due_date": e.due_date.isoformat() if e.due_date else None, "requires_ack": e.requires_ack,
              "acknowledged": e.id in acked}
-            for e in ctx.db.scalars(q.order_by(DiaryEntry.created_at.desc()).limit(100))]
+            for e in entries]
 
 
 class AckIn(BaseModel):

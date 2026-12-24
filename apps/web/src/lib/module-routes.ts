@@ -45,6 +45,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
     description: "Rollover runs are previewed and committed per academic year; open a run from Academic structure." },
   { slug: "exams", label: "Examinations", group: "Exams", features: ["academics.exams"], permissions: ["exams.exam.read", "exams.marks.read", "exams.result.read"], workspace: true,
     endpoint: "/exams/sessions", columns: [c("name", "Exam"), c("exam_type", "Type"), c("status", "Status", "status"), c("publish_at", "Results publish", "date")] },
+  { slug: "homework", label: "Homework & diary", group: "Academics", features: ["academics.diary"], permissions: ["academics.diary.create"] },
   { slug: "lms", label: "Aakshara Learn", group: "Learning", features: ["lms.core"], permissions: ["lms.course.read"], workspace: true,
     endpoint: "/lms/courses", columns: [c("title", "Course"), c("code", "Code"), c("status", "Status", "status")] },
   { slug: "fees", label: "Fees & invoices", group: "Finance", features: ["finance.fees"], permissions: ["finance.invoice.read"], workspace: true,

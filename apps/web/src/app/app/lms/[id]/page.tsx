@@ -208,16 +208,149 @@ function Submissions({ a }: { a: Assignment }) {
   );
 }
 
+type BankQ = { id: string; question_key: string; version_no: number; kind: string; prompt: string; options: string[]; answer: Record<string, unknown>; marks: number };
+type QAttempt = { id: string; student: string | null; admission_no: string | null; attempt_no: number; status: string; auto_score: number | null; manual_score: number | null; max_score: number; answers: Record<string, unknown> | null };
+const QKINDS = [{ v: "mcq", l: "One correct option" }, { v: "multi", l: "Several correct options" }, { v: "truefalse", l: "True or false" }, { v: "numeric", l: "Number" }, { v: "short", l: "Short answer" }, { v: "essay", l: "Long answer (teacher marks)" }];
+
 function Quizzes({ id }: { id: string }) {
+  const { caps } = useSession();
+  const canBuild = !!caps?.permissions.includes("lms.quiz.create");
+  const canGrade = !!caps?.permissions.includes("lms.quiz.grade");
   const list = useApi<Quiz[]>(`/lms/courses/${id}/quizzes`);
-  if (list.loading) return <LoadingState />;
-  if (list.error) return <ApiErrorView error={list.error} onRetry={list.reload} />;
-  if (!list.data?.length) return <EmptyState title="No quizzes yet" />;
+  const [mode, setMode] = useState<"list" | "bank" | "new">("list");
+  const [marking, setMarking] = useState<Quiz | null>(null);
+  if (marking) return <QuizMarking quiz={marking} onBack={() => setMarking(null)} />;
+  if (mode === "bank") return <QuestionBank id={id} onBack={() => setMode("list")} />;
+  if (mode === "new") return <NewQuiz id={id} onDone={() => { setMode("list"); list.reload(); }} onCancel={() => setMode("list")} />;
   return (
-    <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Quizzes</caption>
-      <thead><tr><th scope="col">Quiz</th><th scope="col" className="num">Questions</th><th scope="col">Time limit</th><th scope="col">Tries</th><th scope="col">Closes</th></tr></thead>
-      <tbody>{list.data.map((z) => <tr key={z.id}><td>{z.title}</td><td className="num">{z.questions}</td><td>{z.time_limit_s ? `${Math.round(z.time_limit_s / 60)} min` : "None"}</td><td>{z.attempts_allowed}</td><td>{z.closes_at ? formatDateTime(z.closes_at) : "—"}</td></tr>)}</tbody>
-    </table></div>
+    <div className="stack">
+      {canBuild && <div className="btn-row"><button type="button" className="btn btn-primary btn-sm" onClick={() => setMode("new")}>New quiz</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode("bank")}>Question bank</button></div>}
+      {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} onRetry={list.reload} /> : !list.data?.length ? <EmptyState title="No quizzes yet">{canBuild ? "Add questions to the bank, then build a quiz from them." : null}</EmptyState> : (
+        <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Quizzes</caption>
+          <thead><tr><th scope="col">Quiz</th><th scope="col" className="num">Questions</th><th scope="col">Time limit</th><th scope="col">Tries</th><th scope="col">Closes</th>{canGrade && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
+          <tbody>{list.data.map((z) => <tr key={z.id}><td>{z.title}</td><td className="num">{z.questions}</td><td>{z.time_limit_s ? `${Math.round(z.time_limit_s / 60)} min` : "None"}</td><td>{z.attempts_allowed}</td><td>{z.closes_at ? formatDateTime(z.closes_at) : "—"}</td>
+            {canGrade && <td><button type="button" className="btn btn-ghost btn-sm" onClick={() => setMarking(z)}>Answers</button></td>}</tr>)}</tbody>
+        </table></div>
+      )}
+    </div>
+  );
+}
+
+function QuestionBank({ id, onBack }: { id: string; onBack: () => void }) {
+  const bank = useApi<BankQ[]>(`/lms/courses/${id}/questions`);
+  const blank = { kind: "mcq", prompt: "", options: "", answer: "", tolerance: "0", marks: "1" };
+  const [f, setF] = useState(blank);
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState("");
+  const opts = f.options.split("\n").map((o) => o.trim()).filter(Boolean);
+  const choice = f.kind === "mcq" || f.kind === "multi";
+  function answer(): Record<string, unknown> {
+    if (f.kind === "multi") return { values: f.answer.split(",").map((x) => x.trim()).filter(Boolean) };
+    if (f.kind === "numeric") return { value: Number(f.answer), tolerance: Number(f.tolerance || 0) };
+    if (f.kind === "short") return { accepted: f.answer.split(",").map((x) => x.trim()).filter(Boolean) };
+    if (f.kind === "essay") return {};
+    return { value: f.answer };
+  }
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); setErr(null); setMsg("");
+    const n = (bank.data?.length ?? 0) + 1;
+    try {
+      await api(`/lms/courses/${id}/questions`, { body: { question_key: `q${n}-${crypto.randomUUID().slice(0, 8)}`, kind: f.kind, prompt: f.prompt.trim(), options: f.kind === "truefalse" ? ["true", "false"] : choice ? opts : [], answer: answer(), marks: Number(f.marks) } });
+      setMsg("Question added to the bank."); setF({ ...blank, kind: f.kind }); bank.reload();
+    } catch (x) { setErr(x); }
+  }
+  const answerOk = f.kind === "essay" || (f.kind === "truefalse" ? !!f.answer : f.kind === "mcq" ? opts.includes(f.answer) : f.kind === "multi" ? f.answer.split(",").map((x) => x.trim()).filter(Boolean).every((x) => opts.includes(x)) && !!f.answer.trim() : f.answer.trim() !== "");
+  return (
+    <div className="grid-2">
+      <form className="card stack" aria-labelledby="qb-new" onSubmit={add}>
+        <h2 id="qb-new" className="h3">Add a question</h2>
+        <Field id="qb-kind" label="Kind" required>{(a) => <select {...a} className="select" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, answer: "" })}>{QKINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}</select>}</Field>
+        <Field id="qb-prompt" label="Question" required>{(a) => <textarea {...a} className="input" rows={3} maxLength={5000} value={f.prompt} onChange={(e) => setF({ ...f, prompt: e.target.value })} />}</Field>
+        {choice && <Field id="qb-opts" label="Options" hint="One option per line, at least two" required>{(a) => <textarea {...a} className="input" rows={4} value={f.options} onChange={(e) => setF({ ...f, options: e.target.value })} />}</Field>}
+        {f.kind === "mcq" && <Field id="qb-ans" label="Correct option" required>{(a) => <select {...a} className="select" value={f.answer} onChange={(e) => setF({ ...f, answer: e.target.value })}><option value="">Choose</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}</select>}</Field>}
+        {f.kind === "truefalse" && <Field id="qb-ans" label="Correct answer" required>{(a) => <select {...a} className="select" value={f.answer} onChange={(e) => setF({ ...f, answer: e.target.value })}><option value="">Choose</option><option value="true">True</option><option value="false">False</option></select>}</Field>}
+        {f.kind === "multi" && <Field id="qb-ans" label="Correct options" hint="Comma-separated, exactly as written above" required>{(a) => <input {...a} className="input" value={f.answer} onChange={(e) => setF({ ...f, answer: e.target.value })} />}</Field>}
+        {f.kind === "numeric" && <div className="form-grid">
+          <Field id="qb-ans" label="Correct number" required>{(a) => <input {...a} className="input" type="number" step="any" value={f.answer} onChange={(e) => setF({ ...f, answer: e.target.value })} />}</Field>
+          <Field id="qb-tol" label="Allowed difference">{(a) => <input {...a} className="input" type="number" min={0} step="any" value={f.tolerance} onChange={(e) => setF({ ...f, tolerance: e.target.value })} />}</Field></div>}
+        {f.kind === "short" && <Field id="qb-ans" label="Accepted answers" hint="Comma-separated; capital letters and spaces at the ends are ignored" required>{(a) => <input {...a} className="input" value={f.answer} onChange={(e) => setF({ ...f, answer: e.target.value })} />}</Field>}
+        <Field id="qb-marks" label="Marks" required>{(a) => <input {...a} className="input" type="number" min={1} max={100} value={f.marks} onChange={(e) => setF({ ...f, marks: e.target.value })} style={{ maxWidth: 120 }} />}</Field>
+        {err ? <ApiErrorView error={err} /> : null}
+        {msg && <p role="status" className="next-step">{msg}</p>}
+        <div className="btn-row"><button type="submit" className="btn btn-primary btn-sm" disabled={!f.prompt.trim() || !answerOk || (choice && opts.length < 2)}>Add question</button><button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>Back to quizzes</button></div>
+      </form>
+      <section className="card" aria-labelledby="qb-list">
+        <h2 id="qb-list" className="h3">Question bank</h2>
+        {bank.loading ? <LoadingState /> : bank.error ? <ApiErrorView error={bank.error} onRetry={bank.reload} /> : !bank.data?.length ? <p className="meta">No questions yet.</p> : (
+          <ol className="item-list">{bank.data.map((q) => <li key={q.id}><span dangerouslySetInnerHTML={{ __html: q.prompt }} /><div className="meta">{QKINDS.find((k) => k.v === q.kind)?.l} · {q.marks} mark{q.marks === 1 ? "" : "s"}{q.options.length ? ` · ${q.options.join(" / ")}` : ""}</div></li>)}</ol>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function NewQuiz({ id, onDone, onCancel }: { id: string; onDone: () => void; onCancel: () => void }) {
+  const bank = useApi<BankQ[]>(`/lms/courses/${id}/questions`);
+  const [f, setF] = useState({ title: "", minutes: "15", tries: "1", randomize: true, opens: "", closes: "", release: "" });
+  const [pick, setPick] = useState<string[]>([]);
+  const [err, setErr] = useState<unknown>(null);
+  const iso = (v: string) => (v ? `${v}:00+05:30` : null);
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setErr(null);
+    try {
+      await api(`/lms/courses/${id}/quizzes`, { body: { title: f.title.trim(), question_keys: pick, time_limit_s: Number(f.minutes) * 60, attempts_allowed: Number(f.tries), randomize: f.randomize, opens_at: iso(f.opens), closes_at: iso(f.closes), answers_release_at: iso(f.release) } });
+      onDone();
+    } catch (x) { setErr(x); }
+  }
+  const total = (bank.data ?? []).filter((q) => pick.includes(q.question_key)).reduce((n, q) => n + q.marks, 0);
+  return (
+    <form className="card stack" aria-labelledby="nq-h" onSubmit={save}>
+      <h2 id="nq-h" className="h3">New quiz</h2>
+      <div className="form-grid">
+        <Field id="nq-title" label="Title" required>{(a) => <input {...a} className="input" maxLength={200} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field>
+        <Field id="nq-min" label="Time limit (minutes)" required>{(a) => <input {...a} className="input" type="number" min={1} max={240} value={f.minutes} onChange={(e) => setF({ ...f, minutes: e.target.value })} />}</Field>
+        <Field id="nq-tries" label="Tries allowed" required>{(a) => <input {...a} className="input" type="number" min={1} max={10} value={f.tries} onChange={(e) => setF({ ...f, tries: e.target.value })} />}</Field>
+        <Field id="nq-open" label="Opens" hint="Blank opens it now">{(a) => <input {...a} className="input" type="datetime-local" value={f.opens} onChange={(e) => setF({ ...f, opens: e.target.value })} />}</Field>
+        <Field id="nq-close" label="Closes">{(a) => <input {...a} className="input" type="datetime-local" value={f.closes} onChange={(e) => setF({ ...f, closes: e.target.value })} />}</Field>
+        <Field id="nq-rel" label="Show correct answers from" hint="Blank keeps them hidden">{(a) => <input {...a} className="input" type="datetime-local" value={f.release} onChange={(e) => setF({ ...f, release: e.target.value })} />}</Field>
+      </div>
+      <label className="check"><input type="checkbox" checked={f.randomize} onChange={(e) => setF({ ...f, randomize: e.target.checked })} /> Shuffle question order for each student</label>
+      <fieldset className="stack"><legend>Questions ({pick.length} chosen, {total} marks)</legend>
+        {bank.loading ? <LoadingState /> : !bank.data?.length ? <p className="meta">The question bank is empty. Add questions first.</p> : bank.data.map((q) => (
+          <label key={q.id} className="check"><input type="checkbox" checked={pick.includes(q.question_key)} onChange={(e) => setPick(e.target.checked ? [...pick, q.question_key] : pick.filter((k) => k !== q.question_key))} /> <span dangerouslySetInnerHTML={{ __html: q.prompt }} /> <span className="meta">({q.marks})</span></label>))}
+      </fieldset>
+      {err ? <ApiErrorView error={err} /> : null}
+      <div className="btn-row"><button type="submit" className="btn btn-primary btn-sm" disabled={f.title.trim().length < 2 || !pick.length}>Create quiz</button><button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button></div>
+    </form>
+  );
+}
+
+function QuizMarking({ quiz, onBack }: { quiz: Quiz; onBack: () => void }) {
+  const list = useApi<QAttempt[]>(`/lms/quizzes/${quiz.id}/attempts`);
+  const [v, setV] = useState<Record<string, string>>({});
+  const [err, setErr] = useState<unknown>(null);
+  async function grade(a: QAttempt) {
+    setErr(null);
+    try { await api(`/lms/attempts/${a.id}/grade`, { body: { manual_score: Number(v[a.id] ?? 0) } }); list.reload(); } catch (x) { setErr(x); }
+  }
+  return (
+    <div className="stack">
+      <div className="btn-row"><button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>Back to quizzes</button></div>
+      <h2 className="h3">{quiz.title}: answers</h2>
+      {err ? <ApiErrorView error={err} /> : null}
+      {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} onRetry={list.reload} /> : !list.data?.length ? <EmptyState title="No one has taken this quiz yet" /> : (
+        <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Quiz attempts</caption>
+          <thead><tr><th scope="col">Student</th><th scope="col">Try</th><th scope="col">Status</th><th scope="col" className="num">Auto-marked</th><th scope="col">Teacher marks</th></tr></thead>
+          <tbody>{list.data.map((a) => <tr key={a.id}><td>{a.student ?? "—"}<div className="meta">{a.admission_no}</div></td><td>{a.attempt_no}</td><td><StatusBadge status={a.status} /></td><td className="num">{a.auto_score ?? "—"}/{a.max_score}</td>
+            <td>{a.status === "submitted" ? (
+              <form className="btn-row" onSubmit={(e) => { e.preventDefault(); grade(a); }}>
+                <label htmlFor={`qm-${a.id}`} className="sr-only">Marks for written answers, {a.student}</label>
+                <input id={`qm-${a.id}`} className="input" type="number" min={0} max={a.max_score - (a.auto_score ?? 0)} style={{ maxWidth: 90 }} value={v[a.id] ?? ""} onChange={(e) => setV({ ...v, [a.id]: e.target.value })} />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={v[a.id] === undefined || v[a.id] === ""}>Save</button>
+              </form>) : a.manual_score != null ? a.manual_score : "—"}</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </div>
   );
 }
 

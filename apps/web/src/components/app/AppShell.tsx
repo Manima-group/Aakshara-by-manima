@@ -30,6 +30,9 @@ export function useNav(): NavItem[] {
     // Guardians/students only (no staff role): the portal is their whole app; staff module links would only redirect.
     if (me.roles.length > 0 && me.roles.every((r) => r === "guardian" || r === "student")) {
       const own: NavItem[] = [{ href: "/parent", label: selfLabel, group: "Overview" }];
+      if (me.roles.includes("student") && caps?.features["lms.core"]?.state === "enabled" && caps.permissions.includes("lms.course.read")) {
+        own.push({ href: "/parent/learn", label: "My courses", group: "Overview" });
+      }
       if (me.roles.includes("student") && caps?.features["career.placements"]?.state === "enabled" && caps.permissions.includes("career.placement.apply")) {
         own.push({ href: "/parent/placements", label: "Placements", group: "Overview" });
       }
