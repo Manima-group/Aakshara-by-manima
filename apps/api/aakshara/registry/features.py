@@ -123,6 +123,7 @@ FEATURES: list[Feature] = [
     F("campus.cctv", "CCTV camera register and footage requests", "campus", depends=("core.tenancy",)),
     F("student.health", "Clinic and health records", "students", depends=("student.master",)),
     F("student.counselling", "Counselling", "students", depends=("student.master",)),
+    F("student.discipline", "Discipline incidents (restricted)", "students", depends=("student.master",)),
     F("student.support", "Student support services", "students", depends=("student.master",)),
     F("student.portfolio", "Portfolio and achievements", "students", depends=("student.master",)),
     # Career (college; alumni optional both)

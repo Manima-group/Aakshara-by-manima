@@ -39,6 +39,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "service": ("read", "create", "update", "approve"),
         "health": ("read", "create", "update"),
         "counselling": ("read", "create", "update"),
+        "discipline": ("read", "create", "administer"),  # detail limited further to the principal (D-DISC-01)
         "checkup": ("read",),  # a family's own checkup results (published campaigns only)
     },
     "admissions": {
@@ -295,6 +296,9 @@ TENANT_ROLES["store_manager"] += ["campus.lab.*"]
 TENANT_ROLES["hr"] += ["connect.birthday.read", "connect.birthday.send"]
 TENANT_ROLES["gate_security"] += ["campus.cctv.read", "campus.cctv.operate"]
 TENANT_ROLES["principal"] += ["campus.cctv.approve"]
+# Discipline incidents (V4-07.04.03): teachers report, only the principal reads detail and closes (D-DISC-01).
+TENANT_ROLES["faculty"] += ["students.discipline.create"]
+TENANT_ROLES["hod"] += ["students.discipline.create"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:

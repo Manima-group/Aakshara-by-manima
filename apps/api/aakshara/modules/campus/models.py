@@ -347,6 +347,8 @@ class PurchaseRequest(TenantModel):
     estimate_minor: Mapped[int]
     status: Mapped[str] = mapped_column(String(20), default="submitted")  # submitted|approved|rejected|ordered
     approved_by: Mapped[uuid.UUID | None]
+    budget_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("budget.id"))
+    over_budget: Mapped[bool] = mapped_column(Boolean, default=False)  # approved as a budget exception
 
 
 class Quotation(TenantModel):

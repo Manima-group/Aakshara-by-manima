@@ -110,7 +110,7 @@ def create_session(body: SessionIn, ctx: Ctx = access(FE, "exams.exam.administer
     y = ctx.db.get(AcademicYear, body.academic_year_id)
     if y is None or ctx.db.get(ExamSchemeVersion, body.scheme_version_id) is None:
         raise NotFound("Academic year or scheme not found")
-    assert_year_editable(y)
+    assert_year_editable(y, "exams")
     for sid in body.section_ids:
         sec = ctx.db.get(Section, sid)
         if sec is None or sec.academic_year_id != y.id:
@@ -238,9 +238,47 @@ def eligibility_exception(reg_id: uuid.UUID, body: ExceptionIn, ctx: Ctx = acces
         raise NotFound("Registration not found")
     r.eligible, r.exception_reason = True, body.reason
     if body.accommodations:
-        r.accommodations = {k: v for k, v in body.accommodations.items() if k in ("extra_time_min", "scribe", "ground_floor")}
+        r.accommodations = _accommodations(body.accommodations)
     ctx.audit("exam.eligibility_exception", "exam_registration", r.id, reason=body.reason)
     return {"id": str(r.id), "eligible": True}
+
+
+ACCOMMODATION_KEYS = {"extra_time_min": int, "scribe": bool, "reader": bool, "ground_floor": bool, "large_print": bool,
+                      "braille": bool, "separate_room": bool}
+
+
+def _accommodations(raw: dict) -> dict:
+    """Only the arrangement is kept (V4-09.02.05): never a diagnosis or reason. Unknown keys are refused."""
+    bad = sorted(set(raw) - set(ACCOMMODATION_KEYS))
+    if bad:
+        raise Unprocessable("Only exam arrangements can be recorded here, not reasons", code="invalid_accommodation",
+                            details={"unknown": bad, "allowed": sorted(ACCOMMODATION_KEYS)})
+    out = {}
+    for k, v in raw.items():
+        if ACCOMMODATION_KEYS[k] is int:
+            if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 180:
+                raise Unprocessable("Extra time is minutes between 0 and 180", code="invalid_accommodation")
+            if v:
+                out[k] = v
+        elif v is True:
+            out[k] = True
+    return out
+
+
+class AccommodationIn(BaseModel):
+    accommodations: dict = Field(default_factory=dict)
+
+
+@router.post("/exams/registrations/{reg_id}/accommodations")
+def set_accommodations(reg_id: uuid.UUID, body: AccommodationIn, ctx: Ctx = access(FE, "exams.exam.administer")):
+    """Approved exam arrangements (extra time, scribe, accessible formats) without changing eligibility."""
+    r = ctx.db.get(ExamRegistration, reg_id)
+    if r is None:
+        raise NotFound("Registration not found")
+    before = dict(r.accommodations or {})
+    r.accommodations = _accommodations(body.accommodations)
+    ctx.audit("exam.accommodations_set", "exam_registration", r.id, before=before, after=r.accommodations)
+    return {"id": str(r.id), "eligible": r.eligible, "accommodations": r.accommodations}
 
 
 @router.post("/exams/sessions/{session_id}/hall-tickets")

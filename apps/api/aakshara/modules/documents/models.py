@@ -62,6 +62,10 @@ class Receipt(TenantModel):
     corrects_receipt_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("receipt.id"))
     status_reason: Mapped[str | None] = mapped_column(Text)
     print_count: Mapped[int] = mapped_column(default=0)
+    # cancellation is maker-checker (V4-12.02.02): one person asks with a reason, a different person cancels
+    cancel_requested_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    cancel_requested_at: Mapped[datetime | None]
+    cancel_request_reason: Mapped[str | None] = mapped_column(String(500))
     __table_args__ = (UniqueConstraint("tenant_id", "number"),
                       # exactly one receipt per verified collection event (T-04)
                       Index("uq_receipt_payment", "tenant_id", "payment_id", unique=True,

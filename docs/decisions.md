@@ -110,3 +110,29 @@ requests (reason, at most 24 hours, inside the camera's retention period). A dif
 `campus.cctv.approve` (principal, owner, campus admin) must approve before footage is viewed on the institution's own
 recorder, and the outcome is recorded. No stream URL, recorder password or video is stored or shown. A live viewing
 integration needs a provider, credentials and Manima approval.
+
+## D-RECEIPT-02 Receipt cancellation is maker-checker (2026-12-24)
+Cancelling a receipt (which reverses its payment) is now two steps: a cashier or finance user asks with a reason
+(`POST /receipts/{id}/cancel-request`), and someone with `documents.receipt.cancel` who neither asked nor collected the
+payment approves or rejects (`POST /receipts/{id}/cancel`). Before this, one accountant could cancel alone, including
+money they had collected themselves (V4-12.02.02). Behaviour change for the receipts screen: "Cancel" became
+"Ask to cancel" plus "Approve cancellation".
+
+## D-BANK-01 Salary bank account changes (2026-12-24)
+HR, or the employee for their own record, asks; a payroll officer (`people.salary.administer`) who did not ask and is
+not the employee approves. Only the last four digits and bank name are stored; one pending change per employee.
+
+## D-BUDGET-01 Budgets on purchase requests (2026-12-24)
+Feature `finance.budget` (off by default). Budget per head and financial year with an optional per-request limit.
+Committed = approved or ordered requests. Approving a request that goes over the budget or the limit needs
+`finance.budget.approve` (owner or accountant also holding procurement approval); the requester never approves.
+Budget cannot be lowered below what is committed. Budget amounts are not money movements, so no ledger posting.
+
+## D-REOPEN-02 — Locked-year reopen needs the named second person (2026-12-24)
+Asking to reopen a locked year creates a request (areas: structure, enrollment, attendance, exams, timetable; 1–14 days; reason). Nothing opens until the named owner or principal, who is not the requester, approves. Only the approved areas open, until the end date. Archived years never reopen. Reversible: the area list can grow.
+
+## D-LEAVE-02 — Leave evidence (2026-12-24)
+Families upload a supporting document to `/academics/leave/evidence` (PDF/PNG/JPEG, malware scanned). Until attached it belongs to the uploader only; it can be attached to one leave request only. Staff who can see the student open it by a 5-minute signed link, and each view is audited. Evidence stays optional (assumption; a school may later require it above the principal threshold).
+
+## D-DISC-01 — Discipline incidents are restricted records (2026-12-24)
+Teachers and HODs report incidents for students they teach and see only the status of their own reports. Only the principal role reads the detail and closes an incident (and not one they reported). The owner's and auditor's wildcard read does not open them. Not exposed to reports, search or Kokila. Families are not shown incidents in-app; the principal records whether the family was informed.

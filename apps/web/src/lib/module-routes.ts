@@ -26,6 +26,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   // Core (wired screens)
   { slug: "inbox", label: "Inbox", group: "Overview", features: ["core.tenancy"], permissions: [] },
   { slug: "students", label: "Students", group: "Students", features: ["student.master"], permissions: ["students.student.read"] },
+  { slug: "discipline", label: "Discipline", group: "Students", features: ["student.discipline"], permissions: ["students.discipline.create"] },
   { slug: "academics", label: "Academic structure", group: "Academics", features: ["academics.structure"], permissions: ["academics.structure.read"] },
   { slug: "setup", label: "Setup guide", group: "Settings", features: ["core.tenancy"],
     permissions: ["academics.structure.administer", "finance.fee.administer", "people.employee.create", "campus.transport.administer", "campus.hostel.administer"] },
@@ -67,6 +68,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
     endpoint: "/finance/periods", columns: [c("code", "Period"), c("start_date", "Starts", "date"), c("end_date", "Ends", "date"), c("status", "Status", "status")] },
   { slug: "reconciliation", label: "Reconciliation", group: "Finance", features: ["finance.reconcile"], permissions: ["finance.reconcile.read"], workspace: true,
     endpoint: "/finance/reconciliation/variance", columns: [c("reference", "Reference"), c("variance_minor", "Variance", "money"), c("status", "Status", "status")] },
+  { slug: "budgets", label: "Budgets", group: "Finance", features: ["finance.budget"], permissions: ["finance.budget.read"] },
   { slug: "receipts", label: "Receipts", group: "Finance", features: ["documents.receipts"], permissions: ["documents.receipt.read"], workspace: true,
     endpoint: "/receipts", columns: [c("number", "Receipt"), c("student_name", "Student"), c("admission_no", "Admission no."), c("amount_minor", "Amount", "money"), c("financial_status", "Status", "status"), c("issued_at", "Issued", "date")] },
   { slug: "certificates", label: "Certificates", group: "Documents", features: ["documents.receipts"], permissions: ["documents.issue.read"] },
@@ -74,6 +76,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
     endpoint: "/documents/templates", columns: [c("name", "Template"), c("doc_type", "Type"), c("page_size", "Page size")] },
   { slug: "hr", label: "People & HR", group: "People", features: ["people.hr"], permissions: ["people.employee.read"], workspace: true,
     endpoint: "/people/employees", columns: [c("employee_no", "Employee"), c("full_name", "Name"), c("join_date", "Joined", "date"), c("status", "Status", "status")] },
+  { slug: "bank-changes", label: "Salary bank changes", group: "People", features: ["people.hr"], permissions: ["people.employee.update", "people.salary.administer"] },
   { slug: "my-hr", label: "My leave & payslips", group: "People", features: ["people.hr"], permissions: ["people.self.read"] },
   { slug: "payroll", label: "Payroll", group: "People", features: ["people.payroll"], permissions: ["people.payroll.read"], workspace: true,
     endpoint: "/people/payroll-runs", columns: [c("period", "Period"), c("gross_minor", "Gross", "money"), c("net_minor", "Net", "money"), c("status", "Status", "status")] },

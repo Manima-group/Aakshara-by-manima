@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 
 from ...core.access import Ctx, access, public
-from ...core.errors import Conflict, NotFound
+from ...core.errors import Conflict, Forbidden, NotFound
 from ...core.models import Job, StoredFile
 from ...core.scope import can_see_student, student_scope
 from ...core.storage import storage
@@ -53,6 +53,9 @@ def receipt_out(r: Receipt) -> dict:
             "template_version_id": str(r.template_version_id) if r.template_version_id else None,
             "corrects_receipt_id": str(r.corrects_receipt_id) if r.corrects_receipt_id else None,
             "status_reason": r.status_reason,
+            "cancel_pending": bool(r.cancel_requested_by) and r.financial_status == "valid",
+            "cancel_request_reason": r.cancel_request_reason if r.financial_status == "valid" else None,
+            "cancel_requested_by": str(r.cancel_requested_by) if r.cancel_requested_by else None,
             # display fields from the immutable issue-time snapshot (what was printed), never re-derived
             "student_name": ((r.snapshot or {}).get("student") or {}).get("name"),
             "admission_no": ((r.snapshot or {}).get("student") or {}).get("admission_no")}
@@ -163,18 +166,56 @@ class ReasonIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
-@router.post("/api/v1/receipts/{receipt_id}/cancel")
-def cancel_receipt(receipt_id: str, body: ReasonIn, ctx: Ctx = access("documents.receipts", "documents.receipt.cancel",
+@router.post("/api/v1/receipts/{receipt_id}/cancel-request")
+def request_cancel(receipt_id: str, body: ReasonIn, ctx: Ctx = access("documents.receipts", "documents.receipt.read",
                                                                        history=True)):
-    """Cancel = reverse the underlying payment (reversal journal). The receipt record is never deleted."""
+    """A cashier (who collected) or finance staff asks to cancel a receipt. Nothing is reversed yet."""
+    if not (ctx.principal.has("documents.receipt.cancel") or ctx.principal.has("finance.payment.collect")):
+        raise Forbidden("You cannot ask to cancel receipts", code="forbidden")
     r = _receipt(ctx, receipt_id)
     if r.financial_status != "valid":
         raise Conflict("Receipt is not valid", code="invalid_state")
-    pay = ctx.db.get(Payment, r.payment_id, with_for_update=True)
+    if r.cancel_requested_by:
+        raise Conflict("A cancellation is already waiting for approval", code="cancel_pending")
+    pay = ctx.db.get(Payment, r.payment_id)
     if pay.refunded_minor:
         raise Conflict("Refunded payments cannot be cancelled; use refunds", code="invalid_state")
-    F.reverse_payment(ctx.db, pay, reason=clean_plain(body.reason), new_status="cancelled", ref=f"cancel:{pay.id}")
-    ctx.audit("documents.receipt_cancelled", "receipt", r.id, reason=body.reason)
+    r.cancel_requested_by, r.cancel_requested_at = ctx.user_id, datetime.now(UTC)
+    r.cancel_request_reason = clean_plain(body.reason)
+    ctx.audit("documents.receipt_cancel_requested", "receipt", r.id, reason=r.cancel_request_reason)
+    return receipt_out(r)
+
+
+class CancelDecisionIn(BaseModel):
+    approve: bool = True
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/api/v1/receipts/{receipt_id}/cancel")
+def cancel_receipt(receipt_id: str, body: CancelDecisionIn | None = None,
+                   ctx: Ctx = access("documents.receipts", "documents.receipt.cancel", history=True)):
+    """Second person: cancel = reverse the underlying payment (reversal journal). The receipt is never deleted.
+    The approver must be neither the person who asked nor the person who collected the money (V4-12.02.02)."""
+    body = body or CancelDecisionIn()
+    r = _receipt(ctx, receipt_id)
+    if r.financial_status != "valid":
+        raise Conflict("Receipt is not valid", code="invalid_state")
+    if not r.cancel_requested_by:
+        raise Conflict("Ask for the cancellation first, with a reason", code="no_cancel_request")
+    pay = ctx.db.get(Payment, r.payment_id, with_for_update=True)
+    if ctx.user_id in (r.cancel_requested_by, pay.created_by):
+        raise Forbidden("Someone who did not collect or ask must decide", code="second_person_required")
+    if not body.approve:
+        ctx.audit("documents.receipt_cancel_rejected", "receipt", r.id, reason=body.note or "rejected",
+                  before={"requested_by": str(r.cancel_requested_by)})
+        r.cancel_requested_by = r.cancel_requested_at = r.cancel_request_reason = None
+        return receipt_out(r)
+    if pay.refunded_minor:
+        raise Conflict("Refunded payments cannot be cancelled; use refunds", code="invalid_state")
+    reason = r.cancel_request_reason or "cancelled"
+    F.reverse_payment(ctx.db, pay, reason=reason, new_status="cancelled", ref=f"cancel:{pay.id}")
+    ctx.audit("documents.receipt_cancelled", "receipt", r.id, reason=reason,
+              after={"requested_by": str(r.cancel_requested_by), "note": body.note})
     return receipt_out(r)
 
 

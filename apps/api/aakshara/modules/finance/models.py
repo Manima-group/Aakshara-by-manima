@@ -448,3 +448,16 @@ class FeeImportBatch(TenantModel):
     posted_at: Mapped[datetime | None]
     invoice_count: Mapped[int] = mapped_column(default=0)
     __table_args__ = (UniqueConstraint("tenant_id", "number"),)
+
+
+class Budget(TenantModel):
+    """Spending budget for one head in one financial year (D-BUDGET-01). Purchase requests that would take committed
+    spend above the budget, or a single request above the approval limit, need finance.budget.approve."""
+
+    __tablename__ = "budget"
+    fiscal_year: Mapped[str] = mapped_column(String(9))  # "2026-27"
+    head: Mapped[str] = mapped_column(String(120))
+    amount_minor: Mapped[int]
+    approval_limit_minor: Mapped[int | None]
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
+    __table_args__ = (UniqueConstraint("tenant_id", "fiscal_year", "head"),)

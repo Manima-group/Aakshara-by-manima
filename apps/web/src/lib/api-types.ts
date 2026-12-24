@@ -585,6 +585,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academics/leave/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Leave Evidence
+         * @description Upload a supporting document (medical note etc.). It stays private to the uploader until attached to a leave
+         *     request; only the uploader can attach it (V4-07.04.01, SEC-13/16).
+         */
+        post: operations["upload_leave_evidence_api_v1_academics_leave_evidence_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academics/leave/{leave_id}/decide": {
         parameters: {
             query?: never;
@@ -596,6 +617,23 @@ export interface paths {
         put?: never;
         /** Decide Leave */
         post: operations["decide_leave_api_v1_academics_leave__leave_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/leave/{leave_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leave Evidence */
+        get: operations["leave_evidence_api_v1_academics_leave__leave_id__evidence_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1277,6 +1315,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academics/years/reopen-requests/{request_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Reopen */
+        post: operations["decide_reopen_api_v1_academics_years_reopen_requests__request_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academics/years/{year_id}/reopen": {
         parameters: {
             query?: never;
@@ -1288,9 +1343,27 @@ export interface paths {
         put?: never;
         /**
          * Reopen Year
-         * @description Scoped, reasoned, time-bound, second-approved, audited reopen.
+         * @description Ask to reopen a locked year for named areas, for a few days, with a reason. Nothing opens until the named
+         *     second person (owner or principal, not the requester) approves.
          */
         post: operations["reopen_year_api_v1_academics_years__year_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/academics/years/{year_id}/reopen-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reopen Requests */
+        get: operations["reopen_requests_api_v1_academics_years__year_id__reopen_requests_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4863,6 +4936,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discipline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Incidents */
+        get: operations["list_incidents_api_v1_discipline_get"];
+        put?: never;
+        /** Report */
+        post: operations["report_api_v1_discipline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discipline/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Reports
+         * @description The reporter's own reports: status only, never the action taken. can_review tells the screen whether to show
+         *     the principal's register.
+         */
+        get: operations["my_reports_api_v1_discipline_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discipline/{incident_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close */
+        post: operations["close_api_v1_discipline__incident_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/issues": {
         parameters: {
             query?: never;
@@ -5325,6 +5454,26 @@ export interface paths {
         put?: never;
         /** Paper Version */
         post: operations["paper_version_api_v1_exams_papers__paper_id__vault_versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/registrations/{reg_id}/accommodations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Accommodations
+         * @description Approved exam arrangements (extra time, scribe, accessible formats) without changing eligibility.
+         */
+        post: operations["set_accommodations_api_v1_exams_registrations__reg_id__accommodations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5926,6 +6075,41 @@ export interface paths {
         put?: never;
         /** Match Bank Line */
         post: operations["match_bank_line_api_v1_finance_bank_lines__line_id__match_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Budgets */
+        get: operations["list_budgets_api_v1_finance_budgets_get"];
+        put?: never;
+        /** Create Budget */
+        post: operations["create_budget_api_v1_finance_budgets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/budgets/{budget_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Budget */
+        put: operations["update_budget_api_v1_finance_budgets__budget_id__put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8537,6 +8721,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/people/bank-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Changes */
+        get: operations["list_changes_api_v1_people_bank_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/bank-changes/{request_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_v1_people_bank_changes__request_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/people/designations": {
         parameters: {
             query?: never;
@@ -8635,6 +8853,23 @@ export interface paths {
         put?: never;
         /** Activate */
         post: operations["activate_api_v1_people_employees__employee_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/employees/{employee_id}/bank-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Change */
+        post: operations["request_change_api_v1_people_employees__employee_id__bank_change_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8795,6 +9030,23 @@ export interface paths {
         get: operations["me_api_v1_people_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/me/bank-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Own Change */
+        post: operations["request_own_change_api_v1_people_me_bank_change_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9726,9 +9978,30 @@ export interface paths {
         put?: never;
         /**
          * Cancel Receipt
-         * @description Cancel = reverse the underlying payment (reversal journal). The receipt record is never deleted.
+         * @description Second person: cancel = reverse the underlying payment (reversal journal). The receipt is never deleted.
+         *     The approver must be neither the person who asked nor the person who collected the money (V4-12.02.02).
          */
         post: operations["cancel_receipt_api_v1_receipts__receipt_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/receipts/{receipt_id}/cancel-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Cancel
+         * @description A cashier (who collected) or finance staff asks to cancel a receipt. Nothing is reversed yet.
+         */
+        post: operations["request_cancel_api_v1_receipts__receipt_id__cancel_request_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11016,16 +11289,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AccommodationIn */
-        AccommodationIn: {
-            /** Extra Time Pct */
-            extra_time_pct: number;
-            /**
-             * Student Id
-             * Format: uuid
-             */
-            student_id: string;
-        };
         /** AckIn */
         AckIn: {
             /**
@@ -11365,6 +11628,15 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** BankChangeIn */
+        BankChangeIn: {
+            /** Bank Name */
+            bank_name: string;
+            /** New Last4 */
+            new_last4: string;
+            /** Reason */
+            reason: string;
+        };
         /** BankImportIn */
         BankImportIn: {
             /** Items */
@@ -11471,6 +11743,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_upload_leave_evidence_api_v1_academics_leave_evidence_post */
+        Body_upload_leave_evidence_api_v1_academics_leave_evidence_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_upload_resource_api_v1_lms_courses__course_id__resources_post */
         Body_upload_resource_api_v1_lms_courses__course_id__resources_post: {
             /**
@@ -11536,6 +11816,17 @@ export interface components {
             /** Receipt Footer */
             receipt_footer?: string | null;
         };
+        /** BudgetIn */
+        BudgetIn: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Approval Limit Minor */
+            approval_limit_minor?: number | null;
+            /** Fiscal Year */
+            fiscal_year: string;
+            /** Head */
+            head: string;
+        };
         /** CameraIn */
         CameraIn: {
             /** Area */
@@ -11586,6 +11877,16 @@ export interface components {
             mode: "off" | "inherit";
             /** Reason */
             reason: string;
+        };
+        /** CancelDecisionIn */
+        CancelDecisionIn: {
+            /**
+             * Approve
+             * @default true
+             */
+            approve: boolean;
+            /** Note */
+            note?: string | null;
         };
         /** CapacityIn */
         CapacityIn: {
@@ -12394,15 +12695,6 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** IncidentIn */
-        IncidentIn: {
-            /** Detail */
-            detail: string;
-            /** Kind */
-            kind: string;
-            /** Student Id */
-            student_id?: string | null;
-        };
         /** InternshipIn */
         InternshipIn: {
             /**
@@ -12945,6 +13237,8 @@ export interface components {
         };
         /** PRIn */
         PRIn: {
+            /** Budget Id */
+            budget_id?: string | null;
             /** Lines */
             lines: components["schemas"]["PRLine"][];
             /** Title */
@@ -13590,6 +13884,13 @@ export interface components {
              * Format: date-time
              */
             release_at: string;
+        };
+        /** ReopenDecisionIn */
+        ReopenDecisionIn: {
+            /** Approve */
+            approve: boolean;
+            /** Note */
+            note?: string | null;
         };
         /** ReplaceIn */
         ReplaceIn: {
@@ -14537,6 +14838,8 @@ export interface components {
             days: number;
             /** Reason */
             reason: string;
+            /** Scope */
+            scope: string[];
         };
         /** RegIn */
         aakshara__modules__academics__routes_affiliation__RegIn: {
@@ -15279,6 +15582,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** AccommodationIn */
+        aakshara__modules__exams__routes__AccommodationIn: {
+            /** Accommodations */
+            accommodations?: {
+                [key: string]: unknown;
+            };
+        };
         /** ExceptionIn */
         aakshara__modules__exams__routes__ExceptionIn: {
             /** Accommodations */
@@ -15287,6 +15597,15 @@ export interface components {
             };
             /** Reason */
             reason: string;
+        };
+        /** IncidentIn */
+        aakshara__modules__exams__routes__IncidentIn: {
+            /** Detail */
+            detail: string;
+            /** Kind */
+            kind: string;
+            /** Student Id */
+            student_id?: string | null;
         };
         /** MappingIn */
         aakshara__modules__exams__routes__MappingIn: {
@@ -15521,6 +15840,16 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** AccommodationIn */
+        aakshara__modules__lms__routes__AccommodationIn: {
+            /** Extra Time Pct */
+            extra_time_pct: number;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+        };
         /** GradeIn */
         aakshara__modules__lms__routes__GradeIn: {
             /** Feedback */
@@ -15687,6 +16016,13 @@ export interface components {
             /** Verified By */
             verified_by: string;
         };
+        /** DecideIn */
+        aakshara__modules__people__routes_bank__DecideIn: {
+            /** Approve */
+            approve: boolean;
+            /** Note */
+            note?: string | null;
+        };
         /** BlockIn */
         aakshara__modules__platform__routes__BlockIn: {
             /**
@@ -15751,6 +16087,33 @@ export interface components {
             reason: string;
             /** Section Id */
             section_id?: string | null;
+        };
+        /** CloseIn */
+        aakshara__modules__students__routes_discipline__CloseIn: {
+            /** Action Taken */
+            action_taken: string;
+            /** Family Informed */
+            family_informed: boolean;
+        };
+        /** IncidentIn */
+        aakshara__modules__students__routes_discipline__IncidentIn: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "conduct" | "bullying" | "property" | "academic_integrity" | "safety" | "attendance" | "other";
+            /** Description */
+            description: string;
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
         };
         /** PreviewIn */
         aakshara__modules__studios__routes__PreviewIn: {
@@ -17094,6 +17457,39 @@ export interface operations {
             };
         };
     };
+    upload_leave_evidence_api_v1_academics_leave_evidence_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_leave_evidence_api_v1_academics_leave_evidence_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     decide_leave_api_v1_academics_leave__leave_id__decide_post: {
         parameters: {
             query?: never;
@@ -17108,6 +17504,37 @@ export interface operations {
                 "application/json": components["schemas"]["LeaveDecideIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_evidence_api_v1_academics_leave__leave_id__evidence_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leave_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -18539,6 +18966,41 @@ export interface operations {
             };
         };
     };
+    decide_reopen_api_v1_academics_years_reopen_requests__request_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reopen_year_api_v1_academics_years__year_id__reopen_post: {
         parameters: {
             query?: never;
@@ -18553,6 +19015,37 @@ export interface operations {
                 "application/json": components["schemas"]["aakshara__modules__academics__routes__ReopenIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_requests_api_v1_academics_years__year_id__reopen_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -26097,6 +26590,126 @@ export interface operations {
             };
         };
     };
+    list_incidents_api_v1_discipline_get: {
+        parameters: {
+            query?: {
+                status?: ("open" | "closed") | null;
+                student_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_api_v1_discipline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__students__routes_discipline__IncidentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_reports_api_v1_discipline_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    close_api_v1_discipline__incident_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__students__routes_discipline__CloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_issues_api_v1_documents_issues_get: {
         parameters: {
             query?: {
@@ -26871,7 +27484,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["IncidentIn"];
+                "application/json": components["schemas"]["aakshara__modules__exams__routes__IncidentIn"];
             };
         };
         responses: {
@@ -27013,6 +27626,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_accommodations_api_v1_exams_registrations__reg_id__accommodations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reg_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__exams__routes__AccommodationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28246,6 +28894,105 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BankMatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_budgets_api_v1_finance_budgets_get: {
+        parameters: {
+            query?: {
+                fiscal_year?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_budget_api_v1_finance_budgets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_budget_api_v1_finance_budgets__budget_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetIn"];
             };
         };
         responses: {
@@ -30820,7 +31567,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AccommodationIn"];
+                "application/json": components["schemas"]["aakshara__modules__lms__routes__AccommodationIn"];
             };
         };
         responses: {
@@ -33535,6 +34282,72 @@ export interface operations {
             };
         };
     };
+    list_changes_api_v1_people_bank_changes_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_api_v1_people_bank_changes__request_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__people__routes_bank__DecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_designations_api_v1_people_designations_get: {
         parameters: {
             query?: never;
@@ -33738,6 +34551,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_change_api_v1_people_employees__employee_id__bank_change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -34072,6 +34920,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_own_change_api_v1_people_me_bank_change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35799,6 +36680,41 @@ export interface operations {
         };
     };
     cancel_receipt_api_v1_receipts__receipt_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelDecisionIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_cancel_api_v1_receipts__receipt_id__cancel_request_post: {
         parameters: {
             query?: never;
             header?: never;

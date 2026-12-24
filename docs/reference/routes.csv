@@ -38,7 +38,9 @@ POST,/api/v1/academics/enrollments,tenant,academics.structure,academics.structur
 POST,/api/v1/academics/grades,tenant,academics.structure,academics.structure.administer,
 GET,/api/v1/academics/leave,tenant,academics.leave,academics.leave.read,
 POST,/api/v1/academics/leave,tenant,academics.leave,academics.leave.create,
+POST,/api/v1/academics/leave/evidence,tenant,academics.leave,academics.leave.create,
 POST,/api/v1/academics/leave/{leave_id}/decide,tenant,academics.leave,academics.leave.approve,
+GET,/api/v1/academics/leave/{leave_id}/evidence,tenant,academics.leave,academics.leave.read,
 GET,/api/v1/academics/lesson-plans,tenant,academics.lesson_plan,academics.lesson_plan.read,
 POST,/api/v1/academics/lesson-plans,tenant,academics.lesson_plan,academics.lesson_plan.create,
 GET,/api/v1/academics/lesson-plans/coverage,tenant,academics.lesson_plan,academics.lesson_plan.read,
@@ -86,7 +88,9 @@ POST,/api/v1/academics/timetable/versions/{version_id}/slots,tenant,academics.ti
 DELETE,/api/v1/academics/timetable/versions/{version_id}/slots/{slot_id},tenant,academics.timetable,academics.timetable.administer,
 GET,/api/v1/academics/years,tenant,academics.structure,academics.structure.read,
 POST,/api/v1/academics/years,tenant,academics.structure,academics.structure.administer,
+POST,/api/v1/academics/years/reopen-requests/{request_id}/decide,tenant,academics.structure,academics.structure.read,
 POST,/api/v1/academics/years/{year_id}/reopen,tenant,academics.structure,academics.year.reopen,
+GET,/api/v1/academics/years/{year_id}/reopen-requests,tenant,academics.structure,academics.structure.read,
 POST,/api/v1/academics/years/{year_id}/status,tenant,academics.structure,academics.year.administer,
 GET,/api/v1/admissions/applications,tenant,admissions.crm,admissions.application.read,
 POST,/api/v1/admissions/applications,tenant,admissions.crm,admissions.application.create,
@@ -336,6 +340,10 @@ POST,/api/v1/dashboards/layouts,tenant,studio.dashboard,studio.dashboard.author,
 POST,/api/v1/dashboards/layouts/{role}/{n}/publish,tenant,studio.dashboard,studio.dashboard.publish,
 GET,/api/v1/dashboards/metrics,tenant,studio.dashboard,studio.dashboard.read,
 GET,/api/v1/dashboards/mine,tenant,studio.dashboard,studio.dashboard.read,
+GET,/api/v1/discipline,tenant,student.discipline,students.discipline.read,
+POST,/api/v1/discipline,tenant,student.discipline,students.discipline.create,
+GET,/api/v1/discipline/mine,tenant,student.discipline,students.discipline.create,
+POST,/api/v1/discipline/{incident_id}/close,tenant,student.discipline,students.discipline.administer,
 GET,/api/v1/documents/issues,tenant,documents.receipts,documents.issue.read,yes
 POST,/api/v1/documents/issues,tenant,documents.receipts,documents.issue.create,
 POST,/api/v1/documents/issues/{issue_id}/approve,tenant,documents.receipts,documents.issue.approve,
@@ -366,6 +374,7 @@ POST,/api/v1/exams/papers/{paper_id}/invigilators,tenant,academics.exams,exams.e
 GET,/api/v1/exams/papers/{paper_id}/seating,tenant,academics.exams,exams.exam.read,
 POST,/api/v1/exams/papers/{paper_id}/seating,tenant,academics.exams,exams.exam.administer,
 POST,/api/v1/exams/papers/{paper_id}/vault-versions,tenant,exams.vault,exams.vault.author,
+POST,/api/v1/exams/registrations/{reg_id}/accommodations,tenant,academics.exams,exams.exam.administer,
 POST,/api/v1/exams/registrations/{reg_id}/exception,tenant,academics.exams,exams.exam.administer,
 GET,/api/v1/exams/revaluations,tenant,exams.revaluation,exams.revaluation.read,
 POST,/api/v1/exams/revaluations/{reval_id}/decide,tenant,exams.revaluation,exams.revaluation.decide,
@@ -405,6 +414,9 @@ GET,/api/v1/files/blob,public,short-lived signed download token,,
 GET,/api/v1/finance/bank-lines,tenant,finance.reconcile,finance.reconcile.read,yes
 POST,/api/v1/finance/bank-lines/import,tenant,finance.reconcile,finance.reconcile.administer,yes
 POST,/api/v1/finance/bank-lines/{line_id}/match,tenant,finance.reconcile,finance.reconcile.administer,yes
+GET,/api/v1/finance/budgets,tenant,finance.budget,finance.budget.read,
+POST,/api/v1/finance/budgets,tenant,finance.budget,finance.budget.administer,
+PUT,/api/v1/finance/budgets/{budget_id},tenant,finance.budget,finance.budget.administer,
 POST,/api/v1/finance/chargebacks/{chargeback_id}/resolve,tenant,finance.refund,finance.payment.reverse,yes
 POST,/api/v1/finance/collections,tenant,finance.offline,finance.payment.collect,
 GET,/api/v1/finance/concessions,tenant,finance.fees,finance.invoice.read,
@@ -574,6 +586,8 @@ POST,/api/v1/people/applicants/{applicant_id}/stage,tenant,people.recruit,people
 POST,/api/v1/people/appraisals,tenant,people.hr,people.appraisal.administer,
 GET,/api/v1/people/attendance,tenant,people.attendance,people.attendance.create,
 POST,/api/v1/people/attendance,tenant,people.attendance,people.attendance.create,
+GET,/api/v1/people/bank-changes,tenant,people.hr,people.employee.read,
+POST,/api/v1/people/bank-changes/{request_id}/decide,tenant,people.hr,people.salary.administer,
 GET,/api/v1/people/designations,tenant,people.hr,people.employee.read,
 POST,/api/v1/people/designations,tenant,people.hr,people.employee.create,
 GET,/api/v1/people/employees,tenant,people.hr,people.employee.read,
@@ -582,6 +596,7 @@ POST,/api/v1/people/employees/import,tenant,people.hr,people.employee.create,
 GET,/api/v1/people/employees/import/template,tenant,people.hr,people.employee.create,
 GET,/api/v1/people/employees/{employee_id},tenant,people.hr,people.employee.read,
 POST,/api/v1/people/employees/{employee_id}/activate,tenant,people.hr,people.employee.update,
+POST,/api/v1/people/employees/{employee_id}/bank-change,tenant,people.hr,people.employee.update,
 POST,/api/v1/people/employees/{employee_id}/exit,tenant,people.hr,people.employee.update,
 GET,/api/v1/people/employees/{employee_id}/salary,tenant,people.payroll,people.salary.read,yes
 POST,/api/v1/people/employees/{employee_id}/salary-structures,tenant,people.payroll,people.salary.administer,
@@ -592,6 +607,7 @@ GET,/api/v1/people/leave-requests,tenant,people.hr,people.leave.read,
 POST,/api/v1/people/leave-requests,tenant,people.hr,people.leave.create,
 POST,/api/v1/people/leave-requests/{request_id}/decide,tenant,people.hr,people.leave.approve,
 GET,/api/v1/people/me,tenant,people.hr,people.self.read,
+POST,/api/v1/people/me/bank-change,tenant,people.hr,people.self.update,
 GET,/api/v1/people/me/leave-requests,tenant,people.hr,people.self.read,
 GET,/api/v1/people/me/payslips,tenant,people.payroll,people.self.read,yes
 POST,/api/v1/people/onboarding-tasks/{task_id}/done,tenant,people.hr,people.employee.update,
@@ -650,6 +666,7 @@ GET,/api/v1/public/sites/{slug},public,published institution website,,
 GET,/api/v1/receipts,tenant,documents.receipts,documents.receipt.read,yes
 GET,/api/v1/receipts/{receipt_id},tenant,documents.receipts,documents.receipt.read,yes
 POST,/api/v1/receipts/{receipt_id}/cancel,tenant,documents.receipts,documents.receipt.cancel,yes
+POST,/api/v1/receipts/{receipt_id}/cancel-request,tenant,documents.receipts,documents.receipt.read,yes
 POST,/api/v1/receipts/{receipt_id}/correct,tenant,documents.receipts,documents.receipt.reissue,yes
 GET,/api/v1/receipts/{receipt_id}/deliveries,tenant,documents.receipts,documents.receipt.read,yes
 GET,/api/v1/receipts/{receipt_id}/pdf,tenant,documents.receipts,documents.receipt.read,yes

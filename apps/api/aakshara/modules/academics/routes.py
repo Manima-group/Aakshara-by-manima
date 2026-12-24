@@ -27,6 +27,7 @@ from .models import (
     Subject,
     TeachingAssignment,
     Term,
+    YearReopenRequest,
 )
 
 router = APIRouter(prefix="/api/v1/academics", tags=["academics"])
@@ -40,11 +41,18 @@ def year_or_404(ctx: Ctx, yid: uuid.UUID) -> AcademicYear:
     return y
 
 
-def assert_year_editable(y: AcademicYear) -> None:
-    """Locked/archived years reject edits unless an approved, time-bound reopen is active (V4-07)."""
-    if y.status in ("locked", "archived"):
-        if not (y.reopen_until and y.reopen_until >= institution_today()):
-            raise Conflict("Academic year is locked", code="year_locked")
+REOPEN_AREAS = ("structure", "enrollment", "attendance", "exams", "timetable")
+
+
+def assert_year_editable(y: AcademicYear, area: str = "structure") -> None:
+    """Locked/archived years reject edits unless an approved, time-bound reopen covering this area is active (V4-07)."""
+    if y.status == "archived":
+        raise Conflict("Academic year is archived", code="year_locked")
+    if y.status == "locked":
+        active = y.reopen_until and y.reopen_until >= institution_today()
+        if not active or area not in (y.reopen_scope or []):
+            raise Conflict("Academic year is locked", code="year_locked",
+                           details={"area": area, "reopened_for": y.reopen_scope if active else []})
 
 
 @router.get("/years")
@@ -86,7 +94,7 @@ def year_status(year_id: uuid.UUID, body: YearStatusIn, ctx: Ctx = access(F, "ac
     before = y.status
     y.status = body.status
     if body.status == "locked":
-        y.reopen_until, y.reopen_reason = None, None
+        y.reopen_until, y.reopen_reason, y.reopen_scope = None, None, None
     ctx.audit("academic_year.status", "academic_year", y.id, before={"status": before}, after={"status": y.status},
               reason=body.reason)
     return {"status": y.status}
@@ -96,26 +104,72 @@ class ReopenIn(BaseModel):
     days: int = Field(ge=1, le=14)
     reason: str = Field(min_length=10, max_length=1000)
     approver_user_id: uuid.UUID
+    scope: list[str] = Field(min_length=1, max_length=5)
 
 
-@router.post("/years/{year_id}/reopen")
+class ReopenDecisionIn(BaseModel):
+    approve: bool
+    note: str | None = Field(default=None, max_length=500)
+
+
+def _reopen_out(r: YearReopenRequest) -> dict:
+    return {"id": str(r.id), "academic_year_id": str(r.academic_year_id), "scope": r.scope, "days": r.days,
+            "reason": r.reason, "approver_user_id": str(r.approver_user_id), "status": r.status,
+            "requested_by": str(r.created_by) if r.created_by else None,
+            "reopen_until": r.reopen_until.isoformat() if r.reopen_until else None}
+
+
+@router.post("/years/{year_id}/reopen", status_code=201)
 def reopen_year(year_id: uuid.UUID, body: ReopenIn, ctx: Ctx = access(F, "academics.year.reopen")):
-    """Scoped, reasoned, time-bound, second-approved, audited reopen."""
+    """Ask to reopen a locked year for named areas, for a few days, with a reason. Nothing opens until the named
+    second person (owner or principal, not the requester) approves."""
     y = year_or_404(ctx, year_id)
     if y.status != "locked":
         raise Conflict("Only locked years can be reopened", code="not_locked")
+    bad = sorted(set(body.scope) - set(REOPEN_AREAS))
+    if bad:
+        raise Unprocessable("Unknown reopen area", code="invalid_scope", details={"allowed": list(REOPEN_AREAS)})
     if body.approver_user_id == ctx.user_id:
         raise Forbidden("Second approver must be a different person", code="self_approval_forbidden")
-    from ..tenancy.models import Membership
-
     m = ctx.db.scalar(select(Membership).where(Membership.user_id == body.approver_user_id))
     if m is None or not ({"institution_owner", "principal"} & set(m.roles)):
         raise Forbidden("Approver lacks authority", code="approver_invalid")
-    y.reopen_until = institution_today() + timedelta(days=body.days)
-    y.reopen_reason = body.reason
-    ctx.audit("academic_year.reopened", "academic_year", y.id, after={"until": y.reopen_until.isoformat(),
-              "approver": str(body.approver_user_id)}, reason=body.reason)
-    return {"reopen_until": y.reopen_until.isoformat()}
+    if ctx.db.scalar(select(YearReopenRequest.id).where(YearReopenRequest.academic_year_id == y.id,
+                                                       YearReopenRequest.status == "pending")):
+        raise Conflict("A reopen request is already waiting", code="reopen_pending")
+    r = YearReopenRequest(tenant_id=ctx.tenant_id, academic_year_id=y.id, scope=sorted(set(body.scope)), days=body.days,
+                          reason=body.reason, approver_user_id=body.approver_user_id, created_by=ctx.user_id)
+    ctx.db.add(r)
+    ctx.db.flush()
+    ctx.audit("academic_year.reopen_requested", "academic_year", y.id, after=_reopen_out(r), reason=body.reason)
+    return _reopen_out(r)
+
+
+@router.get("/years/{year_id}/reopen-requests")
+def reopen_requests(year_id: uuid.UUID, ctx: Ctx = access(F, "academics.structure.read")):
+    y = year_or_404(ctx, year_id)
+    return [_reopen_out(r) for r in ctx.db.scalars(select(YearReopenRequest).where(
+        YearReopenRequest.academic_year_id == y.id).order_by(YearReopenRequest.created_at.desc()))]
+
+
+@router.post("/years/reopen-requests/{request_id}/decide")
+def decide_reopen(request_id: uuid.UUID, body: ReopenDecisionIn, ctx: Ctx = access(F, "academics.structure.read")):
+    r = ctx.db.scalar(select(YearReopenRequest).where(YearReopenRequest.id == request_id).with_for_update())
+    if r is None:
+        raise NotFound("Request not found")
+    if r.approver_user_id != ctx.user_id or r.created_by == ctx.user_id:
+        raise Forbidden("Only the named second approver can decide", code="not_the_approver")
+    if r.status != "pending":
+        raise Conflict("Already decided", code="invalid_state")
+    y = year_or_404(ctx, r.academic_year_id)
+    r.status, r.decided_at = ("approved" if body.approve else "rejected"), datetime.now(UTC)
+    if body.approve:
+        if y.status != "locked":
+            raise Conflict("The year is no longer locked", code="not_locked")
+        r.reopen_until = institution_today() + timedelta(days=r.days)
+        y.reopen_until, y.reopen_reason, y.reopen_scope = r.reopen_until, r.reason, r.scope
+    ctx.audit(f"academic_year.reopen_{r.status}", "academic_year", y.id, after=_reopen_out(r), reason=body.note)
+    return _reopen_out(r)
 
 
 class TermIn(BaseModel):
@@ -271,7 +325,7 @@ def _active_member(ctx: Ctx, user_id: uuid.UUID) -> Membership:
 
 @router.post("/sections", status_code=201)
 def create_section(body: SectionIn, ctx: Ctx = access(F, "academics.structure.administer")):
-    assert_year_editable(year_or_404(ctx, body.academic_year_id))
+    assert_year_editable(year_or_404(ctx, body.academic_year_id), "structure")
     if not campus_allowed(ctx, body.campus_id):
         raise Forbidden("Campus not in your scope", code="campus_not_allowed")
     # A section belongs to exactly one grade (school) or one programme + semester (college).
@@ -315,7 +369,7 @@ def enroll(body: EnrollIn, ctx: Ctx = access(F, "academics.structure.administer"
     sec = ctx.db.get(Section, body.section_id, with_for_update=True)
     if sec is None:
         raise NotFound("Section not found")
-    assert_year_editable(year_or_404(ctx, sec.academic_year_id))
+    assert_year_editable(year_or_404(ctx, sec.academic_year_id), "enrollment")
     n = ctx.db.scalar(select(func.count()).select_from(Enrollment).where(Enrollment.section_id == sec.id, Enrollment.status == "active"))
     if n >= sec.capacity:
         raise Conflict("Section is at capacity", code="capacity_full")

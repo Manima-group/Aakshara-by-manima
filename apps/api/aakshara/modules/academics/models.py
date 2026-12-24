@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
@@ -29,7 +29,22 @@ class AcademicYear(TenantModel):
     status: Mapped[str] = mapped_column(String(20), default="draft")  # draft|active|closing|locked|archived
     reopen_until: Mapped[date | None] = mapped_column(Date)
     reopen_reason: Mapped[str | None] = mapped_column(Text)
+    reopen_scope: Mapped[list | None] = mapped_column(JSON)  # areas a reopen allows, e.g. ["attendance"]
     __table_args__ = (UniqueConstraint("tenant_id", "code"), CheckConstraint("end_date > start_date", name="dates"))
+
+
+class YearReopenRequest(TenantModel):
+    """Exceptional reopen of a locked year (V4-07.03.03): scoped, reasoned, time-bound, approved by a second person."""
+
+    __tablename__ = "year_reopen_request"
+    academic_year_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("academic_year.id"), index=True)
+    scope: Mapped[list] = mapped_column(JSON)
+    days: Mapped[int]
+    reason: Mapped[str] = mapped_column(Text)
+    approver_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"))
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|approved|rejected
+    decided_at: Mapped[datetime | None]
+    reopen_until: Mapped[date | None] = mapped_column(Date)
 
 
 class Term(TenantModel):

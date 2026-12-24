@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 292 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 296 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -13,6 +13,7 @@ erDiagram
         VARCHAR status
         DATE reopen_until
         TEXT reopen_reason
+        JSON reopen_scope
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -455,9 +456,24 @@ erDiagram
         UUID created_by
     }
     affiliating_university ||--o{ university_registration : "university_id"
+    year_reopen_request {
+        UUID academic_year_id FK
+        JSON scope
+        BIGINT days
+        TEXT reason
+        UUID approver_user_id FK
+        VARCHAR status
+        DATETIME decided_at
+        DATE reopen_until
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    academic_year ||--o{ year_reopen_request : "academic_year_id"
 ```
 
-Cross-domain references: `attendance_correction.evidence_file_id` → `stored_file`, `attendance_device_event.student_id` → `student`, `attendance_device_map.student_id` → `student`, `attendance_event.student_id` → `student`, `attendance_record.student_id` → `student`, `attendance_session.taken_by` → `app_user`, `course_registration.student_id` → `student`, `credit_transfer.student_id` → `student`, `department.campus_id` → `campus`, `diary_ack.student_id` → `student`, `diary_ack.user_id` → `app_user`, `enrollment.student_id` → `student`, `faculty_block.user_id` → `app_user`, `lesson_plan.reviewer_user_id` → `app_user`, `lesson_plan.teacher_user_id` → `app_user`, `ptm_slot.booked_student_id` → `student`, `ptm_slot.teacher_user_id` → `app_user`, `qr_attendance_window.opened_by` → `app_user`, `room.campus_id` → `campus`, `section.campus_id` → `campus`, `section.class_teacher_user_id` → `app_user`, `student_leave_request.evidence_file_id` → `stored_file`, `student_leave_request.student_id` → `student`, `substitution_request.absent_user_id` → `app_user`, `substitution_request.substitute_user_id` → `app_user`, `teaching_assignment.user_id` → `app_user`, `timetable_slot.user_id` → `app_user`, `university_registration.student_id` → `student`
+Cross-domain references: `attendance_correction.evidence_file_id` → `stored_file`, `attendance_device_event.student_id` → `student`, `attendance_device_map.student_id` → `student`, `attendance_event.student_id` → `student`, `attendance_record.student_id` → `student`, `attendance_session.taken_by` → `app_user`, `course_registration.student_id` → `student`, `credit_transfer.student_id` → `student`, `department.campus_id` → `campus`, `diary_ack.student_id` → `student`, `diary_ack.user_id` → `app_user`, `enrollment.student_id` → `student`, `faculty_block.user_id` → `app_user`, `lesson_plan.reviewer_user_id` → `app_user`, `lesson_plan.teacher_user_id` → `app_user`, `ptm_slot.booked_student_id` → `student`, `ptm_slot.teacher_user_id` → `app_user`, `qr_attendance_window.opened_by` → `app_user`, `room.campus_id` → `campus`, `section.campus_id` → `campus`, `section.class_teacher_user_id` → `app_user`, `student_leave_request.evidence_file_id` → `stored_file`, `student_leave_request.student_id` → `student`, `substitution_request.absent_user_id` → `app_user`, `substitution_request.substitute_user_id` → `app_user`, `teaching_assignment.user_id` → `app_user`, `timetable_slot.user_id` → `app_user`, `university_registration.student_id` → `student`, `year_reopen_request.approver_user_id` → `app_user`
 
 ## admissions
 
@@ -1343,6 +1359,8 @@ erDiagram
         BIGINT estimate_minor
         VARCHAR status
         UUID approved_by
+        UUID budget_id FK
+        BOOLEAN over_budget
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -1479,7 +1497,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `boarding_event.student_id` → `student`, `cctv_camera.campus_id` → `campus`, `cctv_footage_request.decided_by` → `app_user`, `checkup_result.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `fixed_asset.campus_id` → `campus`, `fixed_asset.disposal_requested_by` → `app_user`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `lab.campus_id` → `campus`, `lab_booking.section_id` → `section`, `lab_movement.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `postal_entry.campus_id` → `campus`, `student_allergy.student_id` → `student`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
+Cross-domain references: `boarding_event.student_id` → `student`, `cctv_camera.campus_id` → `campus`, `cctv_footage_request.decided_by` → `app_user`, `checkup_result.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `fixed_asset.campus_id` → `campus`, `fixed_asset.disposal_requested_by` → `app_user`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `lab.campus_id` → `campus`, `lab_booking.section_id` → `section`, `lab_movement.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `postal_entry.campus_id` → `campus`, `purchase_request.budget_id` → `budget`, `student_allergy.student_id` → `student`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
 
 ## career
 
@@ -1968,6 +1986,9 @@ erDiagram
         UUID corrects_receipt_id FK
         TEXT status_reason
         BIGINT print_count
+        UUID cancel_requested_by FK
+        DATETIME cancel_requested_at
+        VARCHAR cancel_request_reason
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -1976,7 +1997,7 @@ erDiagram
     document_template_version ||--o{ receipt : "template_version_id"
 ```
 
-Cross-domain references: `bulk_job_item.job_id` → `job`, `receipt.payment_id` → `payment`, `receipt.student_id` → `student`
+Cross-domain references: `bulk_job_item.job_id` → `job`, `receipt.cancel_requested_by` → `app_user`, `receipt.payment_id` → `payment`, `receipt.student_id` → `student`
 
 ## entitlements
 
@@ -2419,6 +2440,17 @@ erDiagram
         VARCHAR status
         UUID matched_payment_id
         UUID journal_id
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    budget {
+        VARCHAR fiscal_year
+        VARCHAR head
+        BIGINT amount_minor
+        BIGINT approval_limit_minor
+        VARCHAR currency
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -3405,6 +3437,22 @@ erDiagram
         UUID created_by
     }
     employee ||--o{ appraisal : "employee_id"
+    bank_change_request {
+        UUID employee_id FK
+        VARCHAR old_last4
+        VARCHAR new_last4
+        VARCHAR bank_name
+        VARCHAR reason
+        VARCHAR status
+        UUID decided_by FK
+        DATETIME decided_at
+        VARCHAR decision_note
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    employee ||--o{ bank_change_request : "employee_id"
     designation {
         VARCHAR code
         VARCHAR name
@@ -3634,7 +3682,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `employee.campus_id` → `campus`, `employee.department_id` → `department`, `employee.user_id` → `app_user`, `job_applicant.resume_file_id` → `stored_file`, `vacancy.campus_id` → `campus`, `vacancy.department_id` → `department`
+Cross-domain references: `bank_change_request.decided_by` → `app_user`, `employee.campus_id` → `campus`, `employee.department_id` → `department`, `employee.user_id` → `app_user`, `job_applicant.resume_file_id` → `stored_file`, `vacancy.campus_id` → `campus`, `vacancy.department_id` → `department`
 
 ## students
 
@@ -3667,6 +3715,22 @@ erDiagram
         DATETIME created_at
         UUID created_by
     }
+    discipline_incident {
+        UUID student_id FK
+        DATE occurred_on
+        VARCHAR category
+        TEXT description
+        VARCHAR status
+        TEXT action_taken
+        BOOLEAN family_informed
+        UUID closed_by FK
+        DATETIME closed_at
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    student ||--o{ discipline_incident : "student_id"
     guardian {
         UUID user_id FK
         VARCHAR full_name
@@ -3754,7 +3818,7 @@ erDiagram
     student ||--o{ student_external_id : "student_id"
 ```
 
-Cross-domain references: `guardian.user_id` → `app_user`, `student.campus_id` → `campus`, `student.user_id` → `app_user`, `student_document.file_id` → `stored_file`
+Cross-domain references: `discipline_incident.closed_by` → `app_user`, `guardian.user_id` → `app_user`, `student.campus_id` → `campus`, `student.user_id` → `app_user`, `student_document.file_id` → `stored_file`
 
 ## studios
 

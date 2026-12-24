@@ -16,7 +16,7 @@ V4-08.05.01,full,test_timetable_solver_publish_versions_and_infeasibility;test_s
 V4-08.05.02,full,test_timetable_solver_publish_versions_and_infeasibility,
 V4-08.05.03,full,test_device_events_deduped_and_never_overwrite_manual;test_offline_sync_idempotent_and_version_conflict;test_correction_requires_other_approver_and_version;test_teacher_takes_attendance_only_for_assigned_section;test_guardian_sees_own_child_absences_only,
 V4-09.05.01,full,test_vault_author_reviewer_separation_and_access_log;test_guardian_notification_and_results_embargo,
-V4-09.05.02,partial,test_subject_result_grades_codes_and_component_minimum;test_competition_rank_ties_are_deterministic;test_sgpa_credit_weighted_rounding_half_up_and_cgpa;test_revaluation_creates_new_result_version_and_append_only,exam extra-time accommodation tested only for LMS quizzes
+V4-09.05.02,full,test_subject_result_grades_codes_and_component_minimum;test_competition_rank_ties_are_deterministic;test_sgpa_credit_weighted_rounding_half_up_and_cgpa;test_marks_scope_versioning_release_and_ranking;test_revaluation_creates_new_result_version_and_append_only;test_extra_time_and_accessible_formats_without_reasons,"rounding half-up, absent codes, backlogs, rank ties, approved extra time, revaluation and append-only earlier result versions"
 V4-09.05.03,full,test_marks_scope_versioning_release_and_ranking,
 V4-10.05.01,full,test_t07_learner_journey,school-a and college-c parametrised journeys
 V4-10.05.02,partial,test_offline_entitlement_expiry_and_revocation;test_simultaneous_autosave_conflict_and_attempt_limit;test_late_policy_reject_and_penalty;test_forbidden_submission_uploads;test_lms_disabled_denies_new_actions;test_certificate_and_grade_sync_outbox_idempotent,teacher grading conflict not separately asserted
@@ -99,7 +99,7 @@ V4-11.02.04,full,test_online_order_does_not_reduce_due_without_verified_webhook;
 V4-11.02.05,full,test_split_tender_shift_and_cheque_bounce;test_online_order_does_not_reduce_due_without_verified_webhook;test_invalid_signature_writes_nothing,
 V4-12.03.02,full,test_closed_period_rejects_postings_and_reopen_is_scoped_and_audited,
 V4-12.02.04,full,test_refund_cap_and_maker_checker;test_concession_maker_checker_and_quotation_expiry;test_period_close_and_reopen_needs_second_person;test_manual_journal_maker_cannot_approve_own;test_cashier_cannot_approve_own_shift_variance;test_offer_approval_decline_release_and_idempotent_conversion,
-V4-12.02.02,partial,test_refund_cap_and_maker_checker;test_concession_maker_checker_and_quotation_expiry;test_manual_journal_maker_cannot_approve_own;test_cashier_cannot_approve_own_shift_variance,bank account changes and budget exceptions not tested
+V4-12.02.02,full,test_refund_cap_and_maker_checker;test_concession_maker_checker_and_quotation_expiry;test_manual_journal_maker_cannot_approve_own;test_cashier_cannot_approve_own_shift_variance;test_receipt_cancellation_needs_a_second_person;test_salary_bank_change_needs_payroll_approval;test_purchase_requests_are_checked_against_budget,"discounts, refunds, journals, shift variance, receipt cancellation (cashier reversal), salary bank changes and budget exceptions each need a different person"
 V4-06.02.02,full,test_t03_concurrent_last_seat_exactly_one_succeeds;test_offer_approval_decline_release_and_idempotent_conversion,
 V4-06.02.05,full,test_public_applicant_sees_only_their_own_application,
 V4-06.05.03,full,test_public_applicant_sees_only_their_own_application;test_public_application_draft_resume_submit_and_fee_event,
@@ -124,7 +124,7 @@ V4-23.02.07,full,test_kokila_refuses_forbidden_actions;test_kokila_prompt_inject
 V4-07.02.03,full,test_rollover_preview_exception_approve_execute_rerun,
 V4-23.01.04,full,test_migration_mode_and_preferences_suppress;test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,
 V4-15.02.02,partial,test_revoked_or_expired_pickup_never_accepted,revocation and expiry tested; guardian-relationship cross-check not asserted
-V4-07.04.01,partial,test_leave_approval_flags_absences_without_overwriting,approvals and no-overwrite tested; supporting evidence not tested
+V4-07.04.01,full,test_leave_approval_flags_absences_without_overwriting;test_leave_request_carries_private_supporting_evidence,"scanned private evidence, uploader-only attach, signed audited view; teacher/principal approvals; no overwrite"
 V4-07.01.05,partial,test_clearance_blocks_then_override_tc_and_readmit;test_college_graduation_clearance_includes_credits,"transfer, readmission and graduation keep history; gap year and deferral not tested"
 V4-16.01.04,full,test_borrowing_records_restricted_to_library_staff,
 V4-15.02.03,full,test_gate_staff_see_only_operational_details,
@@ -202,14 +202,14 @@ V4-09.04.03,full,test_exam_controller_is_distinct_from_teacher_and_cashier,
 V4-08.03.07,full,test_offline_sync_cannot_confirm_payments_or_grades,
 V4-09.03.03,full,test_revaluation_creates_new_result_version_and_append_only;test_revaluation_fee_creates_one_invoice,
 V4-09.03.02,partial,test_marks_scope_versioning_release_and_ranking;test_revaluation_creates_new_result_version_and_append_only,"totals, grades, ties, SGPA/CGPA, backlogs and eligibility tested; on-screen calculation breakdown not asserted"
-V4-07.04.03,partial,test_clinic_records_isolated_to_clinic_role;test_clinic_day_book_is_clinic_only,medical and counselling restricted; discipline records not built
+V4-07.04.03,full,test_clinic_records_isolated_to_clinic_role;test_clinic_day_book_is_clinic_only;test_discipline_records_are_restricted_to_the_principal,"discipline principal-only (owner wildcard and other teachers refused, not in Kokila tools); medical and counselling restricted"
 A-03.02.02,full,test_clearance_blocks_then_override_tc_and_readmit;test_offer_approval_decline_release_and_idempotent_conversion,
 A-03.03.02,full,test_attendance_correction_needs_reason_and_valid_clean_evidence;test_correction_requires_other_approver_and_version,
 A-03.05.02,full,test_reprint_marked_copy_and_receipt_immutable;test_document_issue_approval_revoke_and_bulk_retry,
 A-03.02.01,full,test_admission_to_enrolled_student_with_guardian_activation,
 V4-06.02.06,partial,test_offer_approval_decline_release_and_idempotent_conversion,acceptance and seat release tested; deposit refund and document return not
 V4-06.04.03,partial,test_counsellor_cannot_approve_offers_and_leads_dedupe;test_offer_approval_decline_release_and_idempotent_conversion,counsellor vs approver tested; reviewer role not separate
-V4-07.03.03,partial,test_locked_year_rejects_edits;test_revaluation_creates_new_result_version_and_append_only,locked year and append-only results tested; scoped time-bound reopen not built
+V4-07.03.03,full,test_locked_year_rejects_edits;test_locked_year_reopen_is_scoped_time_bound_and_second_approved;test_revaluation_creates_new_result_version_and_append_only,reopen request needs named second approver; only approved areas open until end date; audited
 V4-05.03.01,full,test_discount_credit_note_keeps_invoice_number_and_needs_reverse_permission,SaaS journal balances in saas_ledger_entry and writes nothing to the institution journal
 V4-28.11.03,full,test_discount_credit_note_keeps_invoice_number_and_needs_reverse_permission;test_customer_sees_only_its_own_manima_invoices,SaaS invoices and credit notes post only to saas_ledger_entry; no fee_invoice or journal rows
 A-02.03.03,full,test_customer_sees_only_its_own_manima_invoices;test_discount_credit_note_keeps_invoice_number_and_needs_reverse_permission,"Manima invoices live in saas_invoice with MAN-INV numbers, never in fee_invoice"
@@ -276,3 +276,6 @@ V4-24.01.02,partial,test_staff_import_validates_everything_then_applies_once;tes
 V4-16.03.01,partial,test_canteen_menu_sale_day_totals_and_cancel,"menu, sale, day totals and cancel; meal subscriptions and tokens not built"
 V4-18.03.03,partial,test_internships_and_alumni_self_service,alumni opt-in directory; mentorship and donations not built
 A-03.04.01,partial,test_hall_tickets_registrations_and_seat_plan;test_marks_import_uses_marks_entry_rules,"hall tickets, seating and marks import; moderation and revaluation covered elsewhere"
+V4-12.02.01,partial,test_purchase_requests_are_checked_against_budget;test_procurement_requester_cannot_approve;test_store_procurement_lists_and_second_person,"budget and per-request limit checked on approval; quotation comparison, PO, receipt and bill match covered by procurement tests; supplier returns not built"
+V4-09.01.02,full,test_scheme_versions_are_immutable_and_sessions_keep_theirs,a scheme change is a new version; earlier versions cannot be updated or deleted in the database; sessions keep their version
+V4-09.02.05,full,test_extra_time_and_accessible_formats_without_reasons,"only arrangements (extra time, large print, braille, scribe, reader, separate room) are stored; reasons refused; hall ticket shows the arrangement"

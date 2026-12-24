@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from fastapi import APIRouter
+from fastapi import APIRouter, File, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -72,7 +72,7 @@ def _require_teaches(ctx: Ctx, section: Section) -> None:
 
 
 def _editable(ctx: Ctx, section: Section) -> None:
-    assert_year_editable(ctx.db.get(AcademicYear, section.academic_year_id))
+    assert_year_editable(ctx.db.get(AcademicYear, section.academic_year_id), "attendance")
 
 
 def _section_students(ctx: Ctx, section_id: uuid.UUID) -> set[uuid.UUID]:
@@ -543,10 +543,27 @@ class LeaveIn(BaseModel):
 def _leave_out(lv: LeaveRequest, st: Student | None = None) -> dict:
     d = {"id": str(lv.id), "student_id": str(lv.student_id), "from_date": lv.from_date.isoformat(),
          "to_date": lv.to_date.isoformat(), "days": lv.days, "status": lv.status,
-         "requires_principal": lv.requires_principal, "version": lv.version}
+         "requires_principal": lv.requires_principal, "version": lv.version,
+         "has_evidence": lv.evidence_file_id is not None}
     if st is not None:
         d.update({"full_name": st.full_name, "admission_no": st.admission_no, "reason": lv.reason})
     return d
+
+
+LEAVE_UPLOAD = "leave_evidence_upload"
+
+
+@router.post("/leave/evidence", status_code=201)
+async def upload_leave_evidence(file: UploadFile = File(...), ctx: Ctx = access(FL, "academics.leave.create")):
+    """Upload a supporting document (medical note etc.). It stays private to the uploader until attached to a leave
+    request; only the uploader can attach it (V4-07.04.01, SEC-13/16)."""
+    from ...core.uploads import accept_upload, require_clean
+
+    data = await file.read()
+    f = accept_upload(ctx.db, ctx.tenant_id, purpose="evidence", filename=file.filename, content_type=file.content_type,
+                      data=data, owner_type=LEAVE_UPLOAD, owner_id=ctx.user_id)
+    require_clean(f)
+    return {"file_id": str(f.id), "scan_status": f.scan_status}
 
 
 @router.post("/leave", status_code=201)
@@ -561,8 +578,19 @@ def request_leave(body: LeaveIn, ctx: Ctx = access(FL, "academics.leave.create")
                      days=days, reason=body.reason, evidence_file_id=body.evidence_file_id,
                      requires_principal=days > LEAVE_PRINCIPAL_THRESHOLD_DAYS, status="submitted",
                      created_by=ctx.user_id)
+    sf = None
+    if body.evidence_file_id:
+        from ...core.models import StoredFile
+        from ...core.uploads import require_clean
+
+        sf = ctx.db.scalar(select(StoredFile).where(StoredFile.id == body.evidence_file_id).with_for_update())
+        if sf is None or sf.purpose != "evidence" or sf.owner_type != LEAVE_UPLOAD or sf.owner_id != ctx.user_id:
+            raise Unprocessable("Evidence file not found", code="evidence_invalid")
+        require_clean(sf)
     ctx.db.add(lv)
     ctx.db.flush()
+    if sf is not None:
+        sf.owner_type, sf.owner_id = "student_leave_request", lv.id
     ctx.audit("leave.requested", "student_leave_request", lv.id, after={"days": days})
     return _leave_out(lv)
 
@@ -579,6 +607,20 @@ def list_leave(status: str | None = None, ctx: Ctx = access(FL, "academics.leave
 
 class LeaveDecideIn(DecideIn):
     version: int
+
+
+@router.get("/leave/{leave_id}/evidence")
+def leave_evidence(leave_id: uuid.UUID, ctx: Ctx = access(FL, "academics.leave.read")):
+    from ...core.models import StoredFile
+    from ...core.storage import storage
+
+    lv = ctx.db.scalar(select(LeaveRequest).where(LeaveRequest.id == leave_id,
+                                                 LeaveRequest.student_id.in_(student_scope(ctx))))
+    if lv is None or lv.evidence_file_id is None:
+        raise NotFound("No evidence on this request")
+    f = ctx.db.get(StoredFile, lv.evidence_file_id)
+    ctx.audit("leave.evidence_viewed", "student_leave_request", lv.id)
+    return {"url": storage().signed_url(f.object_key, 300, f.display_name, f.content_type), "name": f.display_name}
 
 
 @router.post("/leave/{leave_id}/decide")
@@ -977,7 +1019,7 @@ def create_tt(body: TTVersionIn, ctx: Ctx = access(FT, "academics.timetable.admi
     y = ctx.db.get(AcademicYear, body.academic_year_id)
     if y is None:
         raise NotFound("Academic year not found")
-    assert_year_editable(y)
+    assert_year_editable(y, "timetable")
     n = (ctx.db.scalar(select(func.max(TimetableVersion.version_no)).where(
         TimetableVersion.academic_year_id == y.id)) or 0) + 1
     v = TimetableVersion(tenant_id=ctx.tenant_id, academic_year_id=y.id, version_no=n, status="draft",

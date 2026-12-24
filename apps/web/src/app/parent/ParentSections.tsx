@@ -6,7 +6,7 @@ import { KbReader } from "@/components/app/KbReader";
 import { CheckInTab, HealthTab } from "./ParentExtras";
 import { Field, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
-import { api } from "@/lib/api";
+import { api, apiUpload } from "@/lib/api";
 import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
@@ -141,12 +141,19 @@ function DiaryTab({ studentId }: { studentId: string }) {
 function LeaveTab({ id, canRequest }: { id: string; canRequest: boolean }) {
   const list = useApi<Leave[]>("/academics/leave");
   const [f, setF] = useState({ from_date: "", to_date: "", reason: "" });
+  const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [msg, setMsg] = useState("");
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr(null); setMsg("");
     try {
-      const r = await api<Leave & { requires_principal: boolean }>("/academics/leave", { body: { student_id: id, ...f, to_date: f.to_date || f.from_date } });
+      let evidence_file_id: string | undefined;
+      if (file) {
+        const fd = new FormData(); fd.append("file", file);
+        evidence_file_id = (await apiUpload<{ file_id: string }>("/academics/leave/evidence", fd)).file_id;
+      }
+      const r = await api<Leave & { requires_principal: boolean }>("/academics/leave", { body: { student_id: id, ...f, to_date: f.to_date || f.from_date, evidence_file_id } });
+      setFile(null);
       setMsg(`Leave request sent for ${r.days} day(s). ${r.requires_principal ? "The class teacher and the principal will review it." : "The class teacher will review it."}`);
       setF({ from_date: "", to_date: "", reason: "" }); list.reload();
     } catch (x) { setErr(x); }
@@ -160,6 +167,7 @@ function LeaveTab({ id, canRequest }: { id: string; canRequest: boolean }) {
             <Field id="lv-from" label="From" required>{(a) => <input {...a} className="input" type="date" value={f.from_date} onChange={(e) => setF({ ...f, from_date: e.target.value })} />}</Field>
             <Field id="lv-to" label="To" hint="Leave blank for one day">{(a) => <input {...a} className="input" type="date" min={f.from_date} value={f.to_date} onChange={(e) => setF({ ...f, to_date: e.target.value })} />}</Field>
             <Field id="lv-why" label="Reason" required>{(a) => <input {...a} className="input" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} maxLength={500} />}</Field>
+            <Field id="lv-doc" label="Supporting document" hint="Optional: doctor's note or letter (PDF, PNG or JPEG)">{(a) => <input {...a} className="input" type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />}</Field>
           </div>
           {err ? <ApiErrorView error={err} /> : null}
           {msg && <p role="status">{msg}</p>}

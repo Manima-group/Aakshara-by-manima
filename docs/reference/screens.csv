@@ -1,6 +1,7 @@
 app,route,label,group,features_any,permissions_any,api_endpoint,edition,kind
 web,/app/inbox,Inbox,Overview,core.tenancy,(any staff),,both,dedicated
 web,/app/students,Students,Students,student.master,students.student.read,,both,dedicated
+web,/app/discipline,Discipline,Students,student.discipline,students.discipline.create,,both,dedicated
 web,/app/academics,Academic structure,Academics,academics.structure,academics.structure.read,,both,dedicated
 web,/app/setup,Setup guide,Settings,core.tenancy,academics.structure.administer;finance.fee.administer;people.employee.create;campus.transport.administer;campus.hostel.administer,,both,dedicated
 web,/app/regulatory,Government returns,Settings,integration.gov,regulatory.template.read;regulatory.export.read,,both,dedicated
@@ -27,10 +28,12 @@ web,/app/payments,Payments,Finance,finance.fees,finance.payment.read,/finance/pa
 web,/app/refunds,Refunds,Finance,finance.refund,finance.refund.read,/finance/refunds,both,generic workspace
 web,/app/ledger,Ledger & close,Finance,finance.accounts;finance.ledger,finance.ledger.read,/finance/periods,both,generic workspace
 web,/app/reconciliation,Reconciliation,Finance,finance.reconcile,finance.reconcile.read,/finance/reconciliation/variance,both,generic workspace
+web,/app/budgets,Budgets,Finance,finance.budget,finance.budget.read,,both,dedicated
 web,/app/receipts,Receipts,Finance,documents.receipts,documents.receipt.read,/receipts,both,generic workspace
 web,/app/certificates,Certificates,Documents,documents.receipts,documents.issue.read,,both,dedicated
 web,/app/documents,Document Studio,Documents,documents.studio,documents.template.read,/documents/templates,both,generic workspace
 web,/app/hr,People & HR,People,people.hr,people.employee.read,/people/employees,both,generic workspace
+web,/app/bank-changes,Salary bank changes,People,people.hr,people.employee.update;people.salary.administer,,both,dedicated
 web,/app/my-hr,My leave & payslips,People,people.hr,people.self.read,,both,dedicated
 web,/app/payroll,Payroll,People,people.payroll,people.payroll.read,/people/payroll-runs,both,generic workspace
 web,/app/transport,Transport,Campus,campus.transport,campus.transport.read,/campus/transport/routes,both,generic workspace

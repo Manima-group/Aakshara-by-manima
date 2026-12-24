@@ -16,7 +16,7 @@ type Row = { student_id: string; admission_no: string; full_name: string; roll_n
 type Register = { section: Sec; on_date: string; session: { id: string; status: string } | null; editable: boolean; counts: Record<string, number>; students: Row[] };
 type Absence = { student_id: string; full_name: string | null; admission_no: string | null; section: string | null; on_leave: boolean };
 type Correction = { id: string; full_name: string; admission_no: string; on_date: string; current_status: string; requested_status: string; reason: string; requested_by_me: boolean };
-type Leave = { id: string; full_name?: string; admission_no?: string; from_date: string; to_date: string; days: number; status: string; reason?: string; requires_principal: boolean; version: number };
+type Leave = { id: string; full_name?: string; admission_no?: string; from_date: string; to_date: string; days: number; status: string; reason?: string; requires_principal: boolean; version: number; has_evidence?: boolean };
 
 const MARKS = ["present", "absent", "late", "leave"] as const;
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -253,8 +253,13 @@ function LeaveTab({ canDecide }: { canDecide: boolean }) {
       setPick(null); setReason(""); list.reload();
     } catch (x) { setErr(x); }
   }
+  async function openEvidence(l: Leave) {
+    setErr(null);
+    try { window.open((await api<{ url: string }>(`/academics/leave/${l.id}/evidence`)).url, "_blank", "noopener"); } catch (x) { setErr(x); }
+  }
   return (
     <div className="stack">
+      {!pick && err ? <ApiErrorView error={err} /> : null}
       <div className="filter-bar">
         <label htmlFor="lv-status">Status</label>
         <select id="lv-status" className="select" style={{ width: "auto" }} value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -269,7 +274,7 @@ function LeaveTab({ canDecide }: { canDecide: boolean }) {
             <tr key={l.id}>
               <td>{l.full_name ?? "Student"} <span className="meta">{l.admission_no}</span></td>
               <td>{formatDate(l.from_date)} – {formatDate(l.to_date)}</td><td>{l.days}{l.requires_principal ? " (principal)" : ""}</td>
-              <td>{l.reason ?? "—"}</td><td><StatusBadge status={l.status} /></td>
+              <td>{l.reason ?? "—"}{l.has_evidence && <> <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEvidence(l)}>View document</button></>}</td><td><StatusBadge status={l.status} /></td>
               <td>{canDecide && (l.status === "submitted" || l.status === "teacher_approved") && (
                 <div className="btn-row">
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => { setPick({ l, approve: true }); setErr(null); }}>Approve</button>

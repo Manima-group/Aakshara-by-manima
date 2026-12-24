@@ -76,6 +76,7 @@ class PRLine(BaseModel):
 class PRIn(BaseModel):
     title: str = Field(min_length=2, max_length=200)
     lines: list[PRLine] = Field(min_length=1, max_length=100)
+    budget_id: uuid.UUID | None = None
 
 
 class QLine(BaseModel):
@@ -302,7 +303,7 @@ def list_prs(status: str | None = None, ctx: Ctx = access(PROC, "campus.procurem
            for po in ctx.db.scalars(select(PurchaseOrder).where(PurchaseOrder.request_id.in_(ids)))} if ids else {}
     names = _user_names(ctx, [p.created_by for p in prs])
     can_approve = ctx.principal.has("campus.procurement.approve")
-    return [{"id": str(p.id), "title": p.title, "status": p.status, "estimate_minor": p.estimate_minor,
+    return [{"id": str(p.id), "title": p.title, "status": p.status, "estimate_minor": p.estimate_minor, "budget_id": str(p.budget_id) if p.budget_id else None, "over_budget": p.over_budget,
              "lines": _named_lines(p.lines, items), "quotations": quotes.get(p.id, []), "order": pos.get(p.id),
              "requested_by": names.get(p.created_by), "requested_by_me": p.created_by == ctx.user_id,
              "can_approve": can_approve and p.status == "submitted" and p.created_by != ctx.user_id,
@@ -351,12 +352,16 @@ def list_pos(ctx: Ctx = access(PROC, "campus.procurement.read")):
 @router.post("/procurement/requests", status_code=201)
 def create_pr(body: PRIn, ctx: Ctx = access(PROC, "campus.procurement.request")):
     _lock_items(ctx, sorted({ln.item_id for ln in body.lines}))
+    from ..finance import routes_budget as B
+
+    est = sum(ln.qty * ln.est_unit_minor for ln in body.lines)
+    budget = B.check(ctx.db, body.budget_id, est) if body.budget_id else {"exception": False, "why": []}
     pr = PurchaseRequest(title=clean_plain(body.title), lines=[ln.model_dump(mode="json") for ln in body.lines],
-                         estimate_minor=sum(ln.qty * ln.est_unit_minor for ln in body.lines))
+                         estimate_minor=est, budget_id=body.budget_id)
     ctx.db.add(pr)
     ctx.db.flush()
     ctx.audit("procurement.pr.created", "purchase_request", pr.id, after={"estimate_minor": pr.estimate_minor})
-    return {"id": str(pr.id), "status": pr.status, "estimate_minor": pr.estimate_minor}
+    return {"id": str(pr.id), "status": pr.status, "estimate_minor": pr.estimate_minor, "budget_check": budget}
 
 
 @router.post("/procurement/requests/{pr_id}/approve")
@@ -366,9 +371,20 @@ def approve_pr(pr_id: uuid.UUID, ctx: Ctx = access(PROC, "campus.procurement.app
         raise Forbidden("The requester cannot approve their own purchase request", code="self_approval_forbidden")
     if pr.status != "submitted":
         raise Conflict("Request is not awaiting approval", code="invalid_state")
-    pr.status, pr.approved_by = "approved", ctx.user_id
-    ctx.audit("procurement.pr.approved", "purchase_request", pr.id)
-    return {"id": str(pr.id), "status": pr.status}
+    budget = {"exception": False, "why": []}
+    if pr.budget_id:
+        from ..finance import routes_budget as B
+        from ..finance.models import Budget
+
+        ctx.db.scalar(select(Budget).where(Budget.id == pr.budget_id).with_for_update())  # one approval at a time
+        budget = B.check(ctx.db, pr.budget_id, pr.estimate_minor, pr.id)
+        if budget["exception"] and not ctx.principal.has("finance.budget.approve"):
+            raise Conflict("This request goes over its budget; finance must approve the exception",
+                           code="budget_exception_required", details=budget["why"])
+    pr.status, pr.approved_by, pr.over_budget = "approved", ctx.user_id, budget["exception"]
+    ctx.audit("procurement.pr.approved", "purchase_request", pr.id,
+              after={"budget_exception": budget["why"]} if budget["exception"] else None)
+    return {"id": str(pr.id), "status": pr.status, "over_budget": pr.over_budget, "budget_check": budget}
 
 
 @router.post("/procurement/requests/{pr_id}/quotations", status_code=201)

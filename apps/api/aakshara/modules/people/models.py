@@ -218,3 +218,19 @@ class Appraisal(TenantModel):
     rating: Mapped[int | None]
     status: Mapped[str] = mapped_column(String(20), default="open")
     __table_args__ = (UniqueConstraint("tenant_id", "employee_id", "cycle"),)
+
+
+class BankChangeRequest(TenantModel):
+    """Salary bank account change, maker-checker (V4-12.02.02). Only the last four digits and bank name are kept here;
+    the full account number is entered on the payroll provider's side, never stored in this app."""
+
+    __tablename__ = "bank_change_request"
+    employee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("employee.id"), index=True)
+    old_last4: Mapped[str | None] = mapped_column(String(4))
+    new_last4: Mapped[str] = mapped_column(String(4))
+    bank_name: Mapped[str] = mapped_column(String(120))
+    reason: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|approved|rejected
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))

@@ -1,27 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AccommodationIn": {
-        "properties": {
-          "extra_time_pct": {
-            "maximum": 200.0,
-            "minimum": 0.0,
-            "title": "Extra Time Pct",
-            "type": "integer"
-          },
-          "student_id": {
-            "format": "uuid",
-            "title": "Student Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "student_id",
-          "extra_time_pct"
-        ],
-        "title": "AccommodationIn",
-        "type": "object"
-      },
       "AckIn": {
         "properties": {
           "student_id": {
@@ -853,6 +832,34 @@
         "title": "AutosaveIn",
         "type": "object"
       },
+      "BankChangeIn": {
+        "properties": {
+          "bank_name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Bank Name",
+            "type": "string"
+          },
+          "new_last4": {
+            "pattern": "^\\d{4}$",
+            "title": "New Last4",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_last4",
+          "bank_name",
+          "reason"
+        ],
+        "title": "BankChangeIn",
+        "type": "object"
+      },
       "BankImportIn": {
         "properties": {
           "items": {
@@ -1091,6 +1098,21 @@
         "title": "Body_upload_file_api_v1_migration_projects__project_id__files_post",
         "type": "object"
       },
+      "Body_upload_leave_evidence_api_v1_academics_leave_evidence_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_leave_evidence_api_v1_academics_leave_evidence_post",
+        "type": "object"
+      },
       "Body_upload_resource_api_v1_lms_courses__course_id__resources_post": {
         "properties": {
           "file": {
@@ -1305,6 +1327,47 @@
         "title": "BrandingIn",
         "type": "object"
       },
+      "BudgetIn": {
+        "properties": {
+          "amount_minor": {
+            "maximum": 10000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "approval_limit_minor": {
+            "anyOf": [
+              {
+                "maximum": 10000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Limit Minor"
+          },
+          "fiscal_year": {
+            "pattern": "^\\d{4}-\\d{2}$",
+            "title": "Fiscal Year",
+            "type": "string"
+          },
+          "head": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Head",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fiscal_year",
+          "head",
+          "amount_minor"
+        ],
+        "title": "BudgetIn",
+        "type": "object"
+      },
       "CameraIn": {
         "properties": {
           "area": {
@@ -1449,6 +1512,29 @@
           "reason"
         ],
         "title": "CampusPolicyIn",
+        "type": "object"
+      },
+      "CancelDecisionIn": {
+        "properties": {
+          "approve": {
+            "default": true,
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "CancelDecisionIn",
         "type": "object"
       },
       "CapacityIn": {
@@ -3705,39 +3791,6 @@
         "title": "HoldIn",
         "type": "object"
       },
-      "IncidentIn": {
-        "properties": {
-          "detail": {
-            "maxLength": 2000,
-            "minLength": 5,
-            "title": "Detail",
-            "type": "string"
-          },
-          "kind": {
-            "pattern": "^(malpractice|booklet|disruption|medical)$",
-            "title": "Kind",
-            "type": "string"
-          },
-          "student_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Student Id"
-          }
-        },
-        "required": [
-          "kind",
-          "detail"
-        ],
-        "title": "IncidentIn",
-        "type": "object"
-      },
       "InternshipIn": {
         "properties": {
           "end_date": {
@@ -5070,6 +5123,18 @@
       },
       "PRIn": {
         "properties": {
+          "budget_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Id"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/PRLine"
@@ -6641,6 +6706,31 @@
           "release_at"
         ],
         "title": "ReleaseIn",
+        "type": "object"
+      },
+      "ReopenDecisionIn": {
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "ReopenDecisionIn",
         "type": "object"
       },
       "ReplaceIn": {
@@ -9210,12 +9300,22 @@
             "minLength": 10,
             "title": "Reason",
             "type": "string"
+          },
+          "scope": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Scope",
+            "type": "array"
           }
         },
         "required": [
           "days",
           "reason",
-          "approver_user_id"
+          "approver_user_id",
+          "scope"
         ],
         "title": "ReopenIn",
         "type": "object"
@@ -10965,6 +11065,17 @@
         "title": "TemplateIn",
         "type": "object"
       },
+      "aakshara__modules__exams__routes__AccommodationIn": {
+        "properties": {
+          "accommodations": {
+            "additionalProperties": true,
+            "title": "Accommodations",
+            "type": "object"
+          }
+        },
+        "title": "AccommodationIn",
+        "type": "object"
+      },
       "aakshara__modules__exams__routes__ExceptionIn": {
         "properties": {
           "accommodations": {
@@ -10983,6 +11094,39 @@
           "reason"
         ],
         "title": "ExceptionIn",
+        "type": "object"
+      },
+      "aakshara__modules__exams__routes__IncidentIn": {
+        "properties": {
+          "detail": {
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Detail",
+            "type": "string"
+          },
+          "kind": {
+            "pattern": "^(malpractice|booklet|disruption|medical)$",
+            "title": "Kind",
+            "type": "string"
+          },
+          "student_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id"
+          }
+        },
+        "required": [
+          "kind",
+          "detail"
+        ],
+        "title": "IncidentIn",
         "type": "object"
       },
       "aakshara__modules__exams__routes__MappingIn": {
@@ -11561,6 +11705,27 @@
         "title": "CloseIn",
         "type": "object"
       },
+      "aakshara__modules__lms__routes__AccommodationIn": {
+        "properties": {
+          "extra_time_pct": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Extra Time Pct",
+            "type": "integer"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "extra_time_pct"
+        ],
+        "title": "AccommodationIn",
+        "type": "object"
+      },
       "aakshara__modules__lms__routes__GradeIn": {
         "properties": {
           "feedback": {
@@ -11990,6 +12155,31 @@
         "title": "VerifyIn",
         "type": "object"
       },
+      "aakshara__modules__people__routes_bank__DecideIn": {
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "DecideIn",
+        "type": "object"
+      },
       "aakshara__modules__platform__routes__BlockIn": {
         "properties": {
           "active": {
@@ -12148,6 +12338,67 @@
           "reason"
         ],
         "title": "LifecycleIn",
+        "type": "object"
+      },
+      "aakshara__modules__students__routes_discipline__CloseIn": {
+        "properties": {
+          "action_taken": {
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Action Taken",
+            "type": "string"
+          },
+          "family_informed": {
+            "title": "Family Informed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action_taken",
+          "family_informed"
+        ],
+        "title": "CloseIn",
+        "type": "object"
+      },
+      "aakshara__modules__students__routes_discipline__IncidentIn": {
+        "properties": {
+          "category": {
+            "enum": [
+              "conduct",
+              "bullying",
+              "property",
+              "academic_integrity",
+              "safety",
+              "attendance",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 4000,
+            "minLength": 10,
+            "title": "Description",
+            "type": "string"
+          },
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "occurred_on",
+          "category",
+          "description"
+        ],
+        "title": "IncidentIn",
         "type": "object"
       },
       "aakshara__modules__studios__routes__PreviewIn": {
@@ -14024,6 +14275,46 @@
         ]
       }
     },
+    "/api/v1/academics/leave/evidence": {
+      "post": {
+        "description": "Upload a supporting document (medical note etc.). It stays private to the uploader until attached to a leave\nrequest; only the uploader can attach it (V4-07.04.01, SEC-13/16).",
+        "operationId": "upload_leave_evidence_api_v1_academics_leave_evidence_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_leave_evidence_api_v1_academics_leave_evidence_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Leave Evidence",
+        "tags": [
+          "academic-ops"
+        ]
+      }
+    },
     "/api/v1/academics/leave/{leave_id}/decide": {
       "post": {
         "operationId": "decide_leave_api_v1_academics_leave__leave_id__decide_post",
@@ -14070,6 +14361,47 @@
           }
         },
         "summary": "Decide Leave",
+        "tags": [
+          "academic-ops"
+        ]
+      }
+    },
+    "/api/v1/academics/leave/{leave_id}/evidence": {
+      "get": {
+        "operationId": "leave_evidence_api_v1_academics_leave__leave_id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "leave_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Leave Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave Evidence",
         "tags": [
           "academic-ops"
         ]
@@ -15922,18 +16254,17 @@
         ]
       }
     },
-    "/api/v1/academics/years/{year_id}/reopen": {
+    "/api/v1/academics/years/reopen-requests/{request_id}/decide": {
       "post": {
-        "description": "Scoped, reasoned, time-bound, second-approved, audited reopen.",
-        "operationId": "reopen_year_api_v1_academics_years__year_id__reopen_post",
+        "operationId": "decide_reopen_api_v1_academics_years_reopen_requests__request_id__decide_post",
         "parameters": [
           {
             "in": "path",
-            "name": "year_id",
+            "name": "request_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Year Id",
+              "title": "Request Id",
               "type": "string"
             }
           }
@@ -15942,7 +16273,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/aakshara__modules__academics__routes__ReopenIn"
+                "$ref": "#/components/schemas/ReopenDecisionIn"
               }
             }
           },
@@ -15968,7 +16299,100 @@
             "description": "Validation Error"
           }
         },
+        "summary": "Decide Reopen",
+        "tags": [
+          "academics"
+        ]
+      }
+    },
+    "/api/v1/academics/years/{year_id}/reopen": {
+      "post": {
+        "description": "Ask to reopen a locked year for named areas, for a few days, with a reason. Nothing opens until the named\nsecond person (owner or principal, not the requester) approves.",
+        "operationId": "reopen_year_api_v1_academics_years__year_id__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Year Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__academics__routes__ReopenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
         "summary": "Reopen Year",
+        "tags": [
+          "academics"
+        ]
+      }
+    },
+    "/api/v1/academics/years/{year_id}/reopen-requests": {
+      "get": {
+        "operationId": "reopen_requests_api_v1_academics_years__year_id__reopen_requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Year Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Requests",
         "tags": [
           "academics"
         ]
@@ -25770,6 +26194,182 @@
         ]
       }
     },
+    "/api/v1/discipline": {
+      "get": {
+        "operationId": "list_incidents_api_v1_discipline_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "student_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Student Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Incidents",
+        "tags": [
+          "students-discipline"
+        ]
+      },
+      "post": {
+        "operationId": "report_api_v1_discipline_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__students__routes_discipline__IncidentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report",
+        "tags": [
+          "students-discipline"
+        ]
+      }
+    },
+    "/api/v1/discipline/mine": {
+      "get": {
+        "description": "The reporter's own reports: status only, never the action taken. can_review tells the screen whether to show\nthe principal's register.",
+        "operationId": "my_reports_api_v1_discipline_mine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Reports",
+        "tags": [
+          "students-discipline"
+        ]
+      }
+    },
+    "/api/v1/discipline/{incident_id}/close": {
+      "post": {
+        "operationId": "close_api_v1_discipline__incident_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__students__routes_discipline__CloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close",
+        "tags": [
+          "students-discipline"
+        ]
+      }
+    },
     "/api/v1/documents/issues": {
       "get": {
         "operationId": "list_issues_api_v1_documents_issues_get",
@@ -26807,7 +27407,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/IncidentIn"
+                "$ref": "#/components/schemas/aakshara__modules__exams__routes__IncidentIn"
               }
             }
           },
@@ -27027,6 +27627,58 @@
           }
         },
         "summary": "Paper Version",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/registrations/{reg_id}/accommodations": {
+      "post": {
+        "description": "Approved exam arrangements (extra time, scribe, accessible formats) without changing eligibility.",
+        "operationId": "set_accommodations_api_v1_exams_registrations__reg_id__accommodations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reg_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reg Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__exams__routes__AccommodationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Accommodations",
         "tags": [
           "exams"
         ]
@@ -28730,6 +29382,141 @@
         "summary": "Match Bank Line",
         "tags": [
           "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/budgets": {
+      "get": {
+        "operationId": "list_budgets_api_v1_finance_budgets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fiscal_year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fiscal Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Budgets",
+        "tags": [
+          "finance-budget"
+        ]
+      },
+      "post": {
+        "operationId": "create_budget_api_v1_finance_budgets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Budget",
+        "tags": [
+          "finance-budget"
+        ]
+      }
+    },
+    "/api/v1/finance/budgets/{budget_id}": {
+      "put": {
+        "operationId": "update_budget_api_v1_finance_budgets__budget_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budget_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Budget Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Budget",
+        "tags": [
+          "finance-budget"
         ]
       }
     },
@@ -32132,7 +32919,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccommodationIn"
+                "$ref": "#/components/schemas/aakshara__modules__lms__routes__AccommodationIn"
               }
             }
           },
@@ -35803,6 +36590,104 @@
         ]
       }
     },
+    "/api/v1/people/bank-changes": {
+      "get": {
+        "operationId": "list_changes_api_v1_people_bank_changes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Changes",
+        "tags": [
+          "people-bank"
+        ]
+      }
+    },
+    "/api/v1/people/bank-changes/{request_id}/decide": {
+      "post": {
+        "operationId": "decide_api_v1_people_bank_changes__request_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__people__routes_bank__DecideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide",
+        "tags": [
+          "people-bank"
+        ]
+      }
+    },
     "/api/v1/people/designations": {
       "get": {
         "operationId": "list_designations_api_v1_people_designations_get",
@@ -36052,6 +36937,57 @@
         "summary": "Activate",
         "tags": [
           "people"
+        ]
+      }
+    },
+    "/api/v1/people/employees/{employee_id}/bank-change": {
+      "post": {
+        "operationId": "request_change_api_v1_people_employees__employee_id__bank_change_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "employee_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Employee Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Change",
+        "tags": [
+          "people-bank"
         ]
       }
     },
@@ -36514,6 +37450,45 @@
         "summary": "Me",
         "tags": [
           "people"
+        ]
+      }
+    },
+    "/api/v1/people/me/bank-change": {
+      "post": {
+        "operationId": "request_own_change_api_v1_people_me_bank_change_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Own Change",
+        "tags": [
+          "people-bank"
         ]
       }
     },
@@ -38834,8 +39809,66 @@
     },
     "/api/v1/receipts/{receipt_id}/cancel": {
       "post": {
-        "description": "Cancel = reverse the underlying payment (reversal journal). The receipt record is never deleted.",
+        "description": "Second person: cancel = reverse the underlying payment (reversal journal). The receipt is never deleted.\nThe approver must be neither the person who asked nor the person who collected the money (V4-12.02.02).",
         "operationId": "cancel_receipt_api_v1_receipts__receipt_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt_id",
+            "required": true,
+            "schema": {
+              "title": "Receipt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelDecisionIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Receipt",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/receipts/{receipt_id}/cancel-request": {
+      "post": {
+        "description": "A cashier (who collected) or finance staff asks to cancel a receipt. Nothing is reversed yet.",
+        "operationId": "request_cancel_api_v1_receipts__receipt_id__cancel_request_post",
         "parameters": [
           {
             "in": "path",
@@ -38877,7 +39910,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Cancel Receipt",
+        "summary": "Request Cancel",
         "tags": [
           "documents"
         ]

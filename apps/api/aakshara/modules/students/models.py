@@ -122,3 +122,18 @@ class StudentEvent(TenantModel):
     kind: Mapped[str] = mapped_column(String(30))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     reason: Mapped[str | None] = mapped_column(Text)
+
+
+class DisciplineIncident(TenantModel):
+    """Restricted record (V4-07.04.03): readable in full only by the principal; reporters see their own reports' status."""
+
+    __tablename__ = "discipline_incident"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    occurred_on: Mapped[date] = mapped_column(Date)
+    category: Mapped[str] = mapped_column(String(30))
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open|closed
+    action_taken: Mapped[str | None] = mapped_column(Text)
+    family_informed: Mapped[bool] = mapped_column(Boolean, default=False)
+    closed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    closed_at: Mapped[datetime | None]
