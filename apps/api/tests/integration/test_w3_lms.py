@@ -57,7 +57,7 @@ def make_quiz(t, cid, title, attempts=1, release=None):
 
 # ------------------------------------------------------------------ T-07
 @pytest.mark.parametrize("slug", ["school-a", "college-c"])
-def test_t07_learner_journey(login, slug):
+def test_t07_learner_journey(login, slug, owner_db):
     s = login(f"student@{slug}.example")
     t = login(f"teacher@{slug}.example")
     c = course(s, slug)
@@ -134,6 +134,14 @@ def test_t07_learner_journey(login, slug):
     r = s.post(f"{API}/courses/{cid}/certificate")
     assert r.status_code == 202 and r.json()["status"] == "requested"
     assert s.post(f"{API}/courses/{cid}/certificate").json()["duplicate"] is True
+    from tests.integration.test_w1_finance import _dispatch
+
+    tid = owner_db.execute(text("SELECT id FROM tenant WHERE slug = :s"), {"s": slug}).scalar()
+    _dispatch(tid)
+    owner_db.expire_all()
+    doc = owner_db.execute(text("SELECT status, doc_type, number FROM document_issue WHERE source_key LIKE :k"),
+                           {"k": f"lms-cert:{cid}:%"}).all()
+    assert len(doc) == 1 and doc[0].status == "issued" and doc[0].doc_type == "course_certificate" and doc[0].number
 
 
 def test_certificate_and_grade_sync_outbox_idempotent(login, owner_db):

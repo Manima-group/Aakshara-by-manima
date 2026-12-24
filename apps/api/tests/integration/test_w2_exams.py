@@ -54,6 +54,20 @@ def test_marks_scope_versioning_release_and_ranking(login, owner_db):
     ex.post(f"{E}/sessions/{sid}/advance")
     reg = ex.post(f"{E}/sessions/{sid}/register").json()
     assert reg["registered"] == len(roster)
+    # Hall tickets: every eligible registration becomes a governed document request that the document service accepts.
+    ht = ex.post(f"{E}/sessions/{sid}/hall-tickets").json()
+    assert ht["requested"] == len(roster)
+    from tests.integration.test_w1_finance import _dispatch
+
+    _dispatch(_tid(owner_db, "school-a"))
+    owner_db.expire_all()
+    docs = owner_db.execute(text("SELECT d.status, d.subject_id FROM document_issue d JOIN exam_registration r "
+                                 "ON d.source_key = 'hall_ticket:' || r.id WHERE r.session_id = :s"), {"s": sid}).all()
+    assert len(docs) == len(roster) and {d.status for d in docs} == {"pending"}  # hall tickets need approval
+    assert {str(d.subject_id) for d in docs} == set(roster)
+    dead = owner_db.execute(text("SELECT count(*) FROM outbox_event WHERE topic = 'documents.issue_requested' "
+                                 "AND status = 'dead' AND payload::text LIKE :s"), {"s": f"%{sid}%"}).scalar()
+    assert dead == 0
     ex.post(f"{E}/sessions/{sid}/advance")
 
     # unauthorised faculty (not assigned to Class 8-A) cannot enter marks

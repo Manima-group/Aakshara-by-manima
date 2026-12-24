@@ -1,5 +1,5 @@
 """V4-14 Aakshara People: salary confidentiality, payroll versioning/exceptions/proration, outbox, exit."""
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from aakshara.core.models import OutboxEvent
 from aakshara.modules.people.models import Employee, PayrollAccessLog
@@ -88,6 +88,15 @@ def test_payroll_run_lifecycle(login, owner_db):
               if run["id"] in str(e.payload)]
     assert "finance.payroll_posting_requested" in topics
     assert topics.count("documents.issue_requested") == len(detail["lines"]) - 1  # held line gets no payslip
+    from tests.integration.test_w1_finance import _dispatch
+
+    _dispatch(tid)
+    owner_db.expire_all()
+    slips = owner_db.execute(text("SELECT d.status, d.subject_type, d.snapshot FROM document_issue d JOIN payroll_line l "
+                                  "ON d.source_key = 'payslip:' || l.id WHERE l.run_id = :r"), {"r": run["id"]}).all()
+    assert len(slips) == len(detail["lines"]) - 1
+    assert {(x.status, x.subject_type) for x in slips} == {("issued", "employee")}
+    assert all(x.snapshot["subject"]["name"] and x.snapshot["data"]["period"] == "2026-10" for x in slips)
     # employee sees own locked payslip only
     t = login("teacher@college-c.example")
     slips = t.get("/api/v1/people/me/payslips").json()

@@ -653,8 +653,10 @@ def lock_run(run_id: uuid.UUID, ctx: Ctx = access("people.payroll", "people.payr
     lines = list(ctx.db.scalars(select(PayrollLine).where(PayrollLine.run_id == r.id, PayrollLine.held.is_(False))))
     for x in lines:
         emit(ctx.db, "documents.issue_requested", f"payslip:{x.id}",
-             {"doc_type": "payslip", "employee_id": str(x.employee_id), "payroll_run_id": str(r.id), "payroll_line_id": str(x.id),
-              "period": r.period})
+             {"doc_type": "payslip", "subject_type": "employee", "subject_id": str(x.employee_id),
+              "source_key": f"payslip:{x.id}", "requested_by": str(ctx.user_id), "auto_issue": True,
+              "data": {"period": r.period, "payroll_run_id": str(r.id), "payroll_line_id": str(x.id),
+                       "gross_minor": x.gross_minor, "deductions_minor": x.deductions_minor, "net_minor": x.net_minor}})
     gross, ded, net = r.gross_minor, r.deductions_minor, r.net_minor
     posting = [{"account_code": "SALARY_EXPENSE", "debit_minor": gross, "credit_minor": 0},
                {"account_code": "STATUTORY_AND_DEDUCTIONS_PAYABLE", "debit_minor": 0, "credit_minor": ded},

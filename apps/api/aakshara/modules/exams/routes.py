@@ -249,8 +249,11 @@ def hall_tickets(session_id: uuid.UUID, ctx: Ctx = access(FE, "exams.exam.admini
             skipped += 1
             continue
         outbox.emit(ctx.db, "documents.issue_requested", f"hall_ticket:{r.id}",
-                    {"doc_type": "hall_ticket", "session_id": str(s.id), "student_id": str(r.student_id),
-                     "registration_id": str(r.id), "accommodations": r.accommodations}, tenant_id=ctx.tenant_id)
+                    {"doc_type": "hall_ticket", "subject_type": "student", "subject_id": str(r.student_id),
+                     "source_key": f"hall_ticket:{r.id}", "requested_by": str(ctx.user_id),
+                     "data": {"exam_session": s.name, "registration_id": str(r.id),
+                              "accommodations": ", ".join(f"{k}: {v}" for k, v in (r.accommodations or {}).items())}},
+                    tenant_id=ctx.tenant_id)
         r.hall_ticket_requested = True
         issued += 1
     ctx.audit("exam.hall_tickets_requested", "exam_session", s.id, after={"issued": issued, "skipped": skipped})

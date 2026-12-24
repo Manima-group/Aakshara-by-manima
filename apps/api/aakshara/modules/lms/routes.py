@@ -1023,6 +1023,7 @@ def request_certificate(course_id: uuid.UUID, ctx: Ctx = access(CORE, "lms.cours
     ctx.db.flush()
     emit(ctx.db, "documents.issue_requested", f"lms-cert:{c.id}:{st.id}",
          {"doc_type": "course_certificate", "subject_type": "student", "subject_id": str(st.id),
+          "source_key": f"lms-cert:{c.id}:{st.id}",
           "data": {"course_code": c.code, "course_title": c.title, "grade_pct_x100": comp["grade_pct_x100"]}})
     return {"status": "requested"}
 

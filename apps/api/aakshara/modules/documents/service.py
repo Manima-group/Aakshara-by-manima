@@ -35,6 +35,9 @@ DOC_TYPES = {
     "transcript": ("Transcript", "TR", True),
     "payslip": ("Payslip", "PS", True),
     "id_card": ("Identity Card", "ID", True),
+    "character_certificate": ("Character Certificate", "CHC", True),
+    "course_certificate": ("Course Completion Certificate", "CRT", False),
+    "internship_certificate": ("Internship Certificate", "INT", True),
 }
 RESULT_DOCS = {"report_card", "transcript"}  # only from published, approved results (V4-13)
 SUBJECT_TYPES = {"student", "employee", "applicant"}
@@ -125,7 +128,14 @@ def _subject(db: Session, subject_type: str, subject_id) -> dict:
         sec = db.execute(select(Section).join(Enrollment, Enrollment.section_id == Section.id).where(
             Enrollment.student_id == s.id, Enrollment.status == "active")).scalars().first()
         return {"name": s.full_name, "id_no": s.admission_no, "class": sec.name if sec else "", "campus_id": s.campus_id}
-    if subject_type in ("employee", "applicant"):
+    if subject_type == "employee":
+        from ..people.models import Employee
+
+        e = db.get(Employee, subject_id)
+        if e is None:
+            raise NotFound("Subject not found")
+        return {"name": e.full_name, "id_no": e.employee_no, "class": "", "campus_id": e.campus_id}
+    if subject_type == "applicant":
         return {"name": "", "id_no": str(subject_id)[:8], "class": "", "campus_id": None}
     raise Unprocessable("Unsupported subject type", code="subject_type_invalid")
 
@@ -171,7 +181,8 @@ def _finalize_issue(db: Session, di: DocumentIssue) -> None:
         "document": {"number": di.number, "date": datetime.now(UTC).date().isoformat(), "title": title},
         "subject": {"name": subj["name"], "id_no": subj["id_no"]},
         "student": {"name": subj["name"], "admission_no": subj["id_no"], "class": subj["class"]},
-        "data": {k: str(data.get(k, "")) for k in ("purpose", "detail", "period", "remarks")},
+        "data": {**{k: str(v) for k, v in data.items()},
+                 **{k: str(data.get(k, "")) for k in ("purpose", "detail", "period", "remarks")}},
         "refund": {"amount": money(data.get("refund_amount_minor")) if data.get("refund_amount_minor") else "",
                    "original_receipt": str(data.get("original_receipt", ""))},
         "verification": {"url": f"{get_settings().public_base_url}/verify/{di.verification_token}"},

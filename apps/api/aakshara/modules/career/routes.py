@@ -363,7 +363,8 @@ def complete_internship(iid: uuid.UUID, body: CompleteIn, ctx: Ctx = access("car
     from ...core.outbox import emit
 
     emit(ctx.db, "documents.issue_requested", f"internship:{i.id}", {"doc_type": "internship_certificate",
-         "subject_type": "student", "subject_id": str(i.student_id), "data": {"organisation": i.organisation,
+         "subject_type": "student", "subject_id": str(i.student_id), "source_key": f"internship:{i.id}",
+         "requested_by": str(ctx.user_id), "data": {"organisation": i.organisation,
          "start_date": i.start_date.isoformat(), "end_date": i.end_date.isoformat()}})
     ctx.audit("career.internship_completed", "internship", i.id)
     return {"status": i.status, "certificate": "requested"}

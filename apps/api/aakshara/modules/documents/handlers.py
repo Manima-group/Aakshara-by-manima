@@ -32,7 +32,7 @@ def on_issue_requested(db, tenant_id, payload):
     D.issue_document(db, doc_type=payload["doc_type"], subject_type=payload["subject_type"],
                      subject_id=uuid.UUID(payload["subject_id"]), data=payload.get("data") or {},
                      actor=uuid.UUID(payload["requested_by"]) if payload.get("requested_by") else None,
-                     source_key=payload["source_key"], auto_issue=bool(payload.get("auto_issue", False)))
+                     source_key=payload.get("source_key"), auto_issue=bool(payload.get("auto_issue", False)))
 
 
 @handler("documents.bulk_job")
