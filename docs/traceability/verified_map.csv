@@ -262,3 +262,17 @@ V4-28.10.03,full,test_money_is_integer_minor_units_never_float,no float/numeric 
 V4-27.01.02,partial,test_timestamps_are_timezone_aware_utc,all timestamps timestamptz in a UTC database; created_by/version on mutable rows not asserted
 A-10.05.01,partial,test_uuid_primary_keys_and_required_tenant_id;test_every_tenant_table_has_rls_enabled,"UUID ids, NOT NULL tenant_id, RLS on all tenant tables; composite tenant FKs missing (K16)"
 V4-27.01.01,partial,test_uuid_primary_keys_and_required_tenant_id;test_every_tenant_table_has_rls_enabled,UUID ids and tenant_id everywhere; composite tenant FKs missing (K16)
+V4-17.03.02,full,test_knowledge_base_audience_and_drafts,"staff/guardian audience filter on search and detail, drafts hidden, version conflict on stale edit"
+V4-16.04.01,partial,test_asset_register_depreciation_movements_and_disposal;test_store_procurement_lists_and_second_person,"asset tag, straight-line depreciation, movements and two-person disposal; warehouse and reorder covered by procurement tests only in part"
+V4-16.04.04,partial,test_asset_register_depreciation_movements_and_disposal;test_store_procurement_lists_and_second_person,stock items and fixed asset register both tested; no separate consumable policy
+V4-19.03.01,partial,test_university_affiliation_and_registrations,"university affiliation and registration numbers; ABC, AISHE and NAAC not built"
+V4-25.02.03,partial,test_lesson_plan_needs_a_different_reviewer;test_qr_check_in_marks_present_without_overwriting_teacher,faculty lesson plans and QR attendance; full faculty journey not scripted end to end
+V4-25.02.04,partial,test_driver_sees_only_own_route_and_records_boarding;test_driver_link_requires_driver_role,driver sees own trips and records boarding; offline queue not tested on a device
+A-03.03.03,partial,test_lesson_plan_needs_a_different_reviewer;test_homework_post_and_family_acknowledgement;test_quiz_builder_attempt_marking_and_titles,"lesson plans, homework and quizzes; study materials covered by LMS tests"
+V4-07.04.02,partial,test_homework_post_and_family_acknowledgement;test_ptm_slots_booking_and_private_notes,"diary/homework acknowledgement, PTM slots and confidential notes; achievements and house points not built"
+V4-09.03.01,partial,test_marks_import_uses_marks_entry_rules,marks import goes through faculty-scoped marks entry and absent codes; rubric and anonymous evaluation not built
+V4-15.03.01,partial,test_health_checkup_privacy;test_clinic_records_isolated_to_clinic_role,"health checkups restricted to clinic, families see own child only"
+V4-24.01.02,partial,test_staff_import_validates_everything_then_applies_once;test_marks_import_uses_marks_entry_rules;test_fee_import_is_staged_then_posted_by_someone_else,"CSV staff, marks and fee dues imports; legacy API/database import not built"
+V4-16.03.01,partial,test_canteen_menu_sale_day_totals_and_cancel,"menu, sale, day totals and cancel; meal subscriptions and tokens not built"
+V4-18.03.03,partial,test_internships_and_alumni_self_service,alumni opt-in directory; mentorship and donations not built
+A-03.04.01,partial,test_hall_tickets_registrations_and_seat_plan;test_marks_import_uses_marks_entry_rules,"hall tickets, seating and marks import; moderation and revaluation covered elsewhere"
