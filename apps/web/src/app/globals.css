@@ -346,3 +346,4 @@ ul.clearance li.pending { border-color: #f0d27a; background: #fffdf3; }
 .link-button:focus-visible { outline: 3px solid var(--yellow, #ffd45a); outline-offset: 2px; border-radius: 4px; }
 .qr-screen { display: grid; justify-items: center; gap: 8px; padding: 16px; background: #fff; border-radius: 16px; border: 1px solid var(--line); }
 .qr-screen code { font-size: 12px; word-break: break-all; max-width: 360px; text-align: center; }
+.code-block { background: var(--tint); border-radius: 8px; padding: 10px 12px; font-size: 13px; white-space: pre-wrap; word-break: break-all; }

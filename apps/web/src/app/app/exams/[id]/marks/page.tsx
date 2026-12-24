@@ -9,6 +9,7 @@ import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
+import { CsvImport } from "@/components/app/CsvImport";
 
 type Entry = { marks: number | null; code: string | null; version: number; moderation_delta: number };
 type Row = { student_id: string; full_name: string; admission_no: string; section: string; roll_no: string | null; eligible: boolean | null; entries: Record<string, Entry> };
@@ -95,7 +96,25 @@ function Grid({ s, reload, msg, setMsg }: { s: Sheet; reload: () => void; msg: s
           <Link className="btn btn-ghost" href={`/app/exams/${s.session.id}`}>Back to exam</Link>
         </div>
       </section>
+      {s.editable && <MarksImport s={s} reload={reload} />}
     </>
+  );
+}
+
+function MarksImport({ s, reload }: { s: Sheet; reload: () => void }) {
+  const [overwrite, setOverwrite] = useState(false);
+  const header = ["admission_no", ...s.components.map((c) => c.key)].join(",");
+  const sample = s.students.slice(0, 2).map((r) => [r.admission_no, ...s.components.map((c) => String(Math.min(c.max, Math.round(c.max * 0.7))))].join(","));
+  return (
+    <section className="card" aria-labelledby="mi-h">
+      <h2 id="mi-h" className="h3">Import marks from a spreadsheet</h2>
+      <p className="meta">One row per student. Use a whole number up to the maximum ({s.components.map((c) => `${c.key} ${c.max}`).join(", ")}), or AB, MP or EX. Rows that match what is already saved are left alone.</p>
+      <CsvImport id="mi" path={`/exams/sessions/${s.session.id}/marks/import`} extra={{ subject_id: s.subject.id, overwrite }}
+        template={[header, ...sample].join("\n")} applyLabel="Import marks" onApplied={reload}
+        summary={(r) => <>{String(r.entries)} mark(s) to save{r.unchanged ? `, ${String(r.unchanged)} already saved` : ""}.</>}>
+        <label className="check"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Replace marks that are already entered</label>
+      </CsvImport>
+    </section>
   );
 }
 

@@ -18,6 +18,7 @@ web,/app/exams,Examinations,Exams,academics.exams,exams.exam.read;exams.marks.re
 web,/app/homework,Homework & diary,Academics,academics.diary,academics.diary.create,,both,dedicated
 web,/app/ptm,Parent-teacher meetings,Academics,academics.ptm,academics.ptm.create,,both,dedicated
 web,/app/credits,Credits & records,Academics,academics.credits,academics.credits.read,,college,dedicated
+web,/app/affiliation,University affiliation,Academics,academics.affiliation,academics.affiliation.read,,college,dedicated
 web,/app/lms,Aakshara Learn,Learning,lms.core,lms.course.read,/lms/courses,both,generic workspace
 web,/app/fees,Fees & invoices,Finance,finance.fees,finance.invoice.read,/finance/invoices,both,generic workspace
 web,/app/cashier,Cashier counter,Finance,finance.offline,finance.cashier.operate,/finance/shifts,both,generic workspace
@@ -48,6 +49,7 @@ web,/app/research,Research & OBE,Career,career.research;academics.obe,career.res
 web,/app/studios,Studios,Studios,studio.forms;studio.workflow;studio.reports;studio.website,studio.form.read;studio.workflow.read;studio.report.read;studio.website.read,/workflows,both,generic workspace
 web,/app/reports,Reports,Studios,studio.reports,studio.report.read,/reports/definitions,both,generic workspace
 web,/app/migration,Migration Centre,Migration,migration.core,migration.project.read,/migration/projects,both,generic workspace
+web,/app/imports,Data imports,Settings,people.hr;finance.fees,people.employee.create;finance.invoice.create;finance.invoice.approve,,both,dedicated
 web,/app/connect,Notices & messages,Connect,connect.email;connect.sms;connect.whatsapp;connect.helpdesk,connect.notice.read;connect.message.read,/connect/notices,both,generic workspace
 web,/app/helpdesk,Helpdesk,Connect,connect.helpdesk,connect.ticket.read,/connect/tickets,both,generic workspace
 web,/app/help,Help and how-to,Connect,connect.kb,connect.kb.read,,both,dedicated
