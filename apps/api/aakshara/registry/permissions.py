@@ -114,7 +114,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "campus": {
         "transport": ("read", "administer", "operate"),
-        "gate": ("read", "operate", "administer"),
+        "gate": ("read", "operate", "administer", "pass_request", "pass_approve"),
         "hostel": ("read", "administer", "operate"),
         "library": ("read", "administer", "operate"),
         "canteen": ("read", "administer", "operate"),
@@ -310,6 +310,10 @@ TENANT_ROLES["principal"] += ["finance.writeoff.read", "finance.writeoff.approve
 # Discipline incidents (V4-07.04.03): teachers report, only the principal reads detail and closes (D-DISC-01).
 TENANT_ROLES["faculty"] += ["students.discipline.create"]
 TENANT_ROLES["hod"] += ["students.discipline.create"]
+# Student gate passes (V4-15.02.02): teachers and families ask, the principal/campus admin approves (D-GATEPASS-01).
+TENANT_ROLES["faculty"] += ["campus.gate.pass_request"]
+TENANT_ROLES["guardian"] += ["campus.gate.pass_request"]
+TENANT_ROLES["principal"] += ["campus.gate.pass_request", "campus.gate.pass_approve"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:

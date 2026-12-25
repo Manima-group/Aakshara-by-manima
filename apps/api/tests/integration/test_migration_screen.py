@@ -20,7 +20,9 @@ def test_project_detail_for_screen(login, owner_db):
     up = m.c.post(f"{BASE}/projects/{pid}/files", files={"file": ("s.csv", (FIX / "legacy_school_erp.csv").read_bytes(), "text/csv")},
                   data={"batch_label": "initial"}, headers={"X-CSRF-Token": m.csrf})
     assert up.status_code == 201, up.text
-    job = m.post(f"{BASE}/projects/{pid}/dry-run").json()["job_id"]
+    started = m.post(f"{BASE}/projects/{pid}/dry-run")
+    assert started.status_code == 202, started.text
+    job = started.json()["job_id"]
     run_job(tid, uuid.UUID(job))
 
     d = m.get(f"{BASE}/projects/{pid}").json()

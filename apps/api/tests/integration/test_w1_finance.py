@@ -305,7 +305,13 @@ def test_delivery_failure_never_touches_payment(login, owner_db):
     tid = _tid(owner_db, "school-a")
     a = login(ACC)
     r = a.get("/api/v1/receipts").json()["items"][-1]
-    d = a.post(f"/api/v1/receipts/{r['id']}/send", json={"channel": "email", "recipient": "fail@example.test"}).json()
+    # receipts go to the family on record (V4-29.09.01): give the student's guardian a sandbox-failing email
+    gid = _q(owner_db, "SELECT gs.guardian_id FROM guardian_student gs JOIN receipt r ON r.student_id = gs.student_id "
+                       "WHERE r.id=:r AND gs.verified AND gs.can_view LIMIT 1", r=r["id"]).scalar()
+    old = _q(owner_db, "SELECT email, phone FROM guardian WHERE id=:g", g=gid).one()
+    owner_db.execute(text("UPDATE guardian SET email='fail@example.test', phone='+919800000001' WHERE id=:g"), {"g": gid})
+    owner_db.commit()
+    d = a.post(f"/api/v1/receipts/{r['id']}/send", json={"channel": "email", "recipient_id": str(gid)}).json()
     ok = a.post(f"/api/v1/receipts/{r['id']}/send", json={"channel": "whatsapp", "recipient": "+919800000001"}).json()
     assert d["recipient"].startswith("f***@")
     for _ in range(4):
@@ -317,6 +323,9 @@ def test_delivery_failure_never_touches_payment(login, owner_db):
     assert ds[d["id"]]["status"] == "retry_exhausted" and ds[d["id"]]["attempts"] == 3
     assert ds[ok["id"]]["status"] == "sent"
     assert a.get(f"/api/v1/receipts/{r['id']}").json()["financial_status"] == "valid"
+    owner_db.rollback()
+    owner_db.execute(text("UPDATE guardian SET email=:e, phone=:p WHERE id=:g"), {"e": old[0], "p": old[1], "g": gid})
+    owner_db.commit()
 
 
 # ------------------------------------------------------------------------------------------ Document Studio

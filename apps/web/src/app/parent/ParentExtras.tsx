@@ -135,3 +135,54 @@ export function CheckInTab() {
     </div>
   );
 }
+
+type GatePass = { id: string; reason: string; leave_at: string; return_by: string | null; status: string; decision_note: string | null; pickup: { full_name: string; relation: string } | null };
+type PickupOption = { id: string; full_name: string; relation: string };
+
+/** Early pickup: ask the school to let your child leave early with someone on the pickup list. The school approves it. */
+export function GatePassTab({ studentId }: { studentId: string }) {
+  const passes = useApi<GatePass[]>(`/campus/gate/student-passes?student_id=${studentId}`);
+  const opts = useApi<PickupOption[]>(`/campus/gate/student-passes/pickup-options/${studentId}`);
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setErr(null); setMsg(null);
+    const f = new FormData(e.currentTarget);
+    const when = String(f.get("leave_at"));
+    try {
+      await api("/campus/gate/student-passes", { body: { student_id: studentId, reason: String(f.get("reason")), leave_at: new Date(when).toISOString(), pickup_id: String(f.get("pickup_id")) || null } });
+      setMsg("Request sent. The school will approve or decline it; the gate checks the collector's identity."); e.currentTarget.reset(); passes.reload();
+    } catch (x) { setErr(x); }
+  }
+  async function cancel(id: string) {
+    setErr(null);
+    try { await api(`/campus/gate/student-passes/${id}/cancel`, { body: {} }); passes.reload(); } catch (x) { setErr(x); }
+  }
+  return (
+    <div className="stack">
+      {msg && <p role="status" className="next-step">{msg}</p>}
+      {err ? <ApiErrorView error={err} /> : null}
+      <form className="stack" onSubmit={submit} aria-label="Ask for early pickup">
+        <Field id="gp-reason" label="Reason" required>{(a) => <input {...a} name="reason" className="input" required minLength={3} maxLength={300} />}</Field>
+        <Field id="gp-when" label="Leaving at" required>{(a) => <input {...a} name="leave_at" type="datetime-local" className="input" required />}</Field>
+        <Field id="gp-who" label="Who will collect" required>{(a) => (
+          <select {...a} name="pickup_id" className="input" required>
+            <option value="">Choose a person on the pickup list</option>
+            {(opts.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.full_name} ({o.relation})</option>)}
+          </select>)}
+        </Field>
+        {opts.data && !opts.data.length && <p className="meta">No one is on the pickup list yet. Ask the school office to add them.</p>}
+        <div><button type="submit" className="btn btn-primary btn-sm">Ask the school</button></div>
+      </form>
+      {passes.loading ? <LoadingState /> : passes.error ? <ApiErrorView error={passes.error} /> : !passes.data?.length ? <p className="meta">No early pickup requests.</p> : (
+        <ul className="item-list">{passes.data.map((p) => (
+          <li key={p.id}><div style={{ flex: "1 1 100%" }}>
+            <strong>{formatDateTime(p.leave_at)}</strong> <span className="meta">· {p.reason}{p.pickup ? ` · ${p.pickup.full_name}` : ""}{p.decision_note ? ` · school: ${p.decision_note}` : ""}</span>{" "}
+            <StatusBadge status={p.status} />
+            {(p.status === "requested" || p.status === "approved") && <button type="button" className="btn btn-ghost btn-sm" onClick={() => cancel(p.id)}>Cancel</button>}
+          </div></li>))}
+        </ul>
+      )}
+    </div>
+  );
+}

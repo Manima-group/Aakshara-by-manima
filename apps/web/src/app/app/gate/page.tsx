@@ -24,6 +24,7 @@ function Gate() {
   const tabs = [
     ...(visitorsOn ? [{ id: "visitors", label: "Visitors" }] : []),
     ...(can("campus.gate.operate") ? [{ id: "pickup", label: "Student pickup" }] : []),
+    ...(can("campus.gate.operate") || can("campus.gate.pass_approve") ? [{ id: "student-passes", label: "Early pickup" }] : []),
     ...(visitorsOn && can("campus.gate.administer") ? [{ id: "passes", label: "Visitor passes" }] : []),
     ...(can("campus.gate.administer") ? [{ id: "log", label: "Gate log" }] : []),
   ];
@@ -37,6 +38,7 @@ function Gate() {
         {tab === "visitors" && <Visitors canOperate={can("campus.gate.operate")} />}
         {tab === "pickup" && <PickupCheck />}
         {tab === "passes" && <Passes />}
+        {tab === "student-passes" && <StudentPasses canApprove={can("campus.gate.pass_approve")} canRelease={can("campus.gate.operate")} />}
         {tab === "log" && <GateLog />}
       </div>
     </>
@@ -47,6 +49,12 @@ const WHY: Record<string, string> = {
   identity_unverified: "Ask for the last 4 digits of their phone number before releasing the child",
   identity_unverifiable: "No identity details are on file for this person",
   guardian_link_inactive: "This guardian's link to the child is no longer active",
+  pass_not_approved: "This early pickup has not been approved",
+  pass_already_used: "This early pickup was already used",
+  outside_pass_window: "This early pickup is for a different time",
+  wrong_campus: "This child belongs to another campus",
+  pickup_required: "A child under 18 must leave with someone on the pickup list",
+  authorisation_revoked: "This person was removed from the pickup list",
 };
 
 function VerdictBox({ v }: { v: Verdict }) {
@@ -89,6 +97,54 @@ function Visitors({ canOperate }: { canOperate: boolean }) {
         <ul className="bed-list">{list.data.map((v) => (
           <li key={v.id}><strong>{v.visitor_name}</strong> <span className="meta">{v.purpose} · in since {formatDateTime(v.checked_in_at)}</span>
             {canOperate && <button type="button" className="btn btn-ghost btn-sm" onClick={() => out(v)}>Check out</button>}</li>))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+type StudentPass = { id: string; student: string | null; reason: string; leave_at: string; status: string; requested_by_me: boolean; pickup: { full_name: string; relation: string } | null };
+
+/** Early pickup passes: approvers decide (never their own request); gate staff release with the collector's identity checked. */
+function StudentPasses({ canApprove, canRelease }: { canApprove: boolean; canRelease: boolean }) {
+  const [status, setStatus] = useState(canApprove ? "requested" : "approved");
+  const list = useApi<StudentPass[]>(`/campus/gate/student-passes?status=${status}`);
+  const [phone, setPhone] = useState<Record<string, string>>({});
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  async function decide(p: StudentPass, decision: "approve" | "reject") {
+    setErr(null);
+    try { await api(`/campus/gate/student-passes/${p.id}/decision`, { body: { decision } }); list.reload(); } catch (x) { setErr(x); }
+  }
+  async function release(p: StudentPass) {
+    setErr(null);
+    try { setVerdict(await api<Verdict>(`/campus/gate/student-passes/${p.id}/release`, { body: { phone_last4: phone[p.id] || null } })); list.reload(); } catch (x) { setErr(x); }
+  }
+  return (
+    <div className="stack">
+      <div className="filter-bar">
+        <label htmlFor="sp-status">Show</label>
+        <select id="sp-status" className="input" style={{ maxWidth: 220 }} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="requested">Waiting for approval</option><option value="approved">Approved</option>
+          <option value="used">Used</option><option value="rejected">Declined</option><option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      {verdict && <VerdictBox v={verdict} />}
+      {err ? <ApiErrorView error={err} /> : null}
+      {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} /> : !list.data?.length ? <EmptyState title="Nothing here">Early pickup requests from families and staff appear here.</EmptyState> : (
+        <ul className="item-list">{list.data.map((p) => (
+          <li key={p.id}><div style={{ flex: "1 1 100%" }} className="stack">
+            <div><strong>{p.student}</strong> <span className="meta">· {formatDateTime(p.leave_at)} · {p.reason}{p.pickup ? ` · with ${p.pickup.full_name} (${humanize(p.pickup.relation)})` : ""}</span> <StatusBadge status={p.status} /></div>
+            <div className="filter-bar">
+              {canApprove && p.status === "requested" && (p.requested_by_me ? <span className="meta">You asked for this; someone else approves it.</span> : <>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => decide(p, "approve")}>Approve</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => decide(p, "reject")}>Decline</button></>)}
+              {canRelease && p.status === "approved" && <>
+                <label htmlFor={`sp-ph-${p.id}`}>Phone last 4</label>
+                <input id={`sp-ph-${p.id}`} className="input" style={{ maxWidth: 90 }} inputMode="numeric" pattern="\d{4}" maxLength={4} value={phone[p.id] ?? ""} onChange={(e) => setPhone({ ...phone, [p.id]: e.target.value })} />
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => release(p)}>Check and release</button></>}
+            </div>
+          </div></li>))}
         </ul>
       )}
     </div>

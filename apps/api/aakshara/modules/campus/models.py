@@ -126,6 +126,26 @@ class VisitorPass(TenantModel):
     checked_out_at: Mapped[datetime | None]
 
 
+class StudentGatePass(TenantModel):
+    """A student leaving during the day (V4-15.02.02): asked for, approved by a different person, used once at the gate."""
+
+    __tablename__ = "student_gate_pass"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    reason: Mapped[str] = mapped_column(String(300))
+    leave_at: Mapped[datetime]
+    return_by: Mapped[datetime | None]
+    pickup_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("authorized_pickup.id"))
+    status: Mapped[str] = mapped_column(String(20), default="requested")  # requested|approved|rejected|cancelled|used
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(300))
+    used_at: Mapped[datetime | None]
+    used_by_operator: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    __table_args__ = (Index("ix_gate_pass_status", "tenant_id", "status", "leave_at"),)
+
+
 class GateLog(TenantModel):
     """Append-only gate audit trail."""
 

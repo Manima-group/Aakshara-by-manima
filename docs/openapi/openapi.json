@@ -3646,6 +3646,57 @@
         "title": "GRNLine",
         "type": "object"
       },
+      "GatePassIn": {
+        "properties": {
+          "leave_at": {
+            "format": "date-time",
+            "title": "Leave At",
+            "type": "string"
+          },
+          "pickup_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Id"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "return_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return By"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "reason",
+          "leave_at"
+        ],
+        "title": "GatePassIn",
+        "type": "object"
+      },
       "GraphIn": {
         "properties": {
           "graph": {
@@ -6828,20 +6879,6 @@
           "reason"
         ],
         "title": "RejectIn",
-        "type": "object"
-      },
-      "ReleaseIn": {
-        "properties": {
-          "release_at": {
-            "format": "date-time",
-            "title": "Release At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "release_at"
-        ],
-        "title": "ReleaseIn",
         "type": "object"
       },
       "ReopenDecisionIn": {
@@ -10461,6 +10498,62 @@
         "title": "VerifyIn",
         "type": "object"
       },
+      "aakshara__modules__campus__routes_gate__DecideIn": {
+        "properties": {
+          "decision": {
+            "pattern": "^(approve|reject)$",
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "DecideIn",
+        "type": "object"
+      },
+      "aakshara__modules__campus__routes_gate__ReleaseIn": {
+        "properties": {
+          "pass_code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Code"
+          },
+          "phone_last4": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Last4"
+          }
+        },
+        "title": "ReleaseIn",
+        "type": "object"
+      },
       "aakshara__modules__campus__routes_hostel__AllocIn": {
         "properties": {
           "bed_id": {
@@ -11288,15 +11381,33 @@
             "type": "string"
           },
           "recipient": {
-            "maxLength": 254,
-            "minLength": 5,
-            "title": "Recipient",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient"
+          },
+          "recipient_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Id"
           }
         },
         "required": [
-          "channel",
-          "recipient"
+          "channel"
         ],
         "title": "SendIn",
         "type": "object"
@@ -11661,6 +11772,20 @@
           "body"
         ],
         "title": "QuestionIn",
+        "type": "object"
+      },
+      "aakshara__modules__exams__routes__ReleaseIn": {
+        "properties": {
+          "release_at": {
+            "format": "date-time",
+            "title": "Release At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "release_at"
+        ],
+        "title": "ReleaseIn",
         "type": "object"
       },
       "aakshara__modules__exams__routes__ReviewIn": {
@@ -20938,6 +21063,295 @@
         ]
       }
     },
+    "/api/v1/campus/gate/student-passes": {
+      "get": {
+        "operationId": "list_gate_passes_api_v1_campus_gate_student_passes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(requested|approved|rejected|cancelled|used)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "student_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Student Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Gate Passes",
+        "tags": [
+          "campus-gate"
+        ]
+      },
+      "post": {
+        "description": "A teacher or a guardian asks for a child to leave early. Nothing is allowed at the gate until approved.",
+        "operationId": "request_gate_pass_api_v1_campus_gate_student_passes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GatePassIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Gate Pass",
+        "tags": [
+          "campus-gate"
+        ]
+      }
+    },
+    "/api/v1/campus/gate/student-passes/pickup-options/{student_id}": {
+      "get": {
+        "description": "Who may collect this child today: names and relation only, for the person asking for a pass.",
+        "operationId": "gate_pass_pickup_options_api_v1_campus_gate_student_passes_pickup_options__student_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gate Pass Pickup Options",
+        "tags": [
+          "campus-gate"
+        ]
+      }
+    },
+    "/api/v1/campus/gate/student-passes/{pass_id}/cancel": {
+      "post": {
+        "operationId": "cancel_gate_pass_api_v1_campus_gate_student_passes__pass_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pass_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pass Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Gate Pass",
+        "tags": [
+          "campus-gate"
+        ]
+      }
+    },
+    "/api/v1/campus/gate/student-passes/{pass_id}/decision": {
+      "post": {
+        "operationId": "decide_gate_pass_api_v1_campus_gate_student_passes__pass_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pass_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pass Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_gate__DecideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Gate Pass",
+        "tags": [
+          "campus-gate"
+        ]
+      }
+    },
+    "/api/v1/campus/gate/student-passes/{pass_id}/release": {
+      "post": {
+        "description": "The gate lets the child go only on an approved pass, in its time window, at the child's own campus, with the\nnamed pickup person's identity checked against the current pickup list and guardian link. Otherwise: office.",
+        "operationId": "release_on_gate_pass_api_v1_campus_gate_student_passes__pass_id__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pass_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pass Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_gate__ReleaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release On Gate Pass",
+        "tags": [
+          "campus-gate"
+        ]
+      }
+    },
     "/api/v1/campus/gate/students": {
       "get": {
         "description": "Pickup desk lookup: first name + last initial and admission number only (minimum needed to decide).",
@@ -20976,6 +21390,48 @@
           }
         },
         "summary": "Gate Student Search",
+        "tags": [
+          "campus-gate"
+        ]
+      }
+    },
+    "/api/v1/campus/gate/students/{student_id}/passes-today": {
+      "get": {
+        "description": "What the gate needs to decide: approved passes for today, names and times only.",
+        "operationId": "gate_passes_today_api_v1_campus_gate_students__student_id__passes_today_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gate Passes Today",
         "tags": [
           "campus-gate"
         ]
@@ -29874,7 +30330,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReleaseIn"
+                "$ref": "#/components/schemas/aakshara__modules__exams__routes__ReleaseIn"
               }
             }
           },

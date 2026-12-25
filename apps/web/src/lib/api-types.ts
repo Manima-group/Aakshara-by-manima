@@ -2850,6 +2850,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/gate/student-passes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Gate Passes */
+        get: operations["list_gate_passes_api_v1_campus_gate_student_passes_get"];
+        put?: never;
+        /**
+         * Request Gate Pass
+         * @description A teacher or a guardian asks for a child to leave early. Nothing is allowed at the gate until approved.
+         */
+        post: operations["request_gate_pass_api_v1_campus_gate_student_passes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/gate/student-passes/pickup-options/{student_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gate Pass Pickup Options
+         * @description Who may collect this child today: names and relation only, for the person asking for a pass.
+         */
+        get: operations["gate_pass_pickup_options_api_v1_campus_gate_student_passes_pickup_options__student_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/gate/student-passes/{pass_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Gate Pass */
+        post: operations["cancel_gate_pass_api_v1_campus_gate_student_passes__pass_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/gate/student-passes/{pass_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Gate Pass */
+        post: operations["decide_gate_pass_api_v1_campus_gate_student_passes__pass_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/gate/student-passes/{pass_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release On Gate Pass
+         * @description The gate lets the child go only on an approved pass, in its time window, at the child's own campus, with the
+         *     named pickup person's identity checked against the current pickup list and guardian link. Otherwise: office.
+         */
+        post: operations["release_on_gate_pass_api_v1_campus_gate_student_passes__pass_id__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/gate/students": {
         parameters: {
             query?: never;
@@ -2862,6 +2958,26 @@ export interface paths {
          * @description Pickup desk lookup: first name + last initial and admission number only (minimum needed to decide).
          */
         get: operations["gate_student_search_api_v1_campus_gate_students_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/gate/students/{student_id}/passes-today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gate Passes Today
+         * @description What the gate needs to decide: approved passes for today, names and times only.
+         */
+        get: operations["gate_passes_today_api_v1_campus_gate_students__student_id__passes_today_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13213,6 +13329,25 @@ export interface components {
             /** Qty */
             qty: number;
         };
+        /** GatePassIn */
+        GatePassIn: {
+            /**
+             * Leave At
+             * Format: date-time
+             */
+            leave_at: string;
+            /** Pickup Id */
+            pickup_id?: string | null;
+            /** Reason */
+            reason: string;
+            /** Return By */
+            return_by?: string | null;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+        };
         /** GraphIn */
         GraphIn: {
             /** Graph */
@@ -14496,14 +14631,6 @@ export interface components {
         RejectIn: {
             /** Reason */
             reason: string;
-        };
-        /** ReleaseIn */
-        ReleaseIn: {
-            /**
-             * Release At
-             * Format: date-time
-             */
-            release_at: string;
         };
         /** ReopenDecisionIn */
         ReopenDecisionIn: {
@@ -15867,6 +15994,20 @@ export interface components {
             /** Verified */
             verified: boolean;
         };
+        /** DecideIn */
+        aakshara__modules__campus__routes_gate__DecideIn: {
+            /** Decision */
+            decision: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** ReleaseIn */
+        aakshara__modules__campus__routes_gate__ReleaseIn: {
+            /** Pass Code */
+            pass_code?: string | null;
+            /** Phone Last4 */
+            phone_last4?: string | null;
+        };
         /** AllocIn */
         aakshara__modules__campus__routes_hostel__AllocIn: {
             /**
@@ -16232,7 +16373,9 @@ export interface components {
             /** Channel */
             channel: string;
             /** Recipient */
-            recipient: string;
+            recipient?: string | null;
+            /** Recipient Id */
+            recipient_id?: string | null;
         };
         /** TemplateIn */
         aakshara__modules__documents__routes__TemplateIn: {
@@ -16371,6 +16514,14 @@ export interface components {
             subject_id: string;
             /** Topic */
             topic: string;
+        };
+        /** ReleaseIn */
+        aakshara__modules__exams__routes__ReleaseIn: {
+            /**
+             * Release At
+             * Format: date-time
+             */
+            release_at: string;
         };
         /** ReviewIn */
         aakshara__modules__exams__routes__ReviewIn: {
@@ -22905,6 +23056,203 @@ export interface operations {
             };
         };
     };
+    list_gate_passes_api_v1_campus_gate_student_passes_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                student_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_gate_pass_api_v1_campus_gate_student_passes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatePassIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gate_pass_pickup_options_api_v1_campus_gate_student_passes_pickup_options__student_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_gate_pass_api_v1_campus_gate_student_passes__pass_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pass_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_gate_pass_api_v1_campus_gate_student_passes__pass_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pass_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_gate__DecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_on_gate_pass_api_v1_campus_gate_student_passes__pass_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pass_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_gate__ReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     gate_student_search_api_v1_campus_gate_students_get: {
         parameters: {
             query: {
@@ -22912,6 +23260,37 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gate_passes_today_api_v1_campus_gate_students__student_id__passes_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -29672,7 +30051,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReleaseIn"];
+                "application/json": components["schemas"]["aakshara__modules__exams__routes__ReleaseIn"];
             };
         };
         responses: {

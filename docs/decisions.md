@@ -226,3 +226,18 @@ Switching off student.master, academics.structure or guardian.access while modul
 
 ## D-MIG-02 — Migrated opening balances reach the fee ledger, and reconciliation checks it (2026-12-25)
 The migration engine announced opening balances as `{fee_head_code, source_ref}` while the finance handler required `source_key`, so every migrated balance dead-lettered and never became a due, yet reconciliation compared only the migration table and reported "Totals match". The engine now sends `source_key` (`ob:<fee head>:<source ref>`), the handler accepts both shapes, and reconciliation is balanced only when the fee ledger holds exactly the imported balances (`opening_balance_ledger_minor`, `opening_balances_not_posted`).
+
+## D-API-01 Receipt send recipients and async job ids (2026-12-25)
+`POST /receipts/{id}/send` now takes `recipient_id` (a current, verified guardian of the receipt's student). A typed
+address is accepted only when it matches a contact on record (guardian, or an adult student's own login email);
+anything else is 422 `recipient_not_linked`. Before this, any address could be typed. `template_id` is not accepted:
+a receipt is delivered with the template version it was issued under, so sending cannot change its content.
+Async responses (receipt send, bulk documents, migration jobs) all carry `job_id`.
+
+## D-GATEPASS-01 Student gate passes (2026-12-25)
+A guardian (own children only), a teacher (own sections) or the principal asks for a child to leave early, naming
+someone on the child's pickup list (required under 18). A different person with `campus.gate.pass_approve`
+(principal, campus admin, owner) approves or declines. At the gate, the pass works once, from 30 minutes before to
+3 hours after the leaving time, at the child's own campus, and only after the collector passes the same checks as an
+ordinary pickup (current entry, guardian link, last 4 phone digits or pass code). Anything else is sent to the
+office and logged. Assumption: these window lengths are reversible settings for Manima to confirm.

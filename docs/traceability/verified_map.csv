@@ -123,7 +123,7 @@ V4-15.02.04,partial,test_revoked_or_expired_pickup_never_accepted,revoked/expire
 V4-23.02.07,full,test_kokila_refuses_forbidden_actions;test_kokila_prompt_injection_is_data_only,
 V4-07.02.03,full,test_rollover_preview_exception_approve_execute_rerun,
 V4-23.01.04,full,test_migration_mode_and_preferences_suppress;test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,
-V4-15.02.02,partial,test_guardian_pickup_follows_the_guardian_link_and_identity_is_always_checked;test_revoked_or_expired_pickup_never_accepted,"partial: pickup list, revocation/expiry, guardian-link cross-check (custody restriction, ended link) and escalation when identity unchecked tested; student gate pass not built, campus policy at the gate not separately asserted"
+V4-15.02.02,full,test_gate_pass_request_approval_and_release;test_gate_pass_needs_a_second_person_window_and_a_current_pickup;test_guardian_pickup_follows_the_guardian_link_and_identity_is_always_checked;test_revoked_or_expired_pickup_never_accepted,"student gate pass (request, different approver, window, campus, used once), pickup list, revocation, guardian-link check, office escalation when identity uncertain (D-GATEPASS-01)"
 V4-07.04.01,full,test_leave_approval_flags_absences_without_overwriting;test_leave_request_carries_private_supporting_evidence,"scanned private evidence, uploader-only attach, signed audited view; teacher/principal approvals; no overwrite"
 V4-07.01.05,full,test_deferral_keeps_history_and_readmission_rejoins_class;test_clearance_blocks_then_override_tc_and_readmit;test_college_graduation_clearance_includes_credits,"transfer, readmission, graduation, gap year/deferral keep record and history"
 V4-16.01.04,full,test_borrowing_records_restricted_to_library_staff,
@@ -378,7 +378,7 @@ V4-31.15.06,full,test_provider_readiness_gates_live_actions_not_history;test_pro
 V4-31.15.07,full,test_unknown_feature_keys_and_modes_are_denied;test_no_code_checks_an_unregistered_feature_key,unknown keys refused by API and absent from code
 V4-32.16.01,full,test_a_plan_grants_features_never_role_permissions;test_scheduled_override_takes_effect_while_cached,"one resolver; capabilities list every key with state, reason and config version"
 V4-24.03.02,full,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover;test_cancel_at_batch_boundary_and_bad_inputs,"bounded batches, crash rolls back the batch, rerun resumes from checkpoint without duplicates, cancel at batch boundary, busy guard"
-V4-24.03.04,partial,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,partial: automations and notifications suppressed while migration mode is on; live payment callback suppression in staging not asserted
+V4-24.03.04,full,test_migration_mode_parks_events;test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,payment webhooks are parked (no payment posted) while migration mode is on; historical notifications and automations suppressed
 V4-24.04.01,partial,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover;test_college_xlsx_and_guardian_json,"partial: source/target student counts, opening balances in migration table AND fee ledger reconcile (balanced only when posted); payments/refunds, receipt references and journals import not built"
 V4-24.02.06,full,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,error report CSV (formula-safe) downloadable; corrected delta file revalidated by a new dry run
 V4-27.01.05,full,test_tenant_local_identifiers_are_unique;test_revaluation_creates_new_result_version_and_append_only,tenant-local unique codes/numbers; result versions append-only
@@ -389,3 +389,17 @@ V4-27.06.01,full,test_one_active_rules_are_partial_unique_indexes;test_offer_app
 V4-27.11.01,full,test_tenant_local_identifiers_are_unique;test_one_active_rules_are_partial_unique_indexes,"unique tenant codes, enrolment per student/year, guardian link uniqueness"
 V4-27.11.03,full,test_one_active_rules_are_partial_unique_indexes,partial unique indexes where active state matters
 V4-27.12.03,full,test_references_are_by_id_and_never_cascade_deletes;test_unbalanced_journal_rejected_and_lines_append_only,no ON DELETE CASCADE/SET NULL anywhere; journal lines append-only
+V4-29.01.06,full,test_status_code_classes_share_one_envelope;test_scanner_outage_refuses_upload_with_503_not_infected,"401/403/404/409/422/429 share {code,message,request_id} envelope, 429 has Retry-After; 503 for scanner outage"
+V4-29.03.01,full,test_capabilities_list_permitted_actions_for_the_ui;test_enable_commit_audit_and_capabilities,"config_version, every feature with state+reason, permissions list (UI hint only)"
+V4-29.04.01,full,test_enable_commit_audit_and_capabilities;test_stale_version_rejected;test_history_has_reason_requester_approver_and_version,"preview with expected_version returns before/after, outstanding work and dependents; stale version refused"
+V4-29.04.02,full,test_enable_commit_audit_and_capabilities;test_history_has_reason_requester_approver_and_version,preview endpoint path; outstanding obligations shown to approver
+V4-29.05.01,full,test_enable_commit_audit_and_capabilities;test_sensitive_change_needs_different_approver;test_scheduled_and_expiring_overrides_resolve_by_time,commit preview_id+reason(+effective_at) -> committed or pending_approval
+V4-29.05.02,full,test_enable_commit_audit_and_capabilities,commit endpoint path
+V4-29.06.01,full,test_order_requires_idempotency_key_and_replays;test_guardian_cannot_order_for_other_child,sandbox provider only; live checkout blocked on Manima (C-payments)
+V4-29.07.01,full,test_invalid_signature_writes_nothing;test_duplicate_and_concurrent_deliveries_post_once;test_amount_or_currency_mismatch_is_flagged,signed event stored then posted asynchronously; sandbox signatures
+V4-29.08.01,full,test_each_institution_uses_only_its_own_published_receipt_template;test_guardian_receipt_access_only_own_child_and_verify,authorised short-lived link; other tenant/child 404
+V4-29.09.01,partial,test_receipt_send_goes_only_to_family_on_record;test_delivery_failure_never_touches_payment,"channel + recipient_id -> 202 job_id, family-on-record only; template_id not accepted: the receipt keeps the template it was issued with (D-API-01)"
+V4-29.10.01,full,test_project_detail_for_screen;test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,202 + job_id; counts/issues and mapping version after processing
+V4-29.11.01,full,test_30_parallel_quiz_submissions_are_exactly_30_immutable_attempts;test_simultaneous_autosave_conflict_and_attempt_limit,"answers+version submit; resubmit is a duplicate, attempt immutable"
+V4-29.12.01,full,test_rejection_concurrency_idempotency_and_cancel;test_school_a_single_level_leave,decision+task+version -> new status; stale 409; idempotent replay
+V4-29.13.04,full,test_async_jobs_return_202_job_id_and_tenant_scoped_status;test_project_detail_for_screen;test_receipt_send_goes_only_to_family_on_record,202 + job_id with status/progress/error_summary; polling tenant-scoped; migration cancel

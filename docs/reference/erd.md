@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 302 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 303 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -1406,6 +1406,25 @@ erDiagram
         DATETIME created_at
         UUID created_by
     }
+    student_gate_pass {
+        UUID student_id FK
+        UUID campus_id FK
+        VARCHAR reason
+        DATETIME leave_at
+        DATETIME return_by
+        UUID pickup_id FK
+        VARCHAR status
+        UUID requested_by FK
+        UUID decided_by FK
+        DATETIME decided_at
+        VARCHAR decision_note
+        DATETIME used_at
+        UUID used_by_operator FK
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
     supplier_bill {
         UUID po_id FK
         VARCHAR bill_no
@@ -1515,7 +1534,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `boarding_event.student_id` → `student`, `cctv_camera.campus_id` → `campus`, `cctv_footage_request.decided_by` → `app_user`, `checkup_result.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `fixed_asset.campus_id` → `campus`, `fixed_asset.disposal_requested_by` → `app_user`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `lab.campus_id` → `campus`, `lab_booking.section_id` → `section`, `lab_movement.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `postal_entry.campus_id` → `campus`, `purchase_request.budget_id` → `budget`, `student_allergy.student_id` → `student`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
+Cross-domain references: `boarding_event.student_id` → `student`, `cctv_camera.campus_id` → `campus`, `cctv_footage_request.decided_by` → `app_user`, `checkup_result.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `fixed_asset.campus_id` → `campus`, `fixed_asset.disposal_requested_by` → `app_user`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `lab.campus_id` → `campus`, `lab_booking.section_id` → `section`, `lab_movement.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `postal_entry.campus_id` → `campus`, `purchase_request.budget_id` → `budget`, `student_allergy.student_id` → `student`, `student_gate_pass.campus_id` → `campus`, `student_gate_pass.decided_by` → `app_user`, `student_gate_pass.pickup_id` → `authorized_pickup`, `student_gate_pass.requested_by` → `app_user`, `student_gate_pass.student_id` → `student`, `student_gate_pass.used_by_operator` → `app_user`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
 
 ## career
 

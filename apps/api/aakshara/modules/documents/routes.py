@@ -9,11 +9,12 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Query, Response
-from pydantic import BaseModel, Field
-from sqlalchemy import select, text
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import or_, select, text
 
 from ...core.access import Ctx, access, public
-from ...core.errors import Conflict, Forbidden, NotFound
+from ...core.clock import institution_today
+from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.models import Job, StoredFile
 from ...core.scope import can_see_student, student_scope
 from ...core.storage import storage
@@ -135,11 +136,47 @@ def print_receipt(receipt_id: str, body: PrintIn, ctx: Ctx = access("documents.p
 
 class SendIn(BaseModel):
     channel: str = Field(pattern=r"^(whatsapp|email|sms_link)$")
-    recipient: str = Field(min_length=5, max_length=254)
+    recipient_id: uuid.UUID | None = None  # a guardian linked to the receipt's student (preferred)
+    recipient: str | None = Field(default=None, min_length=5, max_length=254)
+
+    @model_validator(mode="after")
+    def _one(self):
+        if (self.recipient_id is None) == (self.recipient is None):
+            raise ValueError("Give either recipient_id or recipient")
+        return self
+
+
+def _recipient_address(ctx: Ctx, r: Receipt, body: SendIn) -> str:
+    """Receipts go only to the family on record (V4-29.09.01): a verified, current guardian of the receipt's
+    student, or the adult student themself. A typed address must be one of those contacts; nothing else."""
+    from ..identity.models import User
+    from ..students.models import Guardian, GuardianStudent, Student
+    today = institution_today()
+    links = ctx.db.execute(select(Guardian).join(GuardianStudent, GuardianStudent.guardian_id == Guardian.id).where(
+        GuardianStudent.student_id == r.student_id, GuardianStudent.verified.is_(True), GuardianStudent.can_view.is_(True),
+        or_(GuardianStudent.valid_to.is_(None), GuardianStudent.valid_to >= today))).scalars().all()
+    field = "email" if body.channel == "email" else "phone"
+    if body.recipient_id is not None:
+        g = next((x for x in links if x.id == body.recipient_id), None)
+        if g is None:
+            raise Unprocessable("That person is not a current guardian of this student", code="recipient_not_linked")
+        addr = getattr(g, field)
+        if not addr:
+            raise Unprocessable(f"No {field} on record for this guardian", code="recipient_no_contact")
+        return addr
+    typed = body.recipient.strip()
+    known = {(getattr(g, field) or "").strip().lower() for g in links}
+    st = ctx.db.get(Student, r.student_id)
+    if st is not None and st.is_adult and st.user_id and field == "email":
+        u = ctx.db.get(User, st.user_id)
+        known.add((u.email or "").lower() if u else "")
+    if typed.lower() not in known - {""}:
+        raise Unprocessable("Send receipts only to the family's contact on record", code="recipient_not_linked")
+    return typed
 
 
 def _delivery_out(d: DeliveryAttempt) -> dict:
-    return {"id": str(d.id), "channel": d.channel, "recipient": d.recipient_masked, "status": d.status,
+    return {"id": str(d.id), "job_id": str(d.id), "channel": d.channel, "recipient": d.recipient_masked, "status": d.status,
             "attempts": d.attempts, "failure_reason": d.failure_reason, "sandbox": d.sandbox}
 
 
@@ -149,9 +186,11 @@ def send_receipt(receipt_id: str, body: SendIn, ctx: Ctx = access("documents.rec
     if body.channel == "whatsapp":
         ctx.require_feature("documents.whatsapp")
     r = _receipt(ctx, receipt_id)
+    addr = _recipient_address(ctx, r, body)
     d = D.request_delivery(ctx.db, target_type="receipt", target_id=r.id, channel=body.channel,
-                           recipient=body.recipient.strip(), actor=ctx.user_id)
-    ctx.audit("documents.receipt_send_requested", "receipt", r.id, after={"channel": body.channel})
+                           recipient=addr, actor=ctx.user_id)
+    ctx.audit("documents.receipt_send_requested", "receipt", r.id,
+              after={"channel": body.channel, "recipient_id": str(body.recipient_id) if body.recipient_id else None})
     return _delivery_out(d)
 
 
@@ -473,7 +512,8 @@ class BulkIn(BaseModel):
 
 def _job_out(ctx: Ctx, job: Job) -> dict:
     items = ctx.db.scalars(select(BulkJobItem).where(BulkJobItem.job_id == job.id)).all()
-    return {"id": str(job.id), "status": job.status, "total": job.total, "progress": job.progress, "result": job.result,
+    return {"id": str(job.id), "job_id": str(job.id), "status": job.status, "total": job.total, "progress": job.progress,
+            "result": job.result,
             "error_summary": job.error_summary,
             "items": [{"subject_id": str(i.subject_id), "status": i.status, "attempts": i.attempts, "error": i.error,
                        "issue_id": str(i.issue_id) if i.issue_id else None} for i in items]}
