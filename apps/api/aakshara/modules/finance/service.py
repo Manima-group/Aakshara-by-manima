@@ -44,6 +44,8 @@ CHART = [
     ("4140", "Examination fee income", "income"), ("4150", "Other fee income", "income"),
     ("4200", "Late fee income", "income"), ("5100", "Gateway charges", "expense"), ("5110", "Tax on gateway charges", "expense"),
     ("5200", "Scholarships and concessions", "expense"), ("5300", "Salaries", "expense"),
+    ("1150", "Petty cash", "asset"), ("5400", "Petty cash expenses", "expense"),
+    ("5410", "Petty cash shortage", "expense"), ("5500", "Bad debts written off", "expense"),
 ]
 CLEARING = {"cash": "1100", "cheque": "1130", "transfer": "2200", "online": "1120", "upi_qr": "1120",
             "lender": "1140", "migration": "3000"}

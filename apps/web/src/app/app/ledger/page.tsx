@@ -10,7 +10,8 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 type Period = { id: string; code: string; start_date: string; end_date: string; status: string; reopen_until: string | null; checklist: Checklist | Record<string, never> };
-type Checklist = { pending_cheques: number; unmatched_bank_lines: number; trial_balance_balanced: boolean };
+type Checklist = { pending_cheques: number; unmatched_bank_lines: number; trial_balance_balanced: boolean; unposted_journal_requests?: number; pending_adjustments?: number;
+  receivables_minor?: number; advances_minor?: number; deposits_held_minor?: number };
 type TB = { rows: { account: string; name: string; currency: string; debit_minor: number; credit_minor: number; balance_minor: number }[]; totals: Record<string, { debit_minor: number; credit_minor: number }>; balanced: boolean };
 type Acct = { code: string; name: string; kind: string; active: boolean };
 type JLine = { account: string; name: string; debit_minor: number; credit_minor: number };
@@ -203,6 +204,7 @@ function Periods({ canClose, canReopen }: { canClose: boolean; canReopen: boolea
   const [closing, setClosing] = useState<{ p: Period; c: Checklist; lock: boolean } | null>(null);
   const [reopen, setReopen] = useState<Period | null>(null);
   const [rf, setRf] = useState({ until: "", reason: "" });
+  const [ack, setAck] = useState("");
   const [err, setErr] = useState<unknown>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const run = async (fn: () => Promise<unknown>, done: string) => { setErr(null); setMsg(null); try { await fn(); setMsg(done); list.reload(); } catch (x) { setErr(x); } };
@@ -210,7 +212,7 @@ function Periods({ canClose, canReopen }: { canClose: boolean; canReopen: boolea
     setErr(null);
     try { setClosing({ p, c: await api<Checklist>(`/finance/periods/${p.id}/checklist`), lock }); } catch (x) { setErr(x); }
   }
-  const issues = (c: Checklist) => [c.pending_cheques ? `${c.pending_cheques} cheque${c.pending_cheques === 1 ? "" : "s"} not yet cleared` : null, c.unmatched_bank_lines ? `${c.unmatched_bank_lines} bank credit${c.unmatched_bank_lines === 1 ? "" : "s"} not matched to a student` : null, c.trial_balance_balanced ? null : "trial balance does not balance"].filter(Boolean) as string[];
+  const issues = (c: Checklist) => [c.pending_cheques ? `${c.pending_cheques} cheque${c.pending_cheques === 1 ? "" : "s"} not yet cleared` : null, c.unmatched_bank_lines ? `${c.unmatched_bank_lines} bank credit${c.unmatched_bank_lines === 1 ? "" : "s"} not matched to a student` : null, c.unposted_journal_requests ? `${c.unposted_journal_requests} manual journal(s) waiting for approval` : null, c.pending_adjustments ? `${c.pending_adjustments} write-off or petty cash request(s) waiting` : null, c.trial_balance_balanced ? null : "trial balance does not balance"].filter(Boolean) as string[];
   return (
     <>
       {msg && <p role="status" className="card next-step">{msg}</p>}
@@ -235,8 +237,10 @@ function Periods({ canClose, canReopen }: { canClose: boolean; canReopen: boolea
           </tbody></table></div>
       )}
       <ConfirmDialog open={!!closing} title={closing ? `${closing.lock ? "Lock" : "Close"} ${closing.p.code}?` : ""} confirmLabel={closing?.lock ? "Lock for good" : "Close year"} destructive={closing?.lock}
-        onCancel={() => setClosing(null)} onConfirm={() => closing && run(() => api(`/finance/periods/${closing.p.id}/close`, { body: { lock: closing.lock } }), `${closing.p.code} ${closing.lock ? "locked" : "closed"}.`).then(() => setClosing(null))}
-        body={closing ? (issues(closing.c).length ? <div className="card next-step"><strong>Still open:</strong> {issues(closing.c).join("; ")}. You can close anyway; these are recorded with the close.</div> : <p>All clear: cheques cleared, bank credits matched and the books balance.</p>) : null}>
+        onCancel={() => setClosing(null)} onConfirm={() => closing && run(() => api(`/finance/periods/${closing.p.id}/close`, { body: { lock: closing.lock, acknowledge_open_items: !!ack, reason: ack || null } }), `${closing.p.code} ${closing.lock ? "locked" : "closed"}.`).then(() => { setClosing(null); setAck(""); })}
+        body={closing ? (issues(closing.c).length ? <div className="card next-step"><strong>Still open:</strong> {issues(closing.c).join("; ")}. {closing.c.trial_balance_balanced ? (closing.lock ? "Clear these before locking." : "To close anyway, explain below; the open items are recorded with the close.") : "The books must balance before the year can close."}</div> : <p>All clear: cheques cleared, bank credits matched, no requests waiting and the books balance.</p>) : null}>
+        {closing && "receivables_minor" in closing.c && <p className="meta">Confirm these balances: fees receivable {formatMinor(closing.c.receivables_minor ?? 0)}, advances held {formatMinor(closing.c.advances_minor ?? 0)}, deposits held {formatMinor(closing.c.deposits_held_minor ?? 0)}.</p>}
+        {closing && !closing.lock && issues(closing.c).length > 0 && closing.c.trial_balance_balanced && <Field id="cl-ack" label="Why close with open items" hint="At least 15 characters">{(a) => <input {...a} className="input" value={ack} onChange={(e) => setAck(e.target.value)} />}</Field>}
         {closing?.lock && <p className="meta">A locked year can never be reopened.</p>}
       </ConfirmDialog>
       <ConfirmDialog open={!!reopen} title={`Allow corrections in ${reopen?.code ?? ""}?`} confirmLabel="Allow corrections" onCancel={() => setReopen(null)}

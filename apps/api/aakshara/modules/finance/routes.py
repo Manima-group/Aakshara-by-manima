@@ -1030,12 +1030,15 @@ def period_checklist(period_id: str, ctx: Ctx = access("finance.ledger", "financ
 
 class CloseIn(BaseModel):
     lock: bool = False
+    acknowledge_open_items: bool = False  # open cheques/bank lines/requests carried forward; reason recorded
+    reason: str | None = Field(default=None, max_length=500)
 
 
 @router.post("/periods/{period_id}/close")
 def close_period(period_id: str, body: CloseIn, ctx: Ctx = access("finance.ledger", "finance.close.administer",
                                                                    history=True)):
-    p = ops.close_period(ctx.db, _get(ctx, FiscalPeriod, period_id), ctx.user_id, lock=body.lock)
+    p = ops.close_period(ctx.db, _get(ctx, FiscalPeriod, period_id), ctx.user_id, lock=body.lock,
+                         acknowledge_open_items=body.acknowledge_open_items, reason=body.reason)
     ctx.audit("finance.period_closed", "fiscal_period", p.id, after={"status": p.status, "checklist": p.checklist})
     return _period_out(p)
 

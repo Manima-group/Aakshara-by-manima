@@ -412,6 +412,8 @@ POST,/api/v1/exams/vault/questions,tenant,exams.vault,exams.vault.author,
 GET,/api/v1/exams/vault/questions/{qid},tenant,exams.vault,exams.vault.author,
 POST,/api/v1/exams/vault/questions/{qid}/review,tenant,exams.vault,exams.vault.review,
 GET,/api/v1/files/blob,public,short-lived signed download token,,
+GET,/api/v1/finance/approval-limits,tenant,finance.ledger,finance.limit.read,
+PUT,/api/v1/finance/approval-limits,tenant,finance.ledger,finance.limit.administer,
 GET,/api/v1/finance/bank-lines,tenant,finance.reconcile,finance.reconcile.read,yes
 POST,/api/v1/finance/bank-lines/import,tenant,finance.reconcile,finance.reconcile.administer,yes
 POST,/api/v1/finance/bank-lines/{line_id}/match,tenant,finance.reconcile,finance.reconcile.administer,yes
@@ -426,6 +428,7 @@ POST,/api/v1/finance/concessions/{concession_id}/decide,tenant,finance.fees,fina
 POST,/api/v1/finance/credit/applications,tenant,finance.credit,finance.credit.administer,
 POST,/api/v1/finance/credit/applications/{application_id}/disbursements,tenant,finance.credit,finance.credit.administer,
 GET,/api/v1/finance/dues,tenant,finance.fees,finance.invoice.read,yes
+POST,/api/v1/finance/evidence,tenant,finance.ledger,finance.payment.read,
 GET,/api/v1/finance/fee-heads,tenant,finance.fees,finance.fee.read,yes
 POST,/api/v1/finance/fee-heads,tenant,finance.fees,finance.fee.administer,
 GET,/api/v1/finance/fee-imports,tenant,finance.fees,finance.invoice.read,
@@ -472,6 +475,10 @@ GET,/api/v1/finance/periods,tenant,finance.ledger,finance.close.read,yes
 GET,/api/v1/finance/periods/{period_id}/checklist,tenant,finance.ledger,finance.close.read,yes
 POST,/api/v1/finance/periods/{period_id}/close,tenant,finance.ledger,finance.close.administer,yes
 POST,/api/v1/finance/periods/{period_id}/reopen,tenant,finance.ledger,finance.close.reopen,yes
+GET,/api/v1/finance/petty-cash,tenant,finance.ledger,finance.pettycash.read,
+POST,/api/v1/finance/petty-cash/expenses,tenant,finance.ledger,finance.pettycash.operate,
+POST,/api/v1/finance/petty-cash/replenish,tenant,finance.ledger,finance.pettycash.operate,
+POST,/api/v1/finance/petty-cash/{eid}/decide,tenant,finance.ledger,finance.pettycash.approve,
 POST,/api/v1/finance/quotations,tenant,finance.fees,finance.invoice.create,
 POST,/api/v1/finance/quotations/{quotation_id}/accept,tenant,finance.fees,finance.invoice.create,
 GET,/api/v1/finance/reconciliation/variance,tenant,finance.reconcile,finance.reconcile.read,yes
@@ -487,6 +494,9 @@ GET,/api/v1/finance/shifts/current,tenant,finance.offline,finance.cashier.read,
 POST,/api/v1/finance/shifts/{shift_id}/approve,tenant,finance.offline,finance.cashier.approve,yes
 POST,/api/v1/finance/shifts/{shift_id}/close,tenant,finance.offline,finance.cashier.operate,yes
 GET,/api/v1/finance/students/{student_id}/balance,tenant,finance.fees,finance.invoice.read,yes
+GET,/api/v1/finance/write-offs,tenant,finance.ledger,finance.writeoff.read,
+POST,/api/v1/finance/write-offs,tenant,finance.ledger,finance.writeoff.request,
+POST,/api/v1/finance/write-offs/{wid}/decide,tenant,finance.ledger,finance.writeoff.approve,
 GET,/api/v1/inbox,authenticated,,,
 GET,/api/v1/inbox/approvals,authenticated,,,
 POST,/api/v1/inbox/{item_id}/close,authenticated,,,

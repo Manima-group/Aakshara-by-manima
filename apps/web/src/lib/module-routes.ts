@@ -70,6 +70,7 @@ export const MODULE_ROUTES: ModuleRoute[] = [
   { slug: "reconciliation", label: "Reconciliation", group: "Finance", features: ["finance.reconcile"], permissions: ["finance.reconcile.read"], workspace: true,
     endpoint: "/finance/reconciliation/variance", columns: [c("reference", "Reference"), c("variance_minor", "Variance", "money"), c("status", "Status", "status")] },
   { slug: "budgets", label: "Budgets", group: "Finance", features: ["finance.budget"], permissions: ["finance.budget.read"] },
+  { slug: "finance-exceptions", label: "Write-offs & petty cash", group: "Finance", features: ["finance.ledger"], permissions: ["finance.writeoff.read", "finance.pettycash.read"] },
   { slug: "receipts", label: "Receipts", group: "Finance", features: ["documents.receipts"], permissions: ["documents.receipt.read"], workspace: true,
     endpoint: "/receipts", columns: [c("number", "Receipt"), c("student_name", "Student"), c("admission_no", "Admission no."), c("amount_minor", "Amount", "money"), c("financial_status", "Status", "status"), c("issued_at", "Issued", "date")] },
   { slug: "certificates", label: "Certificates", group: "Documents", features: ["documents.receipts"], permissions: ["documents.issue.read"] },

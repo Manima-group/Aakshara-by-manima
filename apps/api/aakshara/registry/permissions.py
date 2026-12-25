@@ -93,6 +93,9 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "credit": ("read", "administer"),
         "cashier": ("read", "operate", "approve"),
         "budget": ("read", "administer", "approve"),
+        "writeoff": ("read", "request", "approve"),
+        "pettycash": ("read", "operate", "approve"),
+        "limit": ("read", "administer"),
     },
     "documents": {
         "receipt": ("read", "print", "send", "reissue", "cancel"),
@@ -297,6 +300,10 @@ TENANT_ROLES["store_manager"] += ["campus.lab.*"]
 TENANT_ROLES["hr"] += ["connect.birthday.read", "connect.birthday.send"]
 TENANT_ROLES["gate_security"] += ["campus.cctv.read", "campus.cctv.operate"]
 TENANT_ROLES["principal"] += ["campus.cctv.approve", "tenancy.retention.read", "tenancy.retention.propose"]
+# Finance exceptions (V4-12.02.03/05): cashier keeps the petty cash book (D-FINEX-01).
+TENANT_ROLES["cashier"] += ["finance.pettycash.read", "finance.pettycash.operate"]
+TENANT_ROLES["principal"] += ["finance.writeoff.read", "finance.writeoff.approve", "finance.pettycash.read",
+                              "finance.pettycash.approve", "finance.limit.read"]
 # Discipline incidents (V4-07.04.03): teachers report, only the principal reads detail and closes (D-DISC-01).
 TENANT_ROLES["faculty"] += ["students.discipline.create"]
 TENANT_ROLES["hod"] += ["students.discipline.create"]

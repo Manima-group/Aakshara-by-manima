@@ -6047,6 +6047,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/approval-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Limits */
+        get: operations["limits_api_v1_finance_approval_limits_get"];
+        /** Set Limit */
+        put: operations["set_limit_api_v1_finance_approval_limits_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/bank-lines": {
         parameters: {
             query?: never;
@@ -6250,6 +6268,23 @@ export interface paths {
         get: operations["dues_api_v1_finance_dues_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Evidence */
+        post: operations["upload_evidence_api_v1_finance_evidence_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6978,6 +7013,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/petty-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Petty Cash */
+        get: operations["petty_cash_api_v1_finance_petty_cash_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/petty-cash/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Petty Expense */
+        post: operations["petty_expense_api_v1_finance_petty_cash_expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/petty-cash/replenish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Petty Replenish */
+        post: operations["petty_replenish_api_v1_finance_petty_cash_replenish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/petty-cash/{eid}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Petty Decide */
+        post: operations["petty_decide_api_v1_finance_petty_cash__eid__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/quotations": {
         parameters: {
             query?: never;
@@ -7198,6 +7301,41 @@ export interface paths {
         get: operations["student_balance_api_v1_finance_students__student_id__balance_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/write-offs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Write Offs */
+        get: operations["list_write_offs_api_v1_finance_write_offs_get"];
+        put?: never;
+        /** Request Write Off */
+        post: operations["request_write_off_api_v1_finance_write_offs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/write-offs/{wid}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Write Off */
+        post: operations["decide_write_off_api_v1_finance_write_offs__wid__decide_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11874,6 +12012,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_upload_evidence_api_v1_finance_evidence_post */
+        Body_upload_evidence_api_v1_finance_evidence_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_upload_file_api_v1_migration_projects__project_id__files_post */
         Body_upload_file_api_v1_migration_projects__project_id__files_post: {
             /**
@@ -12595,17 +12741,6 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** ExpenseIn */
-        ExpenseIn: {
-            /** Amount Minor */
-            amount_minor: number;
-            /** Category */
-            category: string;
-            /** Description */
-            description: string;
-            /** Evidence File Id */
-            evidence_file_id?: string | null;
-        };
         /** ExtensionIn */
         ExtensionIn: {
             /**
@@ -13080,6 +13215,20 @@ export interface components {
              * Format: uuid
              */
             unit_id: string;
+        };
+        /** LimitIn */
+        LimitIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "write_off" | "petty_cash_replenish";
+            /** Max Minor */
+            max_minor: number;
+            /** Reason */
+            reason: string;
+            /** Role */
+            role: string;
         };
         /** LiveIn */
         LiveIn: {
@@ -14074,6 +14223,15 @@ export interface components {
             /** Tenant Id */
             tenant_id?: string | null;
         };
+        /** ReplenishIn */
+        ReplenishIn: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Counted Minor */
+            counted_minor: number;
+            /** Description */
+            description: string;
+        };
         /** ReportDefIn */
         ReportDefIn: {
             /** Key */
@@ -14939,6 +15097,23 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+        };
+        /** WriteOffIn */
+        WriteOffIn: {
+            /** Amount Minor */
+            amount_minor: number;
+            /**
+             * Evidence File Id
+             * Format: uuid
+             */
+            evidence_file_id: string;
+            /**
+             * Invoice Line Id
+             * Format: uuid
+             */
+            invoice_line_id: string;
+            /** Reason */
+            reason: string;
         };
         /** YearIn */
         YearIn: {
@@ -15962,10 +16137,17 @@ export interface components {
         /** CloseIn */
         aakshara__modules__finance__routes__CloseIn: {
             /**
+             * Acknowledge Open Items
+             * @default false
+             */
+            acknowledge_open_items: boolean;
+            /**
              * Lock
              * @default false
              */
             lock: boolean;
+            /** Reason */
+            reason?: string | null;
         };
         /** CreditIn */
         aakshara__modules__finance__routes__CreditIn: {
@@ -16010,6 +16192,25 @@ export interface components {
              * Format: date
              */
             until: string;
+        };
+        /** DecideIn */
+        aakshara__modules__finance__routes_exceptions__DecideIn: {
+            /** Approve */
+            approve: boolean;
+            /** Note */
+            note?: string | null;
+        };
+        /** ExpenseIn */
+        aakshara__modules__finance__routes_exceptions__ExpenseIn: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Description */
+            description: string;
+            /**
+             * Evidence File Id
+             * Format: uuid
+             */
+            evidence_file_id: string;
         };
         /** CloseIn */
         aakshara__modules__inbox__routes__CloseIn: {
@@ -16119,6 +16320,17 @@ export interface components {
             approve: boolean;
             /** Reason */
             reason?: string | null;
+        };
+        /** ExpenseIn */
+        aakshara__modules__people__routes__ExpenseIn: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Category */
+            category: string;
+            /** Description */
+            description: string;
+            /** Evidence File Id */
+            evidence_file_id?: string | null;
         };
         /** FeedbackIn */
         aakshara__modules__people__routes__FeedbackIn: {
@@ -29034,6 +29246,59 @@ export interface operations {
             };
         };
     };
+    limits_api_v1_finance_approval_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    set_limit_api_v1_finance_approval_limits_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     bank_lines_api_v1_finance_bank_lines_get: {
         parameters: {
             query?: {
@@ -29480,6 +29745,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_evidence_api_v1_finance_evidence_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_evidence_api_v1_finance_evidence_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30922,6 +31220,127 @@ export interface operations {
             };
         };
     };
+    petty_cash_api_v1_finance_petty_cash_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    petty_expense_api_v1_finance_petty_cash_expenses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__finance__routes_exceptions__ExpenseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    petty_replenish_api_v1_finance_petty_cash_replenish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplenishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    petty_decide_api_v1_finance_petty_cash__eid__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__finance__routes_exceptions__DecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_quotation_api_v1_finance_quotations_post: {
         parameters: {
             query?: never;
@@ -31357,6 +31776,105 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_write_offs_api_v1_finance_write_offs_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_write_off_api_v1_finance_write_offs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteOffIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_write_off_api_v1_finance_write_offs__wid__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__finance__routes_exceptions__DecideIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -35058,7 +35576,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExpenseIn"];
+                "application/json": components["schemas"]["aakshara__modules__people__routes__ExpenseIn"];
             };
         };
         responses: {

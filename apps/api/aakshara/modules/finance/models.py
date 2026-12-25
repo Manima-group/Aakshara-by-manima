@@ -11,6 +11,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -461,3 +462,44 @@ class Budget(TenantModel):
     approval_limit_minor: Mapped[int | None]
     currency: Mapped[str] = mapped_column(String(3), default="INR")
     __table_args__ = (UniqueConstraint("tenant_id", "fiscal_year", "head"),)
+
+
+class ApprovalLimit(TenantModel):
+    """Per-institution monetary limit for a role and an action (V4-12.02.03). No rows = only the owner approves."""
+
+    __tablename__ = "finance_approval_limit"
+    action: Mapped[str] = mapped_column(String(30))  # write_off|petty_cash_replenish
+    role: Mapped[str] = mapped_column(String(40))
+    max_minor: Mapped[int] = mapped_column(BigInteger)
+    __table_args__ = (UniqueConstraint("tenant_id", "action", "role"),)
+
+
+class WriteOff(TenantModel):
+    """Debt write-off (V4-12.02.05): evidence + reason, decided by a different person within their limit."""
+
+    __tablename__ = "fee_write_off"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    invoice_line_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("fee_invoice_line.id"))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    reason: Mapped[str] = mapped_column(Text)
+    evidence_file_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stored_file.id"))
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|approved|rejected
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None]
+    journal_id: Mapped[uuid.UUID | None]
+
+
+class PettyCashEntry(TenantModel):
+    """Petty cash book (V4-12.02.05). Expenses need a voucher; replenishment states the counted cash and is decided by
+    a different person within their limit; a variance is posted as a shortage on approval."""
+
+    __tablename__ = "petty_cash_entry"
+    kind: Mapped[str] = mapped_column(String(20))  # expense|replenish
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    description: Mapped[str] = mapped_column(String(500))
+    evidence_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_file.id"))
+    counted_minor: Mapped[int | None] = mapped_column(BigInteger)
+    variance_minor: Mapped[int | None] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(20), default="posted")  # posted|pending|approved|rejected
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    journal_id: Mapped[uuid.UUID | None]

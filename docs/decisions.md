@@ -157,3 +157,9 @@ A counsellor (without principal/owner/campus-admin roles) can add activities onl
 
 ## D-EXAM-03 — Student clash in exam seating (2026-12-25)
 Seating a paper is refused (`student_conflict`) when any of its eligible students is already seated for another paper at the same date and start period. Room and invigilator clashes were already refused.
+
+## D-FINEX-01 — Write-offs, petty cash and approval limits (2026-12-25)
+The owner sets monetary approval limits per role for write-offs and petty cash top-ups (`/finance/approval-limits`). With no limit set, only the institution owner can approve; the product ships with no amounts. A write-off needs a reason, an uploaded supporting document and a different approver within limit; approval posts Dr 5500 Bad debts / Cr 1200 Receivable and reduces the line (stored with concessions in `concession_minor`; the write-off record tells them apart). Petty cash: expenses need a voucher and post Dr 5400 / Cr 1150; a top-up states the counted cash, any shortage needs an explanation and posts to 5410 on approval. Ledger records only. Security-deposit refunds are not built yet.
+
+## D-FINCLOSE-02 — Fiscal close blocks on open items (2026-12-25)
+Closing a financial year now refuses (`open_items`) while cheques are uncleared, bank lines are in suspense, manual journals or write-off/petty-cash requests are waiting, up to the year end. The closer may close anyway by acknowledging them with a reason of at least 15 characters (stored in the period checklist); locking always needs them cleared. The checklist also reports receivables, advances, deposits held and suspense for confirmation. Unbalanced journals are already refused by the database.

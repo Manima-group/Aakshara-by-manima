@@ -26,7 +26,8 @@ def test_close_checklist_preview_and_bank_lines(login):
     a = login(ACC)
     p = next(x for x in a.get(f"{F}/periods").json() if x["status"] == "open")
     c = a.get(f"{F}/periods/{p['id']}/checklist").json()
-    assert set(c) == {"pending_cheques", "unmatched_bank_lines", "trial_balance_balanced"}
+    assert set(c) >= {"pending_cheques", "unmatched_bank_lines", "trial_balance_balanced", "unposted_journal_requests",
+                      "pending_adjustments", "receivables_minor", "advances_minor", "deposits_held_minor"}
     assert next(x for x in a.get(f"{F}/periods").json() if x["id"] == p["id"])["status"] == "open"  # preview does not close
     ref = f"UTR-{uuid.uuid4().hex[:8]}"
     a.post(f"{F}/bank-lines/import", json={"items": [{"bank_ref": ref, "amount_minor": 12345, "value_date": p["start_date"],

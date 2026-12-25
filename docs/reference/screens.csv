@@ -30,6 +30,7 @@ web,/app/refunds,Refunds,Finance,finance.refund,finance.refund.read,/finance/ref
 web,/app/ledger,Ledger & close,Finance,finance.accounts;finance.ledger,finance.ledger.read,/finance/periods,both,generic workspace
 web,/app/reconciliation,Reconciliation,Finance,finance.reconcile,finance.reconcile.read,/finance/reconciliation/variance,both,generic workspace
 web,/app/budgets,Budgets,Finance,finance.budget,finance.budget.read,,both,dedicated
+web,/app/finance-exceptions,Write-offs & petty cash,Finance,finance.ledger,finance.writeoff.read;finance.pettycash.read,,both,dedicated
 web,/app/receipts,Receipts,Finance,documents.receipts,documents.receipt.read,/receipts,both,generic workspace
 web,/app/certificates,Certificates,Documents,documents.receipts,documents.issue.read,,both,dedicated
 web,/app/documents,Document Studio,Documents,documents.studio,documents.template.read,/documents/templates,both,generic workspace

@@ -795,16 +795,43 @@ def tally_csv(db: Session, period: str | None = None) -> str:
 
 
 def close_checklist(db: Session, p: FiscalPeriod) -> dict:
-    pending = db.scalar(select(func.count()).select_from(Payment).where(Payment.status == "pending_clearance",
-                                                                        Payment.created_at <= datetime.combine(p.end_date, datetime.max.time(), UTC)))
-    suspense = db.scalar(select(func.count()).select_from(BankStatementLine).where(BankStatementLine.status == "suspense",
-                                                                                   BankStatementLine.value_date <= p.end_date))
-    return {"pending_cheques": int(pending or 0), "unmatched_bank_lines": int(suspense or 0),
-            "trial_balance_balanced": trial_balance(db, p.code)["balanced"]}
+    """Fiscal close checklist (V4-12.03.01): open items that block closing, and balances the closer confirms."""
+    from .models import ManualJournalRequest, PettyCashEntry, WriteOff
+
+    end = datetime.combine(p.end_date, datetime.max.time(), UTC)
+    cnt = lambda q: int(db.scalar(select(func.count()).select_from(q.subquery())) or 0)  # noqa: E731
+    pending = cnt(select(Payment.id).where(Payment.status == "pending_clearance", Payment.created_at <= end))
+    suspense = cnt(select(BankStatementLine.id).where(BankStatementLine.status == "suspense",
+                                                      BankStatementLine.value_date <= p.end_date))
+    unposted = cnt(select(ManualJournalRequest.id).where(ManualJournalRequest.status == "requested",
+                                                         ManualJournalRequest.created_at <= end))
+    adjustments = cnt(select(WriteOff.id).where(WriteOff.status == "pending", WriteOff.created_at <= end)) + cnt(
+        select(PettyCashEntry.id).where(PettyCashEntry.status == "pending", PettyCashEntry.created_at <= end))
+    tb = trial_balance(db, p.code)
+    bal = {r["account"]: r["balance_minor"] for r in tb["rows"]}
+    return {"pending_cheques": pending, "unmatched_bank_lines": suspense, "unposted_journal_requests": unposted,
+            "pending_adjustments": adjustments, "trial_balance_balanced": tb["balanced"],
+            "receivables_minor": bal.get("1200", 0), "advances_minor": -bal.get("2100", 0),
+            "deposits_held_minor": -bal.get("2300", 0), "suspense_minor": -bal.get("2200", 0)}
 
 
-def close_period(db: Session, p: FiscalPeriod, actor, lock: bool = False) -> FiscalPeriod:
-    p.checklist = close_checklist(db, p)
+OPEN_ITEMS = ("pending_cheques", "unmatched_bank_lines", "unposted_journal_requests", "pending_adjustments")
+
+
+def close_period(db: Session, p: FiscalPeriod, actor, lock: bool = False, *, acknowledge_open_items: bool = False,
+                 reason: str | None = None) -> FiscalPeriod:
+    cl = close_checklist(db, p)
+    if not cl["trial_balance_balanced"]:
+        raise Conflict("The trial balance does not balance; the period cannot close", code="trial_balance_unbalanced")
+    open_items = {k: cl[k] for k in OPEN_ITEMS if cl[k]}
+    if open_items:
+        if lock:
+            raise Conflict("A period with open items cannot be locked", code="open_items", details=open_items)
+        if not acknowledge_open_items or not reason or len(reason.strip()) < 15:
+            raise Conflict("The period has open items; acknowledge them with a reason to close", code="open_items",
+                           details=open_items)
+        cl["acknowledged_open_items"] = {"items": open_items, "reason": reason, "by": str(actor)}
+    p.checklist = cl
     p.status, p.closed_by, p.reopen_until = ("locked" if lock else "closed"), actor, None
     return p
 

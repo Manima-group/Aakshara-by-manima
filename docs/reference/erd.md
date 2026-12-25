@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 298 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 301 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -2631,6 +2631,31 @@ erDiagram
         UUID created_by
     }
     fee_template ||--o{ fee_template_version : "template_id"
+    fee_write_off {
+        UUID student_id FK
+        UUID invoice_line_id FK
+        BIGINT amount_minor
+        TEXT reason
+        UUID evidence_file_id FK
+        VARCHAR status
+        UUID decided_by FK
+        DATETIME decided_at
+        UUID journal_id
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    fee_invoice_line ||--o{ fee_write_off : "invoice_line_id"
+    finance_approval_limit {
+        VARCHAR action
+        VARCHAR role
+        BIGINT max_minor
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
     fiscal_period {
         VARCHAR code
         DATE start_date
@@ -2803,6 +2828,21 @@ erDiagram
         UUID id PK
         DATETIME created_at
     }
+    petty_cash_entry {
+        VARCHAR kind
+        BIGINT amount_minor
+        VARCHAR description
+        UUID evidence_file_id FK
+        BIGINT counted_minor
+        BIGINT variance_minor
+        VARCHAR status
+        UUID decided_by FK
+        UUID journal_id
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
     provider_event {
         VARCHAR provider
         VARCHAR provider_account
@@ -2869,7 +2909,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `credit_application.student_id` → `student`, `fee_invoice.academic_year_id` → `academic_year`, `fee_invoice.campus_id` → `campus`, `fee_invoice.student_id` → `student`, `fee_invoice_line.student_id` → `student`, `fee_template.academic_year_id` → `academic_year`, `fee_template.campus_id` → `campus`, `fee_template.grade_id` → `grade`, `fee_template.program_id` → `program`, `installment_plan.student_id` → `student`, `payment.student_id` → `student`, `payment_order.student_id` → `student`
+Cross-domain references: `credit_application.student_id` → `student`, `fee_invoice.academic_year_id` → `academic_year`, `fee_invoice.campus_id` → `campus`, `fee_invoice.student_id` → `student`, `fee_invoice_line.student_id` → `student`, `fee_template.academic_year_id` → `academic_year`, `fee_template.campus_id` → `campus`, `fee_template.grade_id` → `grade`, `fee_template.program_id` → `program`, `fee_write_off.decided_by` → `app_user`, `fee_write_off.evidence_file_id` → `stored_file`, `fee_write_off.student_id` → `student`, `installment_plan.student_id` → `student`, `payment.student_id` → `student`, `payment_order.student_id` → `student`, `petty_cash_entry.decided_by` → `app_user`, `petty_cash_entry.evidence_file_id` → `stored_file`
 
 ## identity
 
