@@ -9,7 +9,8 @@ APPROVED_PUBLIC = {
     "/api/v1/public/forms/{slug}/{form_key}", "/api/v1/public/forms/{slug}/{form_key}/submissions",
 }
 APPROVED_WEBHOOKS = {"/api/v1/webhooks/payments/{provider}/{account_ref}", "/api/v1/webhooks/saas-billing/{provider}",
-                     "/api/v1/webhooks/messaging/{provider}/{account_ref}"}
+                     "/api/v1/webhooks/messaging/{provider}/{account_ref}",
+                     "/api/v1/webhooks/attendance-devices"}
 
 
 def test_all_routes_have_policy(app):

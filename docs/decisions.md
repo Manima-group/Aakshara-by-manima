@@ -163,3 +163,15 @@ The owner sets monetary approval limits per role for write-offs and petty cash t
 
 ## D-FINCLOSE-02 — Fiscal close blocks on open items (2026-12-25)
 Closing a financial year now refuses (`open_items`) while cheques are uncleared, bank lines are in suspense, manual journals or write-off/petty-cash requests are waiting, up to the year end. The closer may close anyway by acknowledging them with a reason of at least 15 characters (stored in the period checklist); locking always needs them cleared. The checklist also reports receivables, advances, deposits held and suspense for confirmation. Unbalanced journals are already refused by the database.
+
+## D-TT-02 — Timetable change notices and qualified substitutes (2026-12-25)
+Publishing a timetable compares it with the version it replaces and sends an in-app notice only to teachers whose slots changed and to active students of changed sections. Substitution candidates are free staff with those who teach the same subject listed first (`qualified`); a substitution can be assigned once, and the substitute gets an in-app notice.
+
+## D-DEV-01 — Attendance readers have their own keys (2026-12-25)
+Each biometric/RFID reader is registered by an attendance approver and given a key shown once; only its SHA-256 is stored. Readers post to `/api/v1/webhooks/attendance-devices` with `Authorization: Device <key>`; the reader's identity comes from the key, never from the request body, and a revoked reader is refused and audited. Staff upload of a reader's export stays as the manual fallback for readers that cannot connect.
+
+## D-LMSMAP-01 — LMS grades reach official marks only through the exam controller (2026-12-25)
+A grade sync only queues percentages. The exam controller maps a course to one component of an exam session open for marks: the latest synced percentage becomes marks out of that component's maximum (half-up), marks already entered are never replaced, and synced records are marked "mapped" so a repeat run adds nothing. The marks then follow normal moderation and second-person publishing.
+
+## D-TIE-01 — Finance tie-out and linking recorded transfers (2026-12-25)
+`GET /finance/reconciliation/tie-out` compares ledger receivables with collectible invoice lines, captured payments with valid receipts, gateway settlements with matched payments, and the suspense account with bank credits in suspense. Each difference is broken down into named items, and any amount left over is reported as unexplained. The tie-out exposed a real double-collection risk: a transfer that staff recorded from a UTR debits suspense, and when the same UTR later arrived on a bank statement it sat in suspense waiting to be "matched" again, which would have created a second payment. Bank import now links such a credit to the recorded transfer (same reference, amount and currency, not yet linked).

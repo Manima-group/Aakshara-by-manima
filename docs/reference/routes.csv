@@ -11,6 +11,9 @@ GET,/api/v1/academics/attendance/corrections,tenant,academics.attendance,academi
 POST,/api/v1/academics/attendance/corrections/{correction_id}/decide,tenant,academics.attendance,academics.attendance.approve,
 POST,/api/v1/academics/attendance/device-events,tenant,academics.attendance,academics.attendance.approve,
 POST,/api/v1/academics/attendance/device-map,tenant,academics.attendance,academics.attendance.approve,
+GET,/api/v1/academics/attendance/devices,tenant,academics.attendance,academics.attendance.approve,
+POST,/api/v1/academics/attendance/devices,tenant,academics.attendance,academics.attendance.approve,
+POST,/api/v1/academics/attendance/devices/{device_id}/revoke,tenant,academics.attendance,academics.attendance.approve,
 POST,/api/v1/academics/attendance/qr,tenant,academics.attendance,academics.attendance.create,
 GET,/api/v1/academics/attendance/qr-sections,tenant,academics.attendance,academics.attendance.create,
 POST,/api/v1/academics/attendance/qr/check-in,tenant,academics.attendance,academics.attendance.self_mark,
@@ -389,6 +392,9 @@ GET,/api/v1/exams/sessions/{session_id}/backlogs,tenant,academics.exams,exams.ex
 GET,/api/v1/exams/sessions/{session_id}/evaluation-batches,tenant,exams.digital_evaluation,exams.evaluation.read,
 POST,/api/v1/exams/sessions/{session_id}/evaluation-batches,tenant,exams.digital_evaluation,exams.evaluation.administer,
 POST,/api/v1/exams/sessions/{session_id}/hall-tickets,tenant,academics.exams,exams.exam.administer,
+GET,/api/v1/exams/sessions/{session_id}/lms-courses,tenant,academics.exams,exams.marks.enter,
+POST,/api/v1/exams/sessions/{session_id}/lms-mapping/apply,tenant,academics.exams,exams.marks.enter,
+POST,/api/v1/exams/sessions/{session_id}/lms-mapping/preview,tenant,academics.exams,exams.marks.enter,
 GET,/api/v1/exams/sessions/{session_id}/marks,tenant,academics.exams,exams.marks.read,
 POST,/api/v1/exams/sessions/{session_id}/marks,tenant,academics.exams,exams.marks.enter,
 POST,/api/v1/exams/sessions/{session_id}/marks/import,tenant,academics.exams,exams.marks.enter,
@@ -481,6 +487,7 @@ POST,/api/v1/finance/petty-cash/replenish,tenant,finance.ledger,finance.pettycas
 POST,/api/v1/finance/petty-cash/{eid}/decide,tenant,finance.ledger,finance.pettycash.approve,
 POST,/api/v1/finance/quotations,tenant,finance.fees,finance.invoice.create,
 POST,/api/v1/finance/quotations/{quotation_id}/accept,tenant,finance.fees,finance.invoice.create,
+GET,/api/v1/finance/reconciliation/tie-out,tenant,finance.reconcile,finance.reconcile.read,yes
 GET,/api/v1/finance/reconciliation/variance,tenant,finance.reconcile,finance.reconcile.read,yes
 GET,/api/v1/finance/refunds,tenant,finance.refund,finance.refund.read,yes
 POST,/api/v1/finance/refunds,tenant,finance.refund,finance.refund.request,yes
@@ -746,6 +753,7 @@ POST,/api/v1/studio/website/publish,tenant,studio.website,studio.website.publish
 POST,/api/v1/studio/website/rollback,tenant,studio.website,studio.website.publish,
 GET,/api/v1/studio/website/versions,tenant,studio.website,studio.website.read,
 GET,/api/v1/verify/{token},public,QR verification of issued documents (minimal status only),,
+POST,/api/v1/webhooks/attendance-devices,webhook,attendance_device,,
 POST,/api/v1/webhooks/messaging/{provider}/{account_ref},webhook,messaging,,
 POST,/api/v1/webhooks/payments/{provider}/{account_ref},webhook,payments,,
 POST,/api/v1/webhooks/saas-billing/{provider},webhook,saas_billing,,

@@ -580,7 +580,17 @@ def import_bank_lines(db: Session, items: list[dict]) -> dict:
                            memo=f"Unmatched bank credit {ref}", source_type="bank_line", source_id=b.id,
                            currency=b.currency, entry_date=b.value_date)
         b.journal_id = j.id
-        created.append({"id": str(b.id), "bank_ref": ref})
+        # A transfer that staff already recorded from the same reference and amount has debited suspense: link the
+        # bank credit to it instead of leaving it for a second "match" that would collect the fee twice.
+        linked = set(db.scalars(select(BankStatementLine.matched_payment_id).where(
+            BankStatementLine.matched_payment_id.is_not(None))))
+        pre = next((p for p in db.scalars(select(Payment).where(
+            Payment.mode == "transfer", Payment.status == "captured", Payment.reference == ref,
+            Payment.amount_minor == b.amount_minor, Payment.currency == b.currency).order_by(Payment.created_at))
+            if p.id not in linked), None)
+        if pre is not None:
+            b.status, b.matched_payment_id = "matched", pre.id
+        created.append({"id": str(b.id), "bank_ref": ref, "linked_payment_id": str(pre.id) if pre else None})
     return {"imported": created, "duplicates": duplicates}
 
 

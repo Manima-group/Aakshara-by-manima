@@ -30,6 +30,7 @@ function Attendance() {
     { id: "absent", label: "Absent today" },
     ...(can("academics.attendance.approve") ? [{ id: "corrections", label: "Corrections" }] : []),
     ...(can("academics.leave.read") ? [{ id: "leave", label: "Leave requests" }] : []),
+    ...(can("academics.attendance.approve") ? [{ id: "readers", label: "Card readers" }] : []),
   ];
   return (
     <>
@@ -42,6 +43,7 @@ function Attendance() {
         {tab === "absent" && <AbsentTab />}
         {tab === "corrections" && <CorrectionsTab />}
         {tab === "leave" && <LeaveTab canDecide={can("academics.leave.approve")} />}
+        {tab === "readers" && <ReadersTab />}
       </div>
     </>
   );
@@ -232,6 +234,55 @@ function CorrectionsTab() {
       <ConfirmDialog open={!!pick} title={pick?.approve ? "Approve correction" : "Reject correction"} confirmLabel={pick?.approve ? "Approve" : "Reject"} destructive={!pick?.approve} onCancel={() => setPick(null)} onConfirm={decide}>
         <Field id="dec-reason" label="Reason" required>{(a) => <input {...a} className="input" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
         {err ? <ApiErrorView error={err} /> : null}
+      </ConfirmDialog>
+    </>
+  );
+}
+
+type Reader = { id: string; code: string; name: string; active: boolean; last_seen_at: string | null; revoked_at: string | null };
+
+function ReadersTab() {
+  const list = useApi<{ items: Reader[] }>("/academics/attendance/devices");
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [key, setKey] = useState<string | null>(null);
+  const [revoke, setRevoke] = useState<Reader | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    try {
+      const r = await api<{ key: string }>("/academics/attendance/devices", { body: { code, name } });
+      setKey(r.key); setCode(""); setName(""); list.reload();
+    } catch (x) { setErr(x); }
+  }
+  async function doRevoke() {
+    if (!revoke) return;
+    try { await api(`/academics/attendance/devices/${revoke.id}/revoke`, { body: {} }); setRevoke(null); list.reload(); } catch (x) { setErr(x); }
+  }
+  return (
+    <>
+      <p className="muted">Each biometric or RFID reader gets its own key. The reader sends check-ins with that key; a revoked reader is refused. A reader that cannot connect can still be imported by staff.</p>
+      <form className="form-grid" onSubmit={add}>
+        <Field id="rd-code" label="Reader code" required>{(a) => <input {...a} className="input" value={code} onChange={(e) => setCode(e.target.value)} pattern="[A-Za-z0-9._-]+" />}</Field>
+        <Field id="rd-name" label="Name or location" required>{(a) => <input {...a} className="input" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <div className="btn-row"><button type="submit" className="btn btn-primary" disabled={!code || !name}>Register reader</button></div>
+      </form>
+      {key ? <div className="notice" role="status"><strong>Copy this key into the reader now. It will not be shown again.</strong><br /><code>{key}</code></div> : null}
+      {err ? <ApiErrorView error={err} /> : null}
+      {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} onRetry={list.reload} /> : !list.data?.items.length ? (
+        <EmptyState title="No readers yet">Registered readers appear here.</EmptyState>
+      ) : (
+        <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Card readers</caption>
+          <thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Last check-in</th><th scope="col">Action</th></tr></thead>
+          <tbody>{list.data.items.map((d) => (
+            <tr key={d.id}><td>{d.code}</td><td>{d.name}</td><td><StatusBadge status={d.active ? "active" : "revoked"} /></td>
+              <td>{d.last_seen_at ? formatDate(d.last_seen_at) : "Never"}</td>
+              <td>{d.active ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRevoke(d)}>Revoke</button> : null}</td></tr>))}
+          </tbody></table></div>
+      )}
+      <ConfirmDialog open={!!revoke} title="Revoke reader" confirmLabel="Revoke" destructive onCancel={() => setRevoke(null)} onConfirm={doRevoke}>
+        <p>{revoke?.code} will stop being accepted. Register a new reader to replace it.</p>
       </ConfirmDialog>
     </>
   );

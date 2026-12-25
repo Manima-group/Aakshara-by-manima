@@ -105,9 +105,9 @@ V4-06.02.05,full,test_public_applicant_sees_only_their_own_application,
 V4-06.05.03,full,test_public_applicant_sees_only_their_own_application;test_public_application_draft_resume_submit_and_fee_event,
 V4-06.02.07,full,test_offer_approval_decline_release_and_idempotent_conversion,
 V4-08.03.02,full,test_attendance_correction_needs_reason_and_valid_clean_evidence;test_correction_requires_other_approver_and_version,
-V4-08.03.03,partial,test_device_events_deduped_and_never_overwrite_manual,events arrive through a staff session; no per-device credential yet
+V4-08.03.03,full,test_reader_key_identity_revocation_and_manual_fallback;test_device_events_deduped_and_never_overwrite_manual,"per-reader key (hash stored, shown once), identity from key, revocation, dedupe, mapping, never overwrites manual"
 V4-08.03.06,partial,test_offline_sync_idempotent_and_version_conflict,client-side encrypted queue not tested
-V4-08.02.04,partial,test_timetable_solver_publish_versions_and_infeasibility,deterministic + infeasible reasons tested; alternatives not offered
+V4-08.02.04,full,test_solver_valid_deterministic_and_respects_constraints;test_solver_infeasibility_reasons;test_timetable_solver_publish_versions_and_infeasibility,deterministic solver; infeasible reasons with alternatives; nothing silently placed
 V4-09.03.05,full,test_marks_scope_versioning_release_and_ranking;test_guardian_notification_and_results_embargo,
 V4-09.02.03,full,test_vault_author_reviewer_separation_and_access_log,
 V4-11.01.05,partial,test_auto_allocation_by_due_date_then_head_priority_and_excess_kept_as_advance;test_split_tender_shift_and_cheque_bounce,"priority, partial, advance and split tested; applying an advance to a later invoice not asserted"
@@ -130,7 +130,7 @@ V4-16.01.04,full,test_borrowing_records_restricted_to_library_staff,
 V4-15.02.03,full,test_gate_staff_see_only_operational_details,
 V4-16.02.05,full,test_warden_cannot_open_unrelated_academic_or_finance_records,
 V4-10.01.05,full,test_course_version_workflow_and_roster;test_certificate_and_grade_sync_outbox_idempotent,
-V4-10.01.06,partial,test_certificate_and_grade_sync_outbox_idempotent,idempotent permissioned sync tested; approval of the mapping into official marks not asserted
+V4-10.01.06,full,test_exam_controller_maps_lms_grades_once_without_overwriting;test_certificate_and_grade_sync_outbox_idempotent,idempotent sync; exam controller maps to a component; existing marks never replaced; second run adds nothing
 V4-10.02.03,partial,test_provider_gated_adapters,LTI/SCORM gated by capability and readiness; originality checking not built
 V4-17.03.01,full,test_notice_scheduled_publish_and_expiry_by_audience;test_notice_audience_and_expiry,
 V4-23.01.03,partial,test_delivery_pipeline_and_signed_callback,status and signed callbacks tested; bounded retries and manual retry not asserted
@@ -312,3 +312,11 @@ V4-07.05.02,full,test_new_template_does_not_change_old_receipt;test_reprint_mark
 V4-13.05.02,full,test_clearance_blocks_then_override_tc_and_readmit;test_college_graduation_clearance_includes_credits;test_document_issue_approval_revoke_and_bulk_retry,"no-dues covers fees, library, hostel, transport, credits; report cards only from published results"
 V4-13.04.02,full,test_delivery_failure_never_touches_payment;test_new_template_does_not_change_old_receipt,"approved/published template, per-channel delivery attempts, retry to exhaustion, masked recipient; payment untouched"
 V4-13.05.03,partial,test_document_issue_approval_revoke_and_bulk_retry;test_delivery_failure_never_touches_payment;test_new_template_does_not_change_old_receipt,"revoked verification, failed delivery, bulk retry, duplicate events tested; two-tenant templates, long names and page breaks not asserted"
+V4-08.02.01,full,test_timetable_solver_publish_versions_and_infeasibility;test_named_grids_versions_and_substitution,manual grid and solver generator
+V4-08.02.02,full,test_solver_valid_deterministic_and_respects_constraints;test_solver_infeasibility_reasons;test_timetable_solver_publish_versions_and_infeasibility,"section/faculty/room overlaps, blocked time, lab room and practical duration, room capacity reasons"
+V4-08.02.05,full,test_publish_notifies_only_affected_and_substitutes_are_qualified_first;test_timetable_solver_publish_versions_and_infeasibility,"draft versions, publish supersedes, only changed teachers/students notified in-app"
+V4-08.02.06,full,test_publish_notifies_only_affected_and_substitutes_are_qualified_first;test_named_grids_versions_and_substitution,"free staff, subject-qualified first, manual assign once, audit, substitute notified"
+V4-08.03.05,full,test_reader_key_identity_revocation_and_manual_fallback;test_teacher_takes_attendance_only_for_assigned_section,staff import of an offline reader's export; teacher manual register
+V4-12.05.02,full,test_tie_out_explains_differences_and_links_recorded_transfers,"ledger/receivables, payments/receipts, settlements, bank suspense compared; each difference itemised; unexplained amount reported"
+V4-10.03.02,full,test_server_clock_decides_and_submitted_answers_are_final;test_30_parallel_quiz_submissions_are_exactly_30_immutable_attempts,server deadline decides; client answers after time ignored; submitted answers append-only
+V4-10.03.03,full,test_answer_key_never_reaches_learner_before_release;test_answer_key_released_only_after_release_time,"no key in listing, attempt or review before release; question bank and review list teacher-only"

@@ -8,6 +8,7 @@ import { PageHead, StatusBadge } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
 import { humanize } from "@/lib/format";
+import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 import { CsvImport } from "@/components/app/CsvImport";
 
@@ -97,6 +98,7 @@ function Grid({ s, reload, msg, setMsg }: { s: Sheet; reload: () => void; msg: s
         </div>
       </section>
       {s.editable && <MarksImport s={s} reload={reload} />}
+      {s.editable && <LearnGrades s={s} reload={reload} />}
     </>
   );
 }
@@ -114,6 +116,59 @@ function MarksImport({ s, reload }: { s: Sheet; reload: () => void }) {
         summary={(r) => <>{String(r.entries)} mark(s) to save{r.unchanged ? `, ${String(r.unchanged)} already saved` : ""}.</>}>
         <label className="check"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Replace marks that are already entered</label>
       </CsvImport>
+    </section>
+  );
+}
+
+type LearnCourse = { id: string; code: string; title: string; pending_students: number };
+type MapRow = { student_id: string; percentage_x100: number; proposed_marks: number; existing_marks: number | null; action: string };
+
+function LearnGrades({ s, reload }: { s: Sheet; reload: () => void }) {
+  const { caps } = useSession();
+  const allowed = !!caps?.permissions.includes("lms.gradebook.sync");
+  const courses = useApi<{ items: LearnCourse[] }>(allowed ? `/exams/sessions/${s.session.id}/lms-courses?subject_id=${s.subject.id}` : null);
+  const [course, setCourse] = useState("");
+  const [component, setComponent] = useState(s.components[0]?.key ?? "");
+  const [rows, setRows] = useState<MapRow[] | null>(null);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState<unknown>(null);
+  if (!allowed || !courses.data?.items.length) return null;
+  const names = new Map(s.students.map((r) => [r.student_id, `${r.full_name} (${r.admission_no})`]));
+  const body = { course_id: course, component };
+  async function preview() {
+    setErr(null); setMsg("");
+    try { setRows((await api<{ rows: MapRow[] }>(`/exams/sessions/${s.session.id}/lms-mapping/preview`, { body })).rows); } catch (x) { setErr(x); }
+  }
+  async function apply() {
+    setErr(null);
+    try {
+      const r = await api<{ entered: number; skipped_existing: number }>(`/exams/sessions/${s.session.id}/lms-mapping/apply`, { body });
+      setMsg(`${r.entered} mark(s) entered, ${r.skipped_existing} left as already entered.`); setRows(null); courses.reload(); reload();
+    } catch (x) { setErr(x); }
+  }
+  return (
+    <section className="card" aria-labelledby="lg-h">
+      <h2 id="lg-h" className="h3">Bring in Aakshara Learn grades</h2>
+      <p className="meta">Turns each student&apos;s latest synced course percentage into marks for one component. Marks already entered are never replaced. The marks then go through moderation and publishing as usual.</p>
+      <div className="form-grid">
+        <label>Course<select className="input" value={course} onChange={(e) => { setCourse(e.target.value); setRows(null); }}>
+          <option value="">Choose a course</option>
+          {courses.data.items.map((c) => <option key={c.id} value={c.id}>{c.code}: {c.title} ({c.pending_students} waiting)</option>)}
+        </select></label>
+        <label>Component<select className="input" value={component} onChange={(e) => { setComponent(e.target.value); setRows(null); }}>
+          {s.components.map((c) => <option key={c.key} value={c.key}>{humanize(c.key)} (out of {c.max})</option>)}
+        </select></label>
+      </div>
+      <div className="btn-row"><button type="button" className="btn btn-ghost" disabled={!course} onClick={preview}>Preview</button>
+        {rows ? <button type="button" className="btn btn-primary" disabled={!rows.some((r) => r.action === "enter")} onClick={apply}>Enter these marks</button> : null}</div>
+      {rows ? (rows.length ? (
+        <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Proposed marks</caption>
+          <thead><tr><th scope="col">Student</th><th scope="col">Course %</th><th scope="col">Proposed</th><th scope="col">Already entered</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.student_id}><td>{names.get(r.student_id) ?? "Student"}</td><td>{(r.percentage_x100 / 100).toFixed(2)}</td>
+            <td>{r.proposed_marks}</td><td>{r.existing_marks ?? "None"}</td></tr>)}</tbody></table></div>
+      ) : <p className="meta">No synced grades are waiting for this course.</p>) : null}
+      {msg ? <p role="status">{msg}</p> : null}
+      {err ? <ApiErrorView error={err} /> : null}
     </section>
   );
 }

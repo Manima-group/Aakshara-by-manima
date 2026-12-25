@@ -2484,6 +2484,29 @@
         "title": "DeviceEventIn",
         "type": "object"
       },
+      "DeviceIn": {
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DeviceIn",
+        "type": "object"
+      },
       "DeviceMapIn": {
         "properties": {
           "student_id": {
@@ -4601,6 +4624,27 @@
           "lines"
         ],
         "title": "ManualJournalIn",
+        "type": "object"
+      },
+      "MapIn": {
+        "properties": {
+          "component": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Component",
+            "type": "string"
+          },
+          "course_id": {
+            "format": "uuid",
+            "title": "Course Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_id",
+          "component"
+        ],
+        "title": "MapIn",
         "type": "object"
       },
       "MarksCsvIn": {
@@ -13362,7 +13406,7 @@
     },
     "/api/v1/academics/attendance/device-events": {
       "post": {
-        "description": "Biometric/RFID import: deduped on (device, external id); never overwrites a teacher's manual mark.",
+        "description": "Manual fallback (V4-08.03.05): staff upload a reader's export when the reader cannot reach the server.\nReaders that can connect post to the device webhook with their own key instead.",
         "operationId": "device_events_api_v1_academics_attendance_device_events_post",
         "requestBody": {
           "content": {
@@ -13436,6 +13480,103 @@
         "summary": "Device Map",
         "tags": [
           "academic-ops"
+        ]
+      }
+    },
+    "/api/v1/academics/attendance/devices": {
+      "get": {
+        "operationId": "list_devices_api_v1_academics_attendance_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Devices",
+        "tags": [
+          "attendance-devices"
+        ]
+      },
+      "post": {
+        "operationId": "register_device_api_v1_academics_attendance_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Device",
+        "tags": [
+          "attendance-devices"
+        ]
+      }
+    },
+    "/api/v1/academics/attendance/devices/{device_id}/revoke": {
+      "post": {
+        "operationId": "revoke_device_api_v1_academics_attendance_devices__device_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Device",
+        "tags": [
+          "attendance-devices"
         ]
       }
     },
@@ -28562,6 +28703,160 @@
         ]
       }
     },
+    "/api/v1/exams/sessions/{session_id}/lms-courses": {
+      "get": {
+        "description": "Courses in this session's sections for the subject, with how many synced grades wait for mapping.",
+        "operationId": "lms_courses_api_v1_exams_sessions__session_id__lms_courses_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Subject Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lms Courses",
+        "tags": [
+          "exams-lms"
+        ]
+      }
+    },
+    "/api/v1/exams/sessions/{session_id}/lms-mapping/apply": {
+      "post": {
+        "operationId": "apply_api_v1_exams_sessions__session_id__lms_mapping_apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply",
+        "tags": [
+          "exams-lms"
+        ]
+      }
+    },
+    "/api/v1/exams/sessions/{session_id}/lms-mapping/preview": {
+      "post": {
+        "operationId": "preview_api_v1_exams_sessions__session_id__lms_mapping_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "exams-lms"
+        ]
+      }
+    },
     "/api/v1/exams/sessions/{session_id}/marks": {
       "get": {
         "operationId": "get_marks_api_v1_exams_sessions__session_id__marks_get",
@@ -32503,6 +32798,49 @@
           }
         },
         "summary": "Accept Quotation",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/reconciliation/tie-out": {
+      "get": {
+        "description": "Ledger, invoices, payments, receipts, settlements and bank suspense compared, with each difference explained.",
+        "operationId": "tie_out_api_v1_finance_reconciliation_tie_out_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "default": "INR",
+              "pattern": "^[A-Z]{3}$",
+              "title": "Currency",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tie Out",
         "tags": [
           "finance"
         ]
@@ -43367,6 +43705,25 @@
         "summary": "Verify",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/v1/webhooks/attendance-devices": {
+      "post": {
+        "operationId": "device_webhook_api_v1_webhooks_attendance_devices_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Device Webhook",
+        "tags": [
+          "attendance-devices"
         ]
       }
     },

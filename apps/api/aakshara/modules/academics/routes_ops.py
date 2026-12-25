@@ -422,16 +422,25 @@ class DeviceBatchIn(BaseModel):
 
 @router.post("/attendance/device-events")
 def device_events(body: DeviceBatchIn, ctx: Ctx = access(FA, "academics.attendance.approve")):
-    """Biometric/RFID import: deduped on (device, external id); never overwrites a teacher's manual mark."""
+    """Manual fallback (V4-08.03.05): staff upload a reader's export when the reader cannot reach the server.
+    Readers that can connect post to the device webhook with their own key instead."""
+    out = import_device_events(ctx, body.device_id, body.events)
+    ctx.audit("attendance.device_import", "device", None, after={"device_id": body.device_id, "via": "staff", **out})
+    return out
+
+
+def import_device_events(ctx, device_id: str, events) -> dict:
+    """Shared by staff upload and the authenticated device webhook. `ctx` needs db, tenant_id and user_id.
+    Deduped on (device, external id); never overwrites a teacher's manual mark."""
     out = {"accepted": 0, "duplicates": 0, "unmapped": 0, "conflicts": 0, "applied": 0}
-    for ev in body.events:
-        dup = ctx.db.scalar(select(DeviceEvent.id).where(DeviceEvent.device_id == body.device_id,
+    for ev in events:
+        dup = ctx.db.scalar(select(DeviceEvent.id).where(DeviceEvent.device_id == device_id,
                                                          DeviceEvent.external_event_id == ev.external_event_id))
         if dup:
             out["duplicates"] += 1
             continue
         sid = ctx.db.scalar(select(DeviceSubjectMap.student_id).where(DeviceSubjectMap.subject_ref == ev.subject_ref))
-        de = DeviceEvent(tenant_id=ctx.tenant_id, device_id=body.device_id, external_event_id=ev.external_event_id,
+        de = DeviceEvent(tenant_id=ctx.tenant_id, device_id=device_id, external_event_id=ev.external_event_id,
                          subject_ref=ev.subject_ref, student_id=sid, occurred_at=ev.occurred_at, mapped=sid is not None)
         ctx.db.add(de)
         out["accepted"] += 1
@@ -468,7 +477,6 @@ def device_events(body: DeviceBatchIn, ctx: Ctx = access(FA, "academics.attendan
         else:
             de.outcome = "already_present"
         ctx.db.flush()
-    ctx.audit("attendance.device_import", "device", None, after={"device_id": body.device_id, **out})
     return out
 
 
@@ -1102,12 +1110,38 @@ def publish_tt(version_id: uuid.UUID, ctx: Ctx = access(FT, "academics.timetable
         raise Unprocessable("Timetable has conflicts", code="timetable_conflict", details=_conflicts(ctx, v))
     if not ctx.db.scalar(select(func.count()).select_from(TimetableSlot).where(TimetableSlot.version_id == v.id)):
         raise Unprocessable("Timetable is empty", code="timetable_empty")
+    prev = ctx.db.scalar(select(TimetableVersion).where(TimetableVersion.academic_year_id == v.academic_year_id,
+                                                        TimetableVersion.status == "published"))
     ctx.db.execute(update(TimetableVersion).where(TimetableVersion.academic_year_id == v.academic_year_id,
                                                   TimetableVersion.status == "published")
                    .values(status="superseded"))  # previous kept for history
     v.status, v.published_at = "published", datetime.now(UTC)
-    ctx.audit("timetable.published", "timetable_version", v.id)
-    return {"id": str(v.id), "status": v.status}
+    teachers, students = _affected_by(ctx, prev, v)
+    from ..communications import service as connect
+
+    for kind, ids in (("user", teachers), ("student", students)):
+        for rid in ids:
+            connect.send_notification(ctx.db, ctx.tenant_id, event="timetable_changed", recipient_type=kind,
+                                      recipient_id=rid, channel="inapp", template_key="timetable_changed",
+                                      data={"from": "the next school day"}, dedupe_key=f"tt:{v.id}:{kind}:{rid}")
+    ctx.audit("timetable.published", "timetable_version", v.id,
+              after={"notified_teachers": len(teachers), "notified_students": len(students)})
+    return {"id": str(v.id), "status": v.status, "notified_teachers": len(teachers), "notified_students": len(students)}
+
+
+def _affected_by(ctx: Ctx, prev: TimetableVersion | None, new: TimetableVersion) -> tuple[set, set]:
+    """Teachers and students whose periods differ between the previous and new published versions (V4-08.02.05)."""
+    def grid(ver):
+        if ver is None:
+            return set()
+        return {(s.section_id, s.subject_id, s.user_id, s.room_id, s.day, s.period, s.duration)
+                for s in ctx.db.scalars(select(TimetableSlot).where(TimetableSlot.version_id == ver.id))}
+    changed = grid(prev) ^ grid(new)
+    teachers = {c[2] for c in changed}
+    sections = {c[0] for c in changed}
+    students = set(ctx.db.scalars(select(Enrollment.student_id).where(Enrollment.section_id.in_(sections),
+                                                                      Enrollment.status == "active"))) if sections else set()
+    return teachers, students
 
 
 def _slot_labels(ctx: Ctx, slots: list[TimetableSlot]) -> dict:
@@ -1187,12 +1221,16 @@ def request_substitution(body: SubIn, ctx: Ctx = access(FT, "academics.timetable
         TimetableSlot, TimetableSlot.id == SubstitutionRequest.slot_id).where(
         SubstitutionRequest.on_date == body.on_date, TimetableSlot.period == slot.period,
         SubstitutionRequest.status == "assigned")))
-    cands = sorted(str(u) for u in faculty - busy - blocked - taken - {slot.user_id})
+    free = faculty - busy - blocked - taken - {slot.user_id}
+    qualified = set(ctx.db.scalars(select(TeachingAssignment.user_id).where(
+        TeachingAssignment.academic_year_id == v.academic_year_id, TeachingAssignment.subject_id == slot.subject_id)))
+    # qualified (teaches this subject) first, then other free staff (V4-08.02.06)
+    cands = sorted(str(u) for u in free & qualified) + sorted(str(u) for u in free - qualified)
     r = SubstitutionRequest(tenant_id=ctx.tenant_id, slot_id=slot.id, on_date=body.on_date,
                             absent_user_id=slot.user_id, candidates=cands, status="open", created_by=ctx.user_id)
     ctx.db.add(r)
     ctx.db.flush()
-    return {"id": str(r.id), "candidates": cands}
+    return {"id": str(r.id), "candidates": cands, "qualified": sorted(str(u) for u in free & qualified)}
 
 
 @router.get("/timetable/substitutions")
@@ -1219,7 +1257,21 @@ def assign_substitution(sub_id: uuid.UUID, body: SubAssignIn, ctx: Ctx = access(
         raise NotFound("Substitution not found")
     if str(body.substitute_user_id) not in r.candidates:
         raise Conflict("Substitute is not free for this period", code="substitute_unavailable")
+    if r.status != "open":
+        raise Conflict("Substitution already assigned", code="invalid_state")
     r.substitute_user_id, r.status, r.approved_by = body.substitute_user_id, "assigned", ctx.user_id
+    slot = ctx.db.get(TimetableSlot, r.slot_id)
+    if slot is not None:
+        from ..communications import service as connect
+
+        lab = _slot_labels(ctx, [slot])
+        sub = lab["subject"].get(slot.subject_id)
+        connect.send_notification(ctx.db, ctx.tenant_id, event="substitution_assigned", recipient_type="user",
+                                  recipient_id=body.substitute_user_id, channel="inapp",
+                                  template_key="substitution_assigned",
+                                  data={"subject": sub.name if sub else "", "section": lab["section"].get(slot.section_id, ""),
+                                        "date": r.on_date.isoformat(), "period": str(slot.period)},
+                                  dedupe_key=f"sub:{r.id}:{body.substitute_user_id}")
     ctx.audit("timetable.substitution_assigned", "substitution_request", r.id,
               after={"substitute": str(body.substitute_user_id)})
     return {"id": str(r.id), "status": r.status}

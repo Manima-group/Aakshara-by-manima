@@ -850,6 +850,16 @@ def variance(ctx: Ctx = access("finance.reconcile", "finance.reconcile.read", hi
     return ops.variance_report(ctx.db)
 
 
+@router.get("/reconciliation/tie-out")
+def tie_out(currency: str = Query(default="INR", pattern=r"^[A-Z]{3}$"),
+            ctx: Ctx = access("finance.reconcile", "finance.reconcile.read", history=True,
+                              rate=ratelimit.EXPENSIVE_TENANT)):
+    """Ledger, invoices, payments, receipts, settlements and bank suspense compared, with each difference explained."""
+    from .tieout import tie_out as run
+
+    return run(ctx.db, currency)
+
+
 class BankLineIn(BaseModel):
     bank_ref: str = Field(max_length=120)
     amount_minor: int = Minor

@@ -26,6 +26,8 @@ TEMPLATES = [
     ("general_notice", "inapp", "en", None, "{{message}}"),
     ("lms_grade_published", "inapp", "en", None, "Your grade for {{item}} has been published."),
     ("birthday_wish", "inapp", "en", None, "Happy birthday, {{name}}! {{message}} With best wishes from {{sender}}."),
+    ("timetable_changed", "inapp", "en", None, "Your timetable has changed from {{from}}. Please check the new periods."),
+    ("substitution_assigned", "inapp", "en", None, "You are covering {{subject}} for {{section}} on {{date}}, period {{period}}."),
 ]
 
 

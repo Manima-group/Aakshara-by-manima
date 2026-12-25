@@ -26,10 +26,11 @@ function Reconciliation() {
       <PageHead title="Reconciliation" crumbs={[{ href: "/app", label: "Home" }, { label: "Reconciliation" }]}>
         <p className="muted">Match money that reached the bank with fees. Bank credits that nobody has claimed sit in a holding account until you match them to a student; a receipt is issued when you do. Gateway settlements are checked against the online payments they cover.</p>
       </PageHead>
-      <Tabs tabs={[{ id: "bank", label: "Bank credits" }, { id: "gateway", label: "Gateway settlements" }]} active={tab} onChange={setTab} label="Reconciliation sections" />
+      <Tabs tabs={[{ id: "bank", label: "Bank credits" }, { id: "gateway", label: "Gateway settlements" }, { id: "tieout", label: "Tie-out" }]} active={tab} onChange={setTab} label="Reconciliation sections" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="card stack">
         {tab === "bank" && <BankCredits admin={admin} />}
         {tab === "gateway" && <Gateway />}
+        {tab === "tieout" && <TieOut />}
       </div>
     </>
   );
@@ -135,4 +136,29 @@ function Gateway() {
 
 export default function Page() {
   return <ModuleGate slug="reconciliation"><Reconciliation /></ModuleGate>;
+}
+
+type TieItem = Record<string, string | number | string[] | null>;
+type TieCheck = { check: string; left: { label: string; amount_minor: number }; right: { label: string; amount_minor: number }; difference_minor: number; unexplained_minor: number; ties: boolean; explained: { reason: string; amount_minor: number; item_count: number; items: TieItem[] }[] };
+
+function TieOut() {
+  const t = useApi<{ currency: string; all_tie: boolean; checks: TieCheck[] }>("/finance/reconciliation/tie-out");
+  if (t.loading) return <LoadingState />;
+  if (t.error) return <ApiErrorView error={t.error} onRetry={t.reload} />;
+  const d = t.data!;
+  return (
+    <>
+      <p className="muted">Totals from the ledger, invoices, payments, receipts, gateway settlements and bank statements, side by side. Every difference is listed with the items that cause it.</p>
+      <p role="status"><StatusBadge status={d.all_tie ? "balanced" : "attention"} /> {d.all_tie ? "Every difference is explained." : "Some differences are not explained. Review the items below."}</p>
+      {d.checks.map((c) => (
+        <section key={c.check} className="card" aria-labelledby={`tie-${c.check}`}>
+          <h2 id={`tie-${c.check}`} className="h3">{c.left.label} vs {c.right.label}</h2>
+          <p><MoneyText minor={c.left.amount_minor} /> vs <MoneyText minor={c.right.amount_minor} /> · difference <MoneyText minor={c.difference_minor} />{c.unexplained_minor ? <> · <strong>unexplained <MoneyText minor={c.unexplained_minor} /></strong></> : null}</p>
+          {c.explained.filter((e) => e.item_count > 0).map((e) => (
+            <details key={e.reason}><summary>{e.reason}: <MoneyText minor={e.amount_minor} /> ({e.item_count})</summary>
+              <ul className="item-list">{e.items.map((i, n) => <li key={n}>{Object.entries(i).filter(([k]) => !k.endsWith("_id")).map(([k, v]) => `${k.replace(/_/g, " ")}: ${k.endsWith("_minor") ? formatMinor(Number(v)) : Array.isArray(v) ? v.join(", ") : String(v ?? "")}`).join(" · ")}</li>)}</ul>
+            </details>))}
+        </section>))}
+    </>
+  );
 }

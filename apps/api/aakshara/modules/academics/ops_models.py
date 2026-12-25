@@ -89,6 +89,20 @@ class DeviceEvent(TenantModel):
     __table_args__ = (UniqueConstraint("tenant_id", "device_id", "external_event_id"),)
 
 
+class AttendanceDevice(TenantModel):
+    """A registered biometric/RFID reader (V4-08.03.03). Only a SHA-256 of its key is stored; the key is shown once."""
+
+    __tablename__ = "attendance_device"
+    code: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(120))
+    key_hash: Mapped[str] = mapped_column(String(64))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_seen_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+    revoked_by: Mapped[uuid.UUID | None]
+    __table_args__ = (UniqueConstraint("tenant_id", "code"),)
+
+
 class DeviceSubjectMap(TenantModel):
     __tablename__ = "attendance_device_map"
     subject_ref: Mapped[str] = mapped_column(String(80))

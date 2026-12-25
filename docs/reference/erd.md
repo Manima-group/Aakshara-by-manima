@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 301 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 302 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -46,6 +46,19 @@ erDiagram
         UUID created_by
     }
     attendance_record ||--o{ attendance_correction : "record_id"
+    attendance_device {
+        VARCHAR code
+        VARCHAR name
+        VARCHAR key_hash
+        BOOLEAN active
+        DATETIME last_seen_at
+        DATETIME revoked_at
+        UUID revoked_by
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
     attendance_device_event {
         VARCHAR device_id
         VARCHAR external_event_id
