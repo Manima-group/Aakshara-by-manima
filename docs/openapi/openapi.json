@@ -2014,36 +2014,6 @@
         "title": "ConfirmIn",
         "type": "object"
       },
-      "ConsentIn": {
-        "properties": {
-          "headline": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Headline"
-          },
-          "resume_file_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resume File Id"
-          }
-        },
-        "title": "ConsentIn",
-        "type": "object"
-      },
       "ConvertIn": {
         "properties": {
           "admission_no": {
@@ -5442,6 +5412,18 @@
             "minLength": 2,
             "title": "Full Name",
             "type": "string"
+          },
+          "guardian_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardian Id"
           },
           "phone_last4": {
             "anyOf": [
@@ -10337,6 +10319,20 @@
         "title": "CancelIn",
         "type": "object"
       },
+      "aakshara__modules__campus__routes_facilities__ConsentIn": {
+        "properties": {
+          "decision": {
+            "pattern": "^(give|decline)$",
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ConsentIn",
+        "type": "object"
+      },
       "aakshara__modules__campus__routes_facilities__EventIn": {
         "properties": {
           "capacity": {
@@ -10940,6 +10936,36 @@
           "sequence"
         ],
         "title": "StopIn",
+        "type": "object"
+      },
+      "aakshara__modules__career__routes__ConsentIn": {
+        "properties": {
+          "headline": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "resume_file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume File Id"
+          }
+        },
+        "title": "ConsentIn",
         "type": "object"
       },
       "aakshara__modules__career__routes__StageIn": {
@@ -20369,6 +20395,48 @@
         ]
       }
     },
+    "/api/v1/campus/events/for-student/{student_id}": {
+      "get": {
+        "description": "The family view: upcoming events with this child's registration, whether permission is still needed from\nthis guardian, and the fee. Only a child the caller may see.",
+        "operationId": "events_for_student_api_v1_campus_events_for_student__student_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Events For Student",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
     "/api/v1/campus/events/{event_id}/cancel": {
       "post": {
         "operationId": "cancel_event_api_v1_campus_events__event_id__cancel_post",
@@ -20462,6 +20530,7 @@
         ]
       },
       "post": {
+        "description": "Register a student. When the event needs parent permission, a registration made by the child's own guardian\nrecords their consent; one made by staff or the student holds a seat until a guardian gives consent, and no fee\nis charged before that.",
         "operationId": "register_api_v1_campus_events__event_id__registrations_post",
         "parameters": [
           {
@@ -20506,6 +20575,68 @@
           }
         },
         "summary": "Register",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
+    "/api/v1/campus/events/{event_id}/registrations/{registration_id}/consent": {
+      "post": {
+        "description": "Only a verified guardian of the child can give or decline permission; the decision is recorded and audited.",
+        "operationId": "consent_api_v1_campus_events__event_id__registrations__registration_id__consent_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "registration_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Registration Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_facilities__ConsentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consent",
         "tags": [
           "campus-facilities"
         ]
@@ -25055,7 +25186,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConsentIn"
+                "$ref": "#/components/schemas/aakshara__modules__career__routes__ConsentIn"
               }
             }
           },
@@ -31417,6 +31548,7 @@
     },
     "/api/v1/finance/guardian/fee-summary": {
       "get": {
+        "description": "The family's fee view (V4-11.02.06): dues, disputes, and any flexible payment schedule they are on.",
         "operationId": "guardian_fee_summary_api_v1_finance_guardian_fee_summary_get",
         "responses": {
           "200": {
@@ -32170,6 +32302,47 @@
           }
         },
         "summary": "Get Order",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/orders/{order_id}/cancel": {
+      "post": {
+        "description": "The payer abandons a checkout that has not been paid. Dues are unchanged and no receipt is issued; if the\nprovider still captures money later it is recorded (same rule as an expired order).",
+        "operationId": "cancel_order_api_v1_finance_orders__order_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Order",
         "tags": [
           "finance"
         ]
@@ -33385,6 +33558,47 @@
           }
         },
         "summary": "Close Shift",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/students/{student_id}/apply-advance": {
+      "post": {
+        "description": "Use the student's advance (money paid beyond what was due) on their open dues. Explicit staff action.",
+        "operationId": "apply_advance_api_v1_finance_students__student_id__apply_advance_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Advance",
         "tags": [
           "finance"
         ]
@@ -40372,6 +40586,7 @@
     },
     "/api/v1/platform/tenants/{tenant_id}/entitlement-history": {
       "get": {
+        "description": "Every committed change with its reason, who requested it, who approved it (sensitive changes) and the\nconfiguration version it produced (V4-04.10.04).",
         "operationId": "entitlement_history_api_v1_platform_tenants__tenant_id__entitlement_history_get",
         "parameters": [
           {

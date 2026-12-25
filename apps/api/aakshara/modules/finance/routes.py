@@ -345,6 +345,16 @@ def create_invoice(body: InvoiceIn, ctx: Ctx = access("finance.fees", "finance.i
     return ops.invoice_out(ctx.db, inv)
 
 
+@router.post("/students/{student_id}/apply-advance")
+def apply_advance(student_id: str, ctx: Ctx = access("finance.fees", "finance.invoice.approve")):
+    """Use the student's advance (money paid beyond what was due) on their open dues. Explicit staff action."""
+    st = _scoped_student(ctx, student_id)
+    out = ops.apply_advance(ctx.db, st.id, ctx.user_id)
+    ctx.audit("finance.advance_applied", "student", st.id, after={"applied_minor": out["applied_minor"],
+                                                                  "payments": len(out["payments"])})
+    return out
+
+
 @router.get("/students/{student_id}/balance")
 def student_balance(student_id: str, ctx: Ctx = access("finance.fees", "finance.invoice.read", history=True)):
     st = _scoped_student(ctx, student_id)
@@ -404,14 +414,25 @@ def apply_late_fees(body: LateFeeIn, ctx: Ctx = access("finance.fees", "finance.
 # ============================================================================== guardian / self-service
 @router.get("/guardian/fee-summary")
 def guardian_fee_summary(ctx: Ctx = access("finance.fees", "finance.invoice.read", history=True)):
+    """The family's fee view (V4-11.02.06): dues, disputes, and any flexible payment schedule they are on."""
     out = []
+    flex = ctx.feature("finance.flex")
+    show_plans = bool(flex and flex.enabled)
     for st in ctx.db.scalars(select(Student).where(Student.id.in_(student_scope(ctx))).order_by(Student.admission_no)):
         lines = S.open_lines(ctx.db, st.id, "INR", lock=False)
+        lines += [ln for ln in ctx.db.scalars(select(InvoiceLine).where(  # disputed lines are left out of payment
+            InvoiceLine.student_id == st.id, InvoiceLine.status == "open", InvoiceLine.disputed.is_(True))
+            .order_by(InvoiceLine.due_date)) if ln.collectible_minor > 0]
+        plans = [] if not show_plans else [
+            ops.plan_out(ctx.db, p) for p in ctx.db.scalars(select(InstallmentPlan).where(
+                InstallmentPlan.student_id == st.id, InstallmentPlan.status.in_(("active", "paused")))
+                .order_by(InstallmentPlan.created_at))]
         out.append({"student_id": str(st.id), "name": st.full_name, "admission_no": st.admission_no,
                     "balance": S.student_balance(ctx.db, st.id), "can_pay": guardian_can_pay(ctx, st.id),
                     "open_lines": [{"id": str(ln.id), "fee_head": ln.fee_head, "description": ln.description,
-                                    "collectible_minor": ln.collectible_minor,
-                                    "due_date": ln.due_date.isoformat() if ln.due_date else None} for ln in lines]})
+                                    "collectible_minor": ln.collectible_minor, "disputed": ln.disputed,
+                                    "due_date": ln.due_date.isoformat() if ln.due_date else None} for ln in lines],
+                    "plans": plans})
     return {"students": out}
 
 
@@ -462,6 +483,18 @@ def get_order(order_id: str, ctx: Ctx = access("finance.pay", "finance.payment.r
 
 class SandboxCompleteIn(BaseModel):
     outcome: str = Field(default="captured", pattern=r"^(captured|failed)$")
+
+
+@router.post("/orders/{order_id}/cancel")
+def cancel_order(order_id: str, ctx: Ctx = access("finance.pay", "finance.order.create", history=True)):
+    """The payer abandons a checkout that has not been paid. Dues are unchanged and no receipt is issued; if the
+    provider still captures money later it is recorded (same rule as an expired order)."""
+    o = ctx.db.scalar(select(PaymentOrder).where(PaymentOrder.id == _order_for(ctx, order_id).id).with_for_update())
+    if o.status not in ("created", "pending"):
+        raise Conflict("Only an unpaid checkout can be cancelled", code="invalid_state", details={"status": o.status})
+    o.status = "cancelled"
+    ctx.audit("finance.order_cancelled", "payment_order", o.id)
+    return ops.order_out(o)
 
 
 @router.post("/orders/{order_id}/sandbox-complete")

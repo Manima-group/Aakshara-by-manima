@@ -2673,6 +2673,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/events/for-student/{student_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events For Student
+         * @description The family view: upcoming events with this child's registration, whether permission is still needed from
+         *     this guardian, and the fee. Only a child the caller may see.
+         */
+        get: operations["events_for_student_api_v1_campus_events_for_student__student_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/events/{event_id}/cancel": {
         parameters: {
             query?: never;
@@ -2703,8 +2724,33 @@ export interface paths {
          */
         get: operations["event_registrations_api_v1_campus_events__event_id__registrations_get"];
         put?: never;
-        /** Register */
+        /**
+         * Register
+         * @description Register a student. When the event needs parent permission, a registration made by the child's own guardian
+         *     records their consent; one made by staff or the student holds a seat until a guardian gives consent, and no fee
+         *     is charged before that.
+         */
         post: operations["register_api_v1_campus_events__event_id__registrations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/events/{event_id}/registrations/{registration_id}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consent
+         * @description Only a verified guardian of the child can give or decline permission; the decision is recorded and audited.
+         */
+        post: operations["consent_api_v1_campus_events__event_id__registrations__registration_id__consent_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6686,7 +6732,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Guardian Fee Summary */
+        /**
+         * Guardian Fee Summary
+         * @description The family's fee view (V4-11.02.06): dues, disputes, and any flexible payment schedule they are on.
+         */
         get: operations["guardian_fee_summary_api_v1_finance_guardian_fee_summary_get"];
         put?: never;
         post?: never;
@@ -6937,6 +6986,27 @@ export interface paths {
         get: operations["get_order_api_v1_finance_orders__order_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/orders/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Order
+         * @description The payer abandons a checkout that has not been paid. Dues are unchanged and no receipt is issued; if the
+         *     provider still captures money later it is recorded (same rule as an expired order).
+         */
+        post: operations["cancel_order_api_v1_finance_orders__order_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7414,6 +7484,26 @@ export interface paths {
         put?: never;
         /** Close Shift */
         post: operations["close_shift_api_v1_finance_shifts__shift_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/students/{student_id}/apply-advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Advance
+         * @description Use the student's advance (money paid beyond what was due) on their open dues. Explicit staff action.
+         */
+        post: operations["apply_advance_api_v1_finance_students__student_id__apply_advance_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10072,7 +10162,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Entitlement History */
+        /**
+         * Entitlement History
+         * @description Every committed change with its reason, who requested it, who approved it (sensitive changes) and the
+         *     configuration version it produced (V4-04.10.04).
+         */
         get: operations["entitlement_history_api_v1_platform_tenants__tenant_id__entitlement_history_get"];
         put?: never;
         post?: never;
@@ -12479,13 +12573,6 @@ export interface components {
             /** Bank Reference */
             bank_reference: string;
         };
-        /** ConsentIn */
-        ConsentIn: {
-            /** Headline */
-            headline?: string | null;
-            /** Resume File Id */
-            resume_file_id?: string | null;
-        };
         /** ConvertIn */
         ConvertIn: {
             /** Admission No */
@@ -13798,6 +13885,8 @@ export interface components {
         PickupIn: {
             /** Full Name */
             full_name: string;
+            /** Guardian Id */
+            guardian_id?: string | null;
             /** Phone Last4 */
             phone_last4?: string | null;
             /** Relation */
@@ -15680,6 +15769,11 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ConsentIn */
+        aakshara__modules__campus__routes_facilities__ConsentIn: {
+            /** Decision */
+            decision: string;
+        };
         /** EventIn */
         aakshara__modules__campus__routes_facilities__EventIn: {
             /** Capacity */
@@ -15935,6 +16029,13 @@ export interface components {
             pickup_time?: string | null;
             /** Sequence */
             sequence: number;
+        };
+        /** ConsentIn */
+        aakshara__modules__career__routes__ConsentIn: {
+            /** Headline */
+            headline?: string | null;
+            /** Resume File Id */
+            resume_file_id?: string | null;
         };
         /** StageIn */
         aakshara__modules__career__routes__StageIn: {
@@ -22378,6 +22479,37 @@ export interface operations {
             };
         };
     };
+    events_for_student_api_v1_campus_events_for_student__student_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cancel_event_api_v1_campus_events__event_id__cancel_post: {
         parameters: {
             query?: never;
@@ -22461,6 +22593,42 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consent_api_v1_campus_events__event_id__registrations__registration_id__consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                registration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_facilities__ConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25993,7 +26161,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ConsentIn"];
+                "application/json": components["schemas"]["aakshara__modules__career__routes__ConsentIn"];
             };
         };
         responses: {
@@ -31296,6 +31464,37 @@ export interface operations {
             };
         };
     };
+    cancel_order_api_v1_finance_orders__order_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sandbox_complete_api_v1_finance_orders__order_id__sandbox_complete_post: {
         parameters: {
             query?: never;
@@ -32174,6 +32373,37 @@ export interface operations {
                 "application/json": components["schemas"]["ShiftCloseIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_advance_api_v1_finance_students__student_id__apply_advance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -232,7 +232,7 @@ def pos_order(body: PosIn, ctx: Ctx = access(CANTEEN, "campus.canteen.operate"))
     order.lines, order.total_minor = lines, total
     if body.payment_mode == "institution_account":
         emit(ctx.db, "finance.charge_requested", f"pos:{order.id}",
-             {"student_id": str(body.student_id), "fee_head_code": "CANTEEN", "amount_minor": total, "currency": "INR",
+             {"source_key": f"pos:{order.id}", "student_id": str(body.student_id), "fee_head_code": "CANTEEN", "amount_minor": total, "currency": "INR",
               "reason": "Canteen purchase", "source": {"type": "pos_order", "id": str(order.id)}})
     out = {"id": str(order.id), "total_minor": total, "status": order.status, "lines": lines}
     idempotency.store(ctx, "campus.pos_order", key, payload, out, 201)
@@ -422,6 +422,10 @@ def receive(po_id: uuid.UUID, body: GRNIn, ctx: Ctx = access(PROC, "campus.procu
     po = get_or_404(ctx, PurchaseOrder, po_id, "Purchase order", lock=True)
     if po.status not in ("issued", "received"):
         raise Conflict("Order is not open for receipt", code="invalid_state")
+    pr = ctx.db.get(PurchaseRequest, po.request_id)
+    if ctx.user_id in (pr.approved_by, po.created_by):
+        raise Forbidden("The person who approved or ordered the purchase cannot confirm its delivery",
+                        code="separation_of_duties")
     ordered = {uuid.UUID(ln["item_id"]): ln["qty"] for ln in po.lines}
     received = _received(ctx, po.id)
     for ln in body.lines:
@@ -440,6 +444,10 @@ def receive(po_id: uuid.UUID, body: GRNIn, ctx: Ctx = access(PROC, "campus.procu
     return {"id": str(grn.id)}
 
 
+def _receivers(ctx: Ctx, po_id: uuid.UUID) -> set:
+    return set(ctx.db.scalars(select(GoodsReceipt.received_by).where(GoodsReceipt.po_id == po_id)))
+
+
 def _received(ctx: Ctx, po_id: uuid.UUID) -> dict[uuid.UUID, int]:
     out: dict[uuid.UUID, int] = {}
     for g in ctx.db.scalars(select(GoodsReceipt).where(GoodsReceipt.po_id == po_id)):
@@ -453,6 +461,9 @@ def _received(ctx: Ctx, po_id: uuid.UUID) -> dict[uuid.UUID, int]:
 def record_bill(po_id: uuid.UUID, body: BillIn, ctx: Ctx = access(PROC, "campus.procurement.approve")):
     """Three-way match: bill amount must equal received quantity x PO unit price."""
     po = get_or_404(ctx, PurchaseOrder, po_id, "Purchase order", lock=True)
+    if ctx.user_id in _receivers(ctx, po.id):
+        raise Forbidden("The person who received the goods cannot record the supplier's bill",
+                        code="separation_of_duties")
     received = _received(ctx, po.id)
     unit = {uuid.UUID(ln["item_id"]): ln["unit_minor"] for ln in po.lines}
     expected = sum(q * unit[i] for i, q in received.items())
@@ -474,6 +485,10 @@ def approve_bill(bill_id: uuid.UUID, ctx: Ctx = access(PROC, "campus.procurement
     if b.status != "pending":
         raise Conflict("Bill is not pending", code="invalid_state")
     po = ctx.db.get(PurchaseOrder, b.po_id)
+    pr = ctx.db.get(PurchaseRequest, po.request_id)
+    if ctx.user_id in _receivers(ctx, po.id) | {pr.created_by, pr.approved_by}:
+        raise Forbidden("Bill approval must come from someone who did not request, approve or receive this purchase",
+                        code="separation_of_duties")
     b.status, b.approved_by, po.status = "approved", ctx.user_id, "billed"
     emit(ctx.db, "finance.payable_requested", f"supplier-bill:{b.id}",
          {"source": "supplier_bill", "source_id": str(b.id), "vendor_id": str(po.vendor_id),

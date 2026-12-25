@@ -481,6 +481,7 @@ class PickupIn(BaseModel):
     relation: str = Field(max_length=40)
     phone_last4: str | None = Field(default=None, pattern=r"^\d{4}$")
     valid_to: date | None = None
+    guardian_id: uuid.UUID | None = None  # set when the pickup person is one of the child's guardians
 
 
 @router.get("/{student_id}/pickups")
@@ -495,10 +496,15 @@ def pickups(student_id: uuid.UUID, ctx: Ctx = access("campus.gate", "campus.gate
 @router.post("/{student_id}/pickups", status_code=201)
 def add_pickup(student_id: uuid.UUID, body: PickupIn, ctx: Ctx = access("campus.gate", "students.guardian.update")):
     s = get_student(ctx, student_id)
+    if body.guardian_id is not None and ctx.db.scalar(select(GuardianStudent.id).where(
+            GuardianStudent.guardian_id == body.guardian_id, GuardianStudent.student_id == s.id)) is None:
+        raise Unprocessable("That person is not a guardian of this student", code="guardian_not_linked")
     p = AuthorizedPickup(tenant_id=ctx.tenant_id, student_id=s.id, full_name=clean_plain(body.full_name), relation=body.relation,
-                         phone_last4=body.phone_last4, valid_to=body.valid_to)
+                         phone_last4=body.phone_last4, valid_to=body.valid_to, guardian_id=body.guardian_id)
     ctx.db.add(p)
-    ctx.audit("pickup.added", "student", s.id, after={"name": body.full_name})
+    ctx.db.flush()  # the id is generated on insert; without this the response carried "None"
+    ctx.audit("pickup.added", "student", s.id, after={"name": body.full_name, "pickup_id": str(p.id),
+                                                       "guardian_id": str(body.guardian_id) if body.guardian_id else None})
     return {"id": str(p.id)}
 
 

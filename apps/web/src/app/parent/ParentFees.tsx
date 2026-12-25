@@ -7,9 +7,11 @@ import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
-type Line = { id: string; fee_head: string; description: string; collectible_minor: number; due_date: string | null };
+type Line = { id: string; fee_head: string; description: string; collectible_minor: number; due_date: string | null; disputed?: boolean };
+type Plan = { id: string; status: string; total_minor: number; paid_minor: number; due_minor: number; currency: string;
+  installments: { id: string; seq: number; due_date: string; amount_minor: number; paid_minor: number; status: string }[] };
 type Balance = { due_minor: number; overdue_minor: number; paid_minor: number; advance_minor: number; currency: string };
-type Summary = { students: { student_id: string; name: string; balance: Balance; can_pay: boolean; open_lines: Line[] }[] };
+type Summary = { students: { student_id: string; name: string; balance: Balance; can_pay: boolean; open_lines: Line[]; plans?: Plan[] }[] };
 type Receipt = { id: string; number: string; amount_minor: number; currency: string; financial_status: string; issued_at: string };
 type Order = { id: string; order_number?: string; amount_minor: number; provider: string; checkout_url?: string; sandbox?: boolean };
 
@@ -77,13 +79,29 @@ export function ParentFees({ studentId, payEnabled }: { studentId: string; payEn
             <thead><tr><th scope="col">Item</th><th scope="col">Due date</th><th scope="col">Amount</th></tr></thead>
             <tbody>
               {s.open_lines.map((l) => (
-                <tr key={l.id}><td>{l.description}</td><td>{l.due_date ? formatDate(`${l.due_date}T00:00:00`) : "—"}</td>
+                <tr key={l.id}><td>{l.description}{l.disputed ? <div className="meta">Under review after your query: reminders are paused</div> : null}</td><td>{l.due_date ? formatDate(`${l.due_date}T00:00:00`) : "—"}</td>
                   <td><MoneyText minor={l.collectible_minor} currency={s.balance.currency} /></td></tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {(s.plans ?? []).map((p) => (
+        <div key={p.id} className="stack">
+          <h3 className="h4">Payment schedule{p.status === "paused" ? " (paused)" : ""}</h3>
+          <p className="meta">Paid <MoneyText minor={p.paid_minor} currency={p.currency} /> of <MoneyText minor={p.total_minor} currency={p.currency} /></p>
+          <div className="table-wrap" tabIndex={0}>
+            <table className="data">
+              <caption className="sr-only">Instalments</caption>
+              <thead><tr><th scope="col">No.</th><th scope="col">Due date</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th></tr></thead>
+              <tbody>{p.installments.map((i) => (
+                <tr key={i.id}><td>{i.seq}</td><td>{formatDate(`${i.due_date}T00:00:00`)}</td><td><MoneyText minor={i.amount_minor} currency={p.currency} /></td>
+                  <td><MoneyText minor={i.paid_minor} currency={p.currency} /></td><td><StatusBadge status={i.status} /></td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </div>
+      ))}
       {payEnabled && s.can_pay && s.balance.due_minor > 0 && !order && (
         <div className="btn-row"><button className="btn btn-primary" disabled={busy} onClick={pay}>Pay online</button></div>
       )}

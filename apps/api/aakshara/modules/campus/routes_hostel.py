@@ -179,7 +179,7 @@ def checkout(allocation_id: uuid.UUID, body: CheckoutIn, ctx: Ctx = access(H, "c
     bed.status = "available"
     if body.damage_charges_minor:
         emit(ctx.db, "finance.charge_requested", f"hostel-damage:{a.id}",
-             {"student_id": str(a.student_id), "fee_head_code": "HOSTEL_DAMAGE", "amount_minor": body.damage_charges_minor,
+             {"source_key": f"hostel-damage:{a.id}", "student_id": str(a.student_id), "fee_head_code": "HOSTEL_DAMAGE", "amount_minor": body.damage_charges_minor,
               "currency": "INR", "reason": clean_plain(body.note or "Hostel checkout damage"),
               "source": {"type": "hostel_allocation", "id": str(a.id)}})
     ctx.audit("hostel.checkout", "student", a.student_id, after={"damage_charges_minor": body.damage_charges_minor})

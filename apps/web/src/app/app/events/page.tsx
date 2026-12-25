@@ -11,7 +11,7 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 type Ev = { id: string; title: string; starts_at: string; status: string; fee_minor: number; seats_left: number; capacity: number; registered: number; requires_permission: boolean };
-type Reg = { id: string; student_id: string; student: string; admission_no: string; status: string; paid_minor: number };
+type Reg = { id: string; student_id: string; student: string; admission_no: string; status: string; paid_minor: number; consent_status: string; consent_at: string | null; can_consent: boolean };
 type Club = { id: string; kind: string; name: string; points: number };
 type Member = { student_id: string; student: string; admission_no: string; role: string };
 
@@ -98,7 +98,11 @@ function EventPanel({ ev, admin, canRegister, onChange, onCancelled }: { ev: Ev;
   }
   async function cancel() {
     setErr(null);
-    try { const r = await api<{ refunds_requested: number }>(`/campus/events/${ev.id}/cancel`, { body: { reason } }); setCancelOpen(false); onCancelled(`“${ev.title}” cancelled.${r.refunds_requested ? ` Refunds requested for ${r.refunds_requested} student${r.refunds_requested === 1 ? "" : "s"}.` : ""}`); } catch (x) { setErr(x); }
+    try { const r = await api<{ charges_cancelled: number }>(`/campus/events/${ev.id}/cancel`, { body: { reason } }); setCancelOpen(false); onCancelled(`“${ev.title}” cancelled.${r.charges_cancelled ? ` Event fees for ${r.charges_cancelled} student${r.charges_cancelled === 1 ? "" : "s"} sent to accounts: unpaid fees are cancelled and paid ones wait for a refund decision.` : ""}`); } catch (x) { setErr(x); }
+  }
+  async function decide(r: Reg, decision: "give" | "decline") {
+    setErr(null);
+    try { await api(`/campus/events/${ev.id}/registrations/${r.id}/consent`, { body: { decision } }); regs.reload(); onChange(); } catch (x) { setErr(x); }
   }
   if (!ev) return null;
   return (
@@ -117,12 +121,17 @@ function EventPanel({ ev, admin, canRegister, onChange, onCancelled }: { ev: Ev;
       {err ? <ApiErrorView error={err} /> : null}
       {regs.loading || !regs.data ? (regs.error ? <ApiErrorView error={regs.error} /> : <LoadingState />) : !regs.data.length ? <p className="meta">No one has signed up yet.</p> : (
         <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Signed up</caption>
-          <thead><tr><th scope="col">Student</th><th scope="col">Admission no.</th><th scope="col">Status</th></tr></thead>
-          <tbody>{regs.data.map((r) => <tr key={r.id}><td>{r.student}</td><td>{r.admission_no}</td><td><StatusBadge status={r.status} /></td></tr>)}</tbody>
+          <thead><tr><th scope="col">Student</th><th scope="col">Admission no.</th><th scope="col">Status</th>{ev.requires_permission ? <th scope="col">Parent permission</th> : null}</tr></thead>
+          <tbody>{regs.data.map((r) => <tr key={r.id}><td>{r.student}</td><td>{r.admission_no}</td><td><StatusBadge status={r.status} /></td>
+            {ev.requires_permission ? <td>{r.can_consent ? (
+              <span className="filter-bar"><button type="button" className="btn btn-primary btn-sm" onClick={() => decide(r, "give")}>Give permission</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => decide(r, "decline")}>Decline</button></span>
+            ) : <>{r.consent_status === "given" ? "Given" : r.consent_status === "declined" ? "Declined" : r.consent_status === "pending" ? "Waiting for parent" : "Not needed"}{r.consent_at ? <div className="meta">{formatDateTime(r.consent_at)}</div> : null}</>}</td> : null}
+          </tr>)}</tbody>
         </table></div>
       )}
       <ConfirmDialog open={cancelOpen} title={`Cancel “${ev.title}”?`} confirmLabel="Cancel event" destructive onConfirm={cancel} onCancel={() => setCancelOpen(false)}
-        body={ev.fee_minor ? "Every family that paid will get a refund request sent to accounts." : "Everyone signed up will see that it is cancelled."}>
+        body={ev.fee_minor ? "Unpaid event fees are cancelled. Fees already paid go to accounts as refund requests for approval." : "Everyone signed up will see that it is cancelled."}>
         <Field id="ep-reason" label="Reason" required>{(a) => <input {...a} className="input" minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
       </ConfirmDialog>
     </section>

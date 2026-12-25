@@ -184,3 +184,24 @@ The renderer cut every line at a fixed character count (120 for fields, 40 for f
 
 ## D-DEP-01 — Deposit refunds need evidence (2026-12-25)
 Refunding a line whose fee head posts to 2300 Security deposits held (caution or seat deposit) requires an evidence file uploaded by the requester (for example the no-dues clearance or a deduction note), which is bound to that refund. The normal second-person approval applies, and the refund debits 2300. Any part of a deposit that is kept stays in 2300 until finance decides how to recognise it (a policy choice for Manima's accountants, not built in).
+
+## D-ADV-01 — Applying an advance is an explicit staff action (2026-12-25)
+Money paid beyond what was due stays as advance (2100). It was never applied to later invoices, so families who had overpaid still showed dues. `POST /finance/students/{id}/apply-advance` (finance.invoice.approve) now uses the advance on open dues, oldest payment first, in the normal due-date and priority order, records the allocations against the original payments (no new receipt) and posts Dr 2100 / Cr 1200. It is not automatic on invoice creation, so an institution can still refund an advance instead; making it automatic is a reversible choice.
+
+## D-ORDER-01 — Payers can cancel an unpaid checkout (2026-12-25)
+`POST /finance/orders/{id}/cancel` moves a created or pending order to cancelled. Dues are unchanged and no receipt is issued; a capture that still arrives afterwards is recorded, as for an expired order.
+
+## D-PROC-02 — Procurement duties are kept apart end to end (2026-12-25)
+The person who approved a purchase request or placed the order cannot confirm its delivery; whoever received goods on an order cannot record its supplier bill; and the bill is approved by someone who neither requested, approved nor received that purchase (403 `separation_of_duties`). Store staff still receive goods; a second campus admin or the owner approves bills.
+
+## D-CHG-01 — Module charges reach finance in the shape modules send (2026-12-25)
+Events, hostel damage, library fines and canteen sales sent `finance.charge_requested` without `source_key` and with `fee_head_code`, so the handler failed and no invoice was ever raised. The handler now reads `source_key`, or `<source.type>:<source.id>` for older events, accepts `fee_head_code`, and bills a head the institution has not set up as "Other charges" with the module's description. Emitters now send `source_key`.
+
+## D-EVT-01 — Event permission and cancellation (2026-12-25)
+For an event that needs parent permission, a registration by the child's own verified guardian records their consent; one made by staff or the student holds a seat as `awaiting_consent` and no fee is charged until a guardian gives permission (`POST /campus/events/{id}/registrations/{rid}/consent`, audited). Cancelling an event emits `finance.charge_cancelled`: the unpaid part is cancelled with a reversing journal, and money already collected opens a refund request for the accountant, who refunds it against the original payment through the normal approval. Nothing is refunded automatically.
+
+## D-PICKUP-02 — The gate never waves a pickup through on missing evidence (2026-12-25)
+A pickup entry can name one of the child's guardians (`guardian_id`, must be linked to that child). At the gate that guardian link is re-checked: an unverified, ended or restricted link (`can_view` false, used for custody restrictions) refuses the pickup with `guardian_link_inactive`. When a phone number is on file and the gate did not enter it, the answer is `identity_unverified`; an entry with no identity detail at all is `identity_unverifiable`. Every refusal says "send to the office" and is written to the gate log.
+
+## D-FEEVIEW-01 — Families see their payment schedule (2026-12-25)
+`GET /finance/guardian/fee-summary` now includes each child's active or paused instalment plans and marks disputed lines, so a family sees dues, disputes, schedule and receipts in one place. Plans appear only when `finance.flex` is enabled.

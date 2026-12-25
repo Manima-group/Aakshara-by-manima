@@ -43,13 +43,19 @@ function Gate() {
   );
 }
 
+const WHY: Record<string, string> = {
+  identity_unverified: "Ask for the last 4 digits of their phone number before releasing the child",
+  identity_unverifiable: "No identity details are on file for this person",
+  guardian_link_inactive: "This guardian's link to the child is no longer active",
+};
+
 function VerdictBox({ v }: { v: Verdict }) {
   return (
     <div className={`card ${v.allowed ? "" : "next-step"}`} role="status">
       <strong>{v.allowed ? "✓ Allowed" : "✕ Not allowed"}</strong>
       {v.allowed && v.visitor_name && <p>{v.visitor_name} · {v.purpose}{v.host_name ? ` · meeting ${v.host_name}` : ""}</p>}
       {v.allowed && v.pickup_name && <p>{v.pickup_name} ({humanize(v.relation ?? "")}) may collect {v.student}.</p>}
-      {!v.allowed && <p>{humanize(v.reason ?? "")}. {v.action ? "Send the person to the office." : ""}</p>}
+      {!v.allowed && <p>{WHY[v.reason ?? ""] ?? humanize(v.reason ?? "")}. {v.action ? "Send the person to the office." : ""}</p>}
     </div>
   );
 }

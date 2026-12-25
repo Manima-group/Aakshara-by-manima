@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { PortalForms } from "@/components/app/FormFill";
 import { KbReader } from "@/components/app/KbReader";
-import { CheckInTab, HealthTab } from "./ParentExtras";
+import { CheckInTab, EventsTab, HealthTab } from "./ParentExtras";
 import { Field, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api, apiUpload } from "@/lib/api";
@@ -27,6 +27,7 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
     ...(on("academics.leave") && can("academics.leave.read") ? [{ id: "leave", label: "Leave" }] : []),
     ...(!isStudent && on("academics.ptm") && can("academics.ptm.read") ? [{ id: "ptm", label: "Meet the teacher" }] : []),
     ...(isStudent && on("academics.attendance") && can("academics.attendance.self_mark") ? [{ id: "checkin", label: "Class check-in" }] : []),
+    ...(on("campus.events") && can("campus.event.read") ? [{ id: "events", label: "Events" }] : []),
     ...(on("studio.forms") && can("studio.form.respond") ? [{ id: "forms", label: "Surveys" }] : []),
     ...(on("student.health") && can("students.checkup.read") ? [{ id: "health", label: "Health checkups" }] : []),
     { id: "messages", label: "Messages" },
@@ -43,6 +44,7 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
         {tab === "diary" && <DiaryTab studentId={studentId} />}
         {tab === "leave" && <LeaveTab id={studentId} canRequest={can("academics.leave.create")} />}
         {tab === "ptm" && <PtmTab studentId={studentId} />}
+        {tab === "events" && <EventsTab studentId={studentId} canRegister={can("campus.event.register")} isStudent={isStudent} />}
         {tab === "forms" && <PortalForms />}
         {tab === "checkin" && <CheckInTab />}
         {tab === "health" && <HealthTab studentId={studentId} />}

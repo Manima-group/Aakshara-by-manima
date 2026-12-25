@@ -5,7 +5,7 @@ V4-03.08.02,partial,has no serious or critical violations;school-b owner: Transp
 V4-04.10.01,full,test_disable_and_reenable_transport_preserves_history;school-b owner: Transport is not in the nav;test_sla_sweep_escalates_only_entitled_tenants_and_is_idempotent;test_automation_feature_recheck_at_execution,UI hidden + deep link denied + jobs recheck entitlement + history kept
 V4-04.10.02,full,test_disable_and_reenable_transport_preserves_history,
 V4-04.10.03,partial,test_gps_blocked_without_transport_and_core_protected;test_cycle_detection;test_stale_version_rejected;test_t02_disable_pay_blocks_new_orders_keeps_callbacks_and_refunds,concurrent quota reservation test missing
-V4-04.10.04,partial,test_enable_commit_audit_and_capabilities;test_sensitive_change_needs_different_approver,audit + approval checked; reason/version fields not individually asserted
+V4-04.10.04,full,test_history_has_reason_requester_approver_and_version;test_enable_commit_audit_and_capabilities;test_sensitive_change_needs_different_approver,"history: reason, requester, approver (sensitive), change request, version; audit event carries reason"
 V4-05.05.01,full,test_trial_expiry_grace_failed_payment_suspension_and_reactivation;test_overdue_recurring_invoice_moves_active_customer_to_grace;test_upgrade_preview_confirmation_and_scheduled_downgrade;test_discount_credit_note_keeps_invoice_number_and_needs_reverse_permission;test_cancellation_at_period_end_and_metrics;test_suspended_institution_keeps_export_subscription_and_finance_history;test_saas_billing_webhook_verifies_signature,"trial expiry, upgrade, scheduled downgrade, grace, suspended export, duplicate webhook, failed and overdue recurring payment, discount credit note and cancellation each asserted"
 V4-05.05.02,partial,test_platform_role_separation;test_tenant_user_cannot_use_platform_api_and_vice_versa,reseller scope not built
 V4-06.05.01,full,test_t03_concurrent_last_seat_exactly_one_succeeds,
@@ -19,7 +19,7 @@ V4-09.05.01,full,test_vault_author_reviewer_separation_and_access_log;test_guard
 V4-09.05.02,full,test_subject_result_grades_codes_and_component_minimum;test_competition_rank_ties_are_deterministic;test_sgpa_credit_weighted_rounding_half_up_and_cgpa;test_marks_scope_versioning_release_and_ranking;test_revaluation_creates_new_result_version_and_append_only;test_extra_time_and_accessible_formats_without_reasons,"rounding half-up, absent codes, backlogs, rank ties, approved extra time, revaluation and append-only earlier result versions"
 V4-09.05.03,full,test_marks_scope_versioning_release_and_ranking,
 V4-10.05.01,full,test_t07_learner_journey,school-a and college-c parametrised journeys
-V4-10.05.02,partial,test_offline_entitlement_expiry_and_revocation;test_simultaneous_autosave_conflict_and_attempt_limit;test_late_policy_reject_and_penalty;test_forbidden_submission_uploads;test_lms_disabled_denies_new_actions;test_certificate_and_grade_sync_outbox_idempotent,teacher grading conflict not separately asserted
+V4-10.05.02,full,test_two_graders_on_one_version_only_one_saves;test_simultaneous_autosave_conflict_and_attempt_limit;test_late_policy_reject_and_penalty;test_forbidden_submission_uploads;test_offline_entitlement_expiry_and_revocation;test_lms_disabled_denies_new_actions;test_certificate_and_grade_sync_outbox_idempotent,"grading conflict: two graders on one version -> one 200, one 409 stale_version, nothing overwritten"
 V4-10.05.03,partial,test_30_parallel_quiz_submissions_are_exactly_30_immutable_attempts,30 parallel in tests; 300-submission load target not run
 V4-10.05.04,full,test_provider_gated_adapters,
 V4-11.04.01,full,test_unbalanced_journal_rejected_and_lines_append_only,
@@ -31,12 +31,12 @@ V4-12.04.02,full,test_refund_cap_and_maker_checker;test_t05_partial_refund_befor
 V4-12.04.03,full,test_duplicate_and_concurrent_deliveries_post_once;test_invalid_signature_writes_nothing;test_retry_backoff_dead_letter_and_single_replay,
 V4-12.04.04,full,test_delivery_failure_never_touches_payment;test_duplicate_and_concurrent_deliveries_post_once,
 V4-12.05.01,partial,test_period_close_and_reopen_needs_second_person;test_unbalanced_journal_rejected_and_lines_append_only;test_settlement_dedupe_variance_and_bank_suspense;test_t05_partial_refund_before_settlement_balances_and_single_receipt;test_split_tender_shift_and_cheque_bounce,carry-forward of opening balances not asserted
-V4-12.05.03,partial,test_refund_cap_and_maker_checker;test_t02_disable_pay_blocks_new_orders_keeps_callbacks_and_refunds,
+V4-12.05.03,full,test_concurrent_refund_approvals_give_exactly_one;test_approval_limit_refuses_amounts_above_the_approvers_limit;test_fees_switched_off_keeps_history_and_refuses_new_invoices;test_refund_cap_and_maker_checker,"concurrent approvals -> one; limit refusal; fees off keeps balances/receipts/refunds readable, new invoice refused"
 V4-14.04.02,partial,test_payroll_run_lifecycle;test_exit_revokes_sessions,
 V4-14.04.03,full,test_salary_is_confidential_and_access_logged,
 V4-15.04.02,partial,test_transport_capacity_and_boarding_dedupe;test_revoked_or_expired_pickup_never_accepted;test_clinic_records_isolated_to_clinic_role,GPS outage and driver replacement not tested
 V4-16.05.01,full,test_concurrent_issue_of_same_copy_one_success;test_concurrent_bed_allocation_no_double_booking,
-V4-17.04.01,partial,test_facility_double_booking_fails;test_sla_sweep_escalates_only_entitled_tenants_and_is_idempotent;test_notice_audience_and_expiry;test_sensitive_ticket_visibility_and_poll,event cancellation refund + guardian consent not tested
+V4-17.04.01,full,test_consent_charge_and_cancellation_refund;test_unpaid_event_fee_is_cancelled_with_a_reversing_journal;test_facility_double_booking_fails;test_sla_sweep_escalates_only_entitled_tenants_and_is_idempotent;test_notice_audience_and_expiry;test_sensitive_ticket_visibility_and_poll,"double-booking, SLA, cancellation -> unpaid cancelled + refund request for paid (approval flow), guardian consent recorded, notice expiry, sensitive ticket"
 V4-18.04.02,partial,test_obe_attainment_matches_stored_formula;test_obe_sample_calculation,academic-owner review of the sample is a human step
 V4-18.04.03,partial,test_consent_apply_revoke_and_single_offer,
 V4-18.04.04,partial,test_consent_apply_revoke_and_single_offer,report update not asserted
@@ -78,7 +78,7 @@ A-10.05.03,full,test_sec01_rls,
 A-14.03.03,full,test_provider_gated_adapters;test_credit_and_mandates_gated,
 A-19.03.03,full,test_delivery_failure_never_touches_payment,
 A-21.05.02,full,test_duplicate_and_concurrent_deliveries_post_once,
-A-23.04.03,partial,test_duplicate_and_concurrent_deliveries_post_once;test_delivery_failure_never_touches_payment,failed-payment-issues-none not separately asserted
+A-23.04.03,full,test_failed_receipt_render_is_retried_with_the_same_number;test_failed_checkout_and_late_failure_event_never_change_dues;test_duplicate_and_concurrent_deliveries_post_once,one receipt per payment under duplicates; failed payment issues none; render retry keeps the number
 A-30.05.01,full,test_t07_learner_journey;test_certificate_and_grade_sync_outbox_idempotent;test_guardian_summary_scope_and_adult_privacy,
 A-30.05.02,partial,test_answer_key_released_only_after_release_time;test_simultaneous_autosave_conflict_and_attempt_limit;test_late_policy_reject_and_penalty;test_extra_time_accommodation;test_course_version_workflow_and_roster;test_lms_disabled_denies_new_actions,cross-tenant LMS attempt covered only by generic RLS tests
 A-33.05.02,partial,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover;test_cancel_at_batch_boundary_and_bad_inputs;test_migration_permissions,
@@ -110,12 +110,12 @@ V4-08.03.06,partial,test_offline_sync_idempotent_and_version_conflict,client-sid
 V4-08.02.04,full,test_solver_valid_deterministic_and_respects_constraints;test_solver_infeasibility_reasons;test_timetable_solver_publish_versions_and_infeasibility,deterministic solver; infeasible reasons with alternatives; nothing silently placed
 V4-09.03.05,full,test_marks_scope_versioning_release_and_ranking;test_guardian_notification_and_results_embargo,
 V4-09.02.03,full,test_vault_author_reviewer_separation_and_access_log,
-V4-11.01.05,partial,test_auto_allocation_by_due_date_then_head_priority_and_excess_kept_as_advance;test_split_tender_shift_and_cheque_bounce,"priority, partial, advance and split tested; applying an advance to a later invoice not asserted"
+V4-11.01.05,full,test_advance_is_applied_to_a_later_invoice;test_t05_partial_refund_before_settlement_balances_and_single_receipt;test_split_tender_shift_and_cheque_bounce,"priority, partial, advance held and applied to a later invoice (2100->1200, no new receipt), split tender"
 V4-09.05.04,full,test_results_and_receipts_stay_readable_when_online_payments_are_off,
 V4-14.02.04,full,test_salary_is_confidential_and_access_logged,
 V4-14.02.05,full,test_payroll_run_lifecycle,
 V4-16.02.03,full,test_concurrent_bed_allocation_no_double_booking,
-V4-16.04.03,partial,test_procurement_requester_cannot_approve,requester/approver separation tested; receiver and accountant separation not
+V4-16.04.03,full,test_requester_approver_receiver_and_bill_approver_are_kept_apart;test_procurement_requester_cannot_approve;test_store_procurement_lists_and_second_person,"requester != approver; approver/orderer cannot receive; receiver cannot record bill; bill approver did not request, approve or receive"
 V4-10.01.04,full,test_guardian_summary_scope_and_adult_privacy,
 V4-15.01.05,full,test_parent_sees_only_own_child_bus;test_gps_requires_its_own_entitlement;test_unauthenticated_requests_denied,
 V4-15.03.03,full,test_clinic_records_isolated_to_clinic_role,
@@ -123,9 +123,9 @@ V4-15.02.04,partial,test_revoked_or_expired_pickup_never_accepted,revoked/expire
 V4-23.02.07,full,test_kokila_refuses_forbidden_actions;test_kokila_prompt_injection_is_data_only,
 V4-07.02.03,full,test_rollover_preview_exception_approve_execute_rerun,
 V4-23.01.04,full,test_migration_mode_and_preferences_suppress;test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,
-V4-15.02.02,partial,test_revoked_or_expired_pickup_never_accepted,revocation and expiry tested; guardian-relationship cross-check not asserted
+V4-15.02.02,partial,test_guardian_pickup_follows_the_guardian_link_and_identity_is_always_checked;test_revoked_or_expired_pickup_never_accepted,"partial: pickup list, revocation/expiry, guardian-link cross-check (custody restriction, ended link) and escalation when identity unchecked tested; student gate pass not built, campus policy at the gate not separately asserted"
 V4-07.04.01,full,test_leave_approval_flags_absences_without_overwriting;test_leave_request_carries_private_supporting_evidence,"scanned private evidence, uploader-only attach, signed audited view; teacher/principal approvals; no overwrite"
-V4-07.01.05,partial,test_clearance_blocks_then_override_tc_and_readmit;test_college_graduation_clearance_includes_credits,"transfer, readmission and graduation keep history; gap year and deferral not tested"
+V4-07.01.05,full,test_deferral_keeps_history_and_readmission_rejoins_class;test_clearance_blocks_then_override_tc_and_readmit;test_college_graduation_clearance_includes_credits,"transfer, readmission, graduation, gap year/deferral keep record and history"
 V4-16.01.04,full,test_borrowing_records_restricted_to_library_staff,
 V4-15.02.03,full,test_gate_staff_see_only_operational_details,
 V4-16.02.05,full,test_warden_cannot_open_unrelated_academic_or_finance_records,
@@ -185,12 +185,12 @@ A-19.02.01,full,test_invalid_signature_writes_nothing;test_split_tender_shift_an
 A-08.01.03,partial,test_flex_plan_spec_example;test_each_instalment_gets_its_own_receipt,deposit and instalment payments tested; reschedule/pause/cancel not
 V4-11.02.07,full,test_reminders_by_stage_only_to_guardians_and_paused_for_disputes_and_hardship,
 V4-11.02.08,full,test_reminders_by_stage_only_to_guardians_and_paused_for_disputes_and_hardship,
-V4-11.02.06,partial,test_reminders_by_stage_only_to_guardians_and_paused_for_disputes_and_hardship;test_guardian_receipt_access_only_own_child_and_verify,dispute and own-child scope tested; guardian schedule view not asserted
+V4-11.02.06,full,test_guardian_sees_dues_dispute_and_schedule_for_own_child_only;test_reminders_by_stage_only_to_guardians_and_paused_for_disputes_and_hardship;test_guardian_receipt_access_only_own_child_and_no_amount_tampering,"guardian sees dues, disputed line, flexible schedule (instalments) and receipts for own child only"
 A-07.05.01,partial,test_reminders_by_stage_only_to_guardians_and_paused_for_disputes_and_hardship,"before/on/after stages, consent pipeline and history tested; only English in-app wording"
 A-07.05.02,full,test_reminders_by_stage_only_to_guardians_and_paused_for_disputes_and_hardship,
 A-07.05.03,full,test_reminders_by_stage_only_to_guardians_and_paused_for_disputes_and_hardship,
 V4-11.03.06,full,test_credit_and_mandates_gated,
-A-07.03.01,partial,test_failed_checkout_and_late_failure_event_never_change_dues;test_expired_checkout_issues_nothing_but_a_late_capture_is_still_recorded;test_duplicate_and_concurrent_deliveries_post_once,created/paid/failed/expired tested; cancelled not
+A-07.03.01,full,test_cancelled_checkout_changes_nothing_but_a_late_capture_is_recorded;test_expired_checkout_issues_nothing_but_a_late_capture_is_still_recorded;test_failed_checkout_and_late_failure_event_never_change_dues;test_duplicate_and_concurrent_deliveries_post_once,"created, paid, failed, expired and cancelled; late capture recorded"
 A-09.04.03,full,test_retry_backoff_dead_letter_and_single_replay,
 V4-35.04.03,full,test_retry_backoff_dead_letter_and_single_replay,
 A-11.05.02,partial,test_retry_backoff_dead_letter_and_single_replay,"backoff, dead-letter and audited single replay tested; jitter not asserted"
@@ -287,7 +287,7 @@ V4-34.02.02,full,test_retention_rules_need_a_second_approver_and_ship_without_du
 V4-34.02.04,full,test_retention_rules_need_a_second_approver_and_ship_without_durations,no built-in durations: every area keeps indefinitely until a rule is approved
 V4-34.02.05,full,test_retention_rules_need_a_second_approver_and_ship_without_durations,rule takes effect only after a different owner approves; preview only
 V4-27.08.01,full,test_offline_sync_idempotent_and_version_conflict;test_device_events_deduped_and_never_overwrite_manual;test_correction_requires_other_approver_and_version,"idempotent record, dedupe and approved corrections"
-V4-07.05.04,partial,test_clearance_blocks_then_override_tc_and_readmit;test_campus_transfer_keeps_history_and_moves_the_student;test_adult_student_controls_guardian_visibility;test_revoked_or_expired_pickup_never_accepted,"withdrawn/transfer, campus transfer, adult privacy and revoked pickup tested; retained/backlog and multiple-guardian cases not asserted together"
+V4-07.05.04,full,test_college_backlog_carries_to_next_semester_and_withdrawn_is_not_carried;test_two_guardians_both_see_the_child_with_their_own_rights;test_rollover_preview_exception_approve_execute_rerun;test_clearance_blocks_then_override_tc_and_readmit;test_campus_transfer_keeps_history_and_moves_the_student;test_adult_student_controls_guardian_visibility;test_revoked_or_expired_pickup_never_accepted,"withdrawn, retained, backlog, campus transfer, two guardians, adult privacy, revoked pickup"
 A-13.02.03,partial,test_retention_rules_need_a_second_approver_and_ship_without_durations,retention rules and export exist; deletion workflow off pending legal review (C12)
 V4-07.03.01,full,test_year_statuses_and_closing_checklist,draft>active>closing>locked>archived; out-of-order transitions refused
 V4-07.03.02,full,test_year_statuses_and_closing_checklist,"lock checks attendance, corrections, exams, outcomes, fee disputes/reconciliation, library, hostel, approvals; owner-only override with reason"

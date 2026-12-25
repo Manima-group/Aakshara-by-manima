@@ -877,3 +877,36 @@ def invoice_out(db: Session, inv: Invoice, lines: bool = True) -> dict:
 
 
 __all__ = ["DocumentIssue"]
+
+
+def apply_advance(db: Session, student_id: uuid.UUID, actor, currency: str = "INR") -> dict:
+    """Use a student's unallocated advance (excess credit, 2100) on their open dues, oldest payment first, in the
+    normal due-date and priority order. Allocations are recorded against the original payments, so the original
+    receipts stay the evidence of the money received; the journal moves the amount from 2100 to receivables."""
+    pays = list(db.scalars(select(Payment).where(Payment.student_id == student_id, Payment.currency == currency,
+                                                 Payment.status == "captured", Payment.unallocated_minor > 0)
+                           .order_by(Payment.captured_at, Payment.id).with_for_update()))
+    applied, by_invoice, used = 0, {}, []
+    for pay in pays:
+        if not S.open_lines(db, student_id, currency, lock=True):
+            break
+        allocs, remainder = S.plan_allocations(db, student_id, pay.unallocated_minor, currency)
+        amt = pay.unallocated_minor - remainder
+        if amt <= 0:
+            continue
+        for ln, a in allocs:
+            db.add(Allocation(tenant_id=pay.tenant_id, payment_id=pay.id, invoice_line_id=ln.id, amount_minor=a))
+            ln.paid_minor += a
+            by_invoice[ln.invoice_id] = by_invoice.get(ln.invoice_id, 0) + a
+        pay.unallocated_minor = remainder
+        j = S.post_journal(db, ref=f"advance:{pay.id}:{uuid.uuid4().hex[:8]}",
+                           lines=[("2100", amt, 0, student_id), ("1200", 0, amt, student_id)],
+                           memo="Advance applied to dues", source_type="advance", source_id=pay.id,
+                           currency=currency, campus_id=pay.campus_id)
+        used.append({"payment_id": str(pay.id), "applied_minor": amt, "journal_id": str(j.id),
+                     "lines": [{"invoice_line_id": str(ln.id), "amount_minor": a} for ln, a in allocs]})
+        applied += amt
+    db.flush()
+    S.refresh_invoice_status(db, by_invoice.keys())
+    S.apply_to_installments(db, set(by_invoice), by_invoice)
+    return {"applied_minor": applied, "payments": used, "balance": S.student_balance(db, student_id)}

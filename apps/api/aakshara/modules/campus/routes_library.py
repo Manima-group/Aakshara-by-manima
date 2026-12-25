@@ -154,7 +154,7 @@ def return_loan(loan_id: uuid.UUID, body: ReturnIn, ctx: Ctx = access(LIB, "camp
             copy.status = "available"
     if loan.fine_minor and not loan.fine_waived and loan.borrower_type == "student":
         emit(ctx.db, "finance.charge_requested", f"library-fine:{loan.id}",
-             {"student_id": str(loan.borrower_id), "fee_head_code": LIBRARY_FINE_HEAD, "amount_minor": loan.fine_minor,
+             {"source_key": f"library-fine:{loan.id}", "student_id": str(loan.borrower_id), "fee_head_code": LIBRARY_FINE_HEAD, "amount_minor": loan.fine_minor,
               "currency": "INR", "reason": f"Library overdue fine ({late_days} days)",
               "source": {"type": "library_loan", "id": str(loan.id)}})
     ctx.audit("library.returned", "library_loan", loan.id,

@@ -19,7 +19,7 @@ type Student = {
 type Ev = { kind: string; detail: Record<string, unknown> | null; reason: string | null; at: string };
 type Guardian = { id: string; full_name: string; relationship: string; phone: string | null; can_pay: boolean; is_primary: boolean; verified: boolean; has_email?: boolean; account?: "none" | "invited" | "active" };
 type Att = { percentage: number | null; days: number; absences: string[]; records: { date: string; period: number; status: string }[] };
-type Bal = { assessed_minor: number; paid_minor: number; due_minor: number; overdue_minor: number; currency: string };
+type Bal = { assessed_minor: number; paid_minor: number; due_minor: number; overdue_minor: number; advance_minor?: number; currency: string };
 type Inv = { id: string; number?: string; invoice_no?: string; total_minor: number; paid_minor: number; due_minor: number; due_date: string | null; status: string };
 type Res = { session_id: string; session: string; pct: number | null; sgpa: number | null; rank: number | null; passed: boolean; subjects: Record<string, { grade?: string; total?: number; max?: number; status?: string }> };
 type Pickup = { id: string; full_name: string; relation: string; active: boolean };
@@ -79,7 +79,7 @@ function Detail({ id }: { id: string }) {
         {tab === "guardians" && <Guardians id={id} canAdd={can("students.guardian.create")} onChange={gl.reload} />}
         {tab === "attendance" && <AttendanceTab a={att} />}
         {tab === "results" && <ResultsTab r={res} />}
-        {tab === "fees" && <FeesTab id={id} bal={bal.data} />}
+        {tab === "fees" && <FeesTab id={id} bal={bal.data} onChanged={bal.reload} />}
         {tab === "pickups" && <Pickups id={id} canEdit={can("students.guardian.update")} />}
       </div>
     </>
@@ -128,11 +128,25 @@ function ResultsTab({ r }: { r: { data: Res[] | null; loading: boolean; error: u
   );
 }
 
-function FeesTab({ id, bal }: { id: string; bal: Bal | null }) {
+function FeesTab({ id, bal, onChanged }: { id: string; bal: Bal | null; onChanged: () => void }) {
   const inv = useApi<{ items: Inv[] }>(`/finance/invoices?student_id=${id}`);
+  const { caps } = useSession();
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState<unknown>(null);
+  const canApply = !!caps?.permissions.includes("finance.invoice.approve") && !!bal?.advance_minor && bal.due_minor > 0;
+  async function applyAdvance() {
+    setErr(null);
+    try {
+      const r = await api<{ applied_minor: number }>(`/finance/students/${id}/apply-advance`, { body: {} });
+      setMsg(`${formatMinor(r.applied_minor)} of advance used on open fees.`); onChanged(); inv.reload();
+    } catch (x) { setErr(x); }
+  }
   return (
     <div className="stack">
-      {bal && <p>Assessed {formatMinor(bal.assessed_minor, bal.currency)} · Paid {formatMinor(bal.paid_minor, bal.currency)} · <strong>Due {formatMinor(bal.due_minor, bal.currency)}</strong>{bal.overdue_minor ? ` · ${formatMinor(bal.overdue_minor, bal.currency)} overdue` : ""}</p>}
+      {bal && <p>Assessed {formatMinor(bal.assessed_minor, bal.currency)} · Paid {formatMinor(bal.paid_minor, bal.currency)} · <strong>Due {formatMinor(bal.due_minor, bal.currency)}</strong>{bal.overdue_minor ? ` · ${formatMinor(bal.overdue_minor, bal.currency)} overdue` : ""}{bal.advance_minor ? ` · Advance held ${formatMinor(bal.advance_minor, bal.currency)}` : ""}</p>}
+      {canApply ? <div className="btn-row"><button type="button" className="btn btn-ghost btn-sm" onClick={applyAdvance}>Use advance on open fees</button></div> : null}
+      {msg ? <p role="status">{msg}</p> : null}
+      {err ? <ApiErrorView error={err} /> : null}
       {inv.loading ? <LoadingState /> : inv.error ? <ApiErrorView error={inv.error} onRetry={inv.reload} /> : !inv.data?.items.length ? <EmptyState title="No invoices" /> : (
         <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Invoices</caption>
           <thead><tr><th scope="col">Invoice</th><th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Due</th><th scope="col">Due date</th><th scope="col">Status</th></tr></thead>

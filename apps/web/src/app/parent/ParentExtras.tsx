@@ -1,10 +1,10 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { Field } from "@/design/components";
+import { Field, StatusBadge } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime, formatMinor } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
 type Mine = { checkup: { id: string; name: string; kind: string; held_on: string; conducted_by: string | null }; student_id: string; name: string | null;
@@ -35,6 +35,45 @@ export function HealthTab({ studentId }: { studentId: string }) {
         </div></li>
       ))}
     </ul>
+  );
+}
+
+type FamEvent = { id: string; title: string; starts_at: string; status: string; fee_minor: number; currency: string; requires_permission: boolean; seats_left: number; can_register: boolean;
+  registration: { id: string; status: string; consent_status: string; can_consent: boolean } | null };
+
+/** Upcoming events for this child: sign up, and give or decline permission when the school asks for it. */
+export function EventsTab({ studentId, canRegister, isStudent }: { studentId: string; canRegister: boolean; isStudent: boolean }) {
+  const r = useApi<FamEvent[]>(`/campus/events/for-student/${studentId}`);
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function act(path: string, body: object, done: string) {
+    setErr(null); setMsg(null);
+    try { await api(path, { body }); setMsg(done); r.reload(); } catch (x) { setErr(x); }
+  }
+  if (r.loading) return <LoadingState />;
+  if (r.error) return <ApiErrorView error={r.error} onRetry={r.reload} />;
+  const rows = r.data ?? [];
+  if (!rows.length) return <EmptyState title="No upcoming events">Events the school opens for sign-up appear here.</EmptyState>;
+  return (
+    <div className="stack">
+      {msg && <p role="status" className="next-step">{msg}</p>}
+      {err ? <ApiErrorView error={err} /> : null}
+      <ul className="item-list">
+        {rows.map((e) => (
+          <li key={e.id}><div style={{ flex: "1 1 100%" }} className="stack">
+            <div><strong>{e.title}</strong> <span className="meta">· {formatDateTime(e.starts_at)}{e.fee_minor ? ` · fee ${formatMinor(e.fee_minor, e.currency)}` : ""}{e.requires_permission ? " · parent permission needed" : ""}</span></div>
+            <div className="filter-bar">
+              {e.status === "cancelled" ? <StatusBadge status="cancelled" /> : e.registration ? <StatusBadge status={e.registration.status} /> : <span className="meta">{e.seats_left} seat{e.seats_left === 1 ? "" : "s"} left</span>}
+              {e.registration?.can_consent && <>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => act(`/campus/events/${e.id}/registrations/${e.registration!.id}/consent`, { decision: "give" }, `Permission given for “${e.title}”.${e.fee_minor ? " The fee is added to your dues." : ""}`)}>Give permission</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => act(`/campus/events/${e.id}/registrations/${e.registration!.id}/consent`, { decision: "decline" }, `You declined “${e.title}”.`)}>Decline</button>
+              </>}
+              {canRegister && e.can_register && <button type="button" className="btn btn-ghost btn-sm" onClick={() => act(`/campus/events/${e.id}/registrations`, { student_id: studentId }, isStudent && e.requires_permission ? `Signed up for “${e.title}”. A parent needs to give permission.` : `Signed up for “${e.title}”.`)}>Sign up</button>}
+            </div>
+          </div></li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

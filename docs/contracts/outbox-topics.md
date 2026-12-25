@@ -8,7 +8,8 @@ Money is in integer minor units. `currency` defaults to `INR`.
 | Topic | Payload | Idempotency | Effect |
 |---|---|---|---|
 | `finance.provider_event` | `{provider_event_id}` | provider_event row lock + UNIQUE(provider, account, provider_payment_id) | Matches account, order, amount and currency, then posts Payment + Journal + Receipt. A mismatch sets the event to `flagged` with no payment. |
-| `finance.charge_requested` | `{student_id, amount_minor, source_key, fee_head?="MISC", description?, due_date?, currency?, module?}` | invoice number `CHG-<sha(source_key)>` | Creates an invoice (Dr 1200 / Cr fee-head income). |
+| `finance.charge_requested` | `{student_id, amount_minor, source_key, fee_head? (or fee_head_code?; unknown head = "MISC"), description?, due_date?, currency?, module?}` | invoice number `CHG-<sha(source_key)>` | Creates an invoice (Dr 1200 / Cr fee-head income). |
+| `finance.charge_cancelled` | `{source_key, student_id, reason, source?}` | per invoice line (`chgcancel:<line>`) | Cancels the unpaid part of the `CHG-` invoice (Dr fee-head income / Cr 1200); a collected part emits `finance.refund_requested` (`chgrefund:<line>`) for the accountant. |
 | `finance.payroll_posting_requested` | `{run_ref, gross_minor, period?, run_id?, currency?}` | journal ref `payroll:<run_ref>` | Posts Dr 5300 Salaries / Cr 2400 Payroll payable. |
 | `admissions.fee_due` | `{source_key, lines:[{fee_head?="ADMISSION", amount_minor, description?}], applicant_ref?, student_id?, currency?}` | invoice number `ADM-<sha(source_key)>` | Creates an admission invoice. It may be pre-student, using applicant_ref. |
 | `migration.opening_balance` | `{student_id, amount_minor (>0 dues, <0 advance), source_key, as_of?, fee_head?}` | `OPB-<sha>` invoice, or payment reference `opb-adv:<sha>` | Sets provenance `migration` against 3000 Opening balance equity. It issues **no receipt** and sends **no notifications**. |

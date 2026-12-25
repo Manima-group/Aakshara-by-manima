@@ -448,8 +448,12 @@ class EventRegistration(TenantModel):
     __tablename__ = "event_registration"
     event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("campus_event.id"), index=True)
     student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
-    status: Mapped[str] = mapped_column(String(20), default="registered")  # registered|cancelled|refund_requested
-    paid_minor: Mapped[int] = mapped_column(default=0)
+    status: Mapped[str] = mapped_column(String(20), default="registered")  # registered|awaiting_consent|declined|cancelled
+    paid_minor: Mapped[int] = mapped_column(default=0)  # the fee charged for this registration (finance holds payments)
+    consent_status: Mapped[str] = mapped_column(String(20), default="not_needed")  # not_needed|pending|given|declined
+    consent_by: Mapped[uuid.UUID | None]
+    consent_at: Mapped[datetime | None]
+    charge_key: Mapped[str | None] = mapped_column(String(100))  # finance charge source_key for this registration
     __table_args__ = (UniqueConstraint("tenant_id", "event_id", "student_id"),)
 
 

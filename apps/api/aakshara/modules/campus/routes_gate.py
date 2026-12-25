@@ -131,11 +131,18 @@ def verify_pickup(body: PickupVerifyIn, ctx: Ctx = access(GATE, "campus.gate.ope
         _log(ctx, "pickup_verify", s.id, "denied", "not_authorised")
         return {"allowed": False, "reason": "not_authorised", "action": "escalate_to_office"}
     reason = None
+    today = institution_today()
     if p.revoked_at is not None:
         reason = "authorisation_revoked"
-    elif p.valid_to is not None and p.valid_to < institution_today():
+    elif p.valid_to is not None and p.valid_to < today:
         reason = "authorisation_expired"
-    elif p.phone_last4 and body.phone_last4 and p.phone_last4 != body.phone_last4:
+    elif p.guardian_id is not None and not _guardian_link_current(ctx, p.guardian_id, s.id, today):
+        reason = "guardian_link_inactive"  # e.g. custody restriction or an ended/unverified guardian link
+    elif not p.phone_last4 and not p.pass_code_hash:
+        reason = "identity_unverifiable"  # nothing on file to check the person against
+    elif p.phone_last4 and not body.phone_last4:
+        reason = "identity_unverified"  # the gate did not check identity: send to the office, never wave through
+    elif p.phone_last4 and p.phone_last4 != body.phone_last4:
         reason = "identity_mismatch"
     elif p.pass_code_hash and (not body.pass_code or sha(body.pass_code) != p.pass_code_hash):
         reason = "pass_code_mismatch"
@@ -145,6 +152,14 @@ def verify_pickup(body: PickupVerifyIn, ctx: Ctx = access(GATE, "campus.gate.ope
     _log(ctx, "pickup_verify", s.id, "allowed")
     return {"allowed": True, "student": f"{s.first_name} {s.last_name[:1]}".strip(),
             "pickup_name": p.full_name, "relation": p.relation}
+
+
+def _guardian_link_current(ctx: Ctx, guardian_id, student_id, today) -> bool:
+    from ..students.models import GuardianStudent
+    link = ctx.db.scalar(select(GuardianStudent).where(GuardianStudent.guardian_id == guardian_id,
+                                                       GuardianStudent.student_id == student_id))
+    return bool(link and link.verified and link.can_view and (link.valid_from is None or link.valid_from <= today)
+                and (link.valid_to is None or link.valid_to >= today))
 
 
 @router.get("/students/{student_id}/pickups")

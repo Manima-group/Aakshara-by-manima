@@ -294,7 +294,7 @@ def list_events(ctx: Ctx = access("campus.events", "campus.event.read")):
     out = []
     for e in ctx.db.scalars(select(CampusEvent).where(CampusEvent.status != "cancelled").order_by(CampusEvent.starts_at)):
         taken = ctx.db.scalar(select(func.count()).select_from(EventRegistration).where(
-            EventRegistration.event_id == e.id, EventRegistration.status == "registered"))
+            EventRegistration.event_id == e.id, EventRegistration.status.in_(HOLDS_SEAT)))
         out.append({"id": str(e.id), "title": e.title, "starts_at": e.starts_at.isoformat(), "status": e.status,
                     "fee_minor": e.fee_minor, "seats_left": max(0, e.capacity - taken), "capacity": e.capacity,
                     "registered": taken, "requires_permission": e.requires_permission})
@@ -310,35 +310,121 @@ def event_registrations(event_id: uuid.UUID, ctx: Ctx = access("campus.events", 
                           .where(EventRegistration.event_id == e.id, EventRegistration.student_id.in_(student_scope(ctx)))
                           .order_by(Student.first_name)).all()
     return [{"id": str(r.id), "student_id": str(s.id), "student": s.full_name, "admission_no": s.admission_no,
-             "status": r.status, "paid_minor": r.paid_minor} for r, s in rows]
+             "status": r.status, "paid_minor": r.paid_minor, "consent_status": r.consent_status,
+             "consent_at": r.consent_at.isoformat() if r.consent_at else None,
+             "can_consent": r.status == "awaiting_consent" and _is_own_guardian(ctx, s.id)} for r, s in rows]
+
+
+HOLDS_SEAT = ("registered", "awaiting_consent")
+
+
+def _is_own_guardian(ctx: Ctx, student_id: uuid.UUID) -> bool:
+    from ..students.models import Guardian, GuardianStudent
+    if "guardian" not in ctx.principal.roles:
+        return False
+    return ctx.db.scalar(select(GuardianStudent.id).join(Guardian, Guardian.id == GuardianStudent.guardian_id).where(
+        GuardianStudent.student_id == student_id, Guardian.user_id == ctx.user_id,
+        GuardianStudent.verified.is_(True))) is not None
+
+
+def _charge(ctx: Ctx, e: CampusEvent, reg: EventRegistration) -> None:
+    """Bill the event fee once the registration is confirmed. Each confirmation gets its own charge key, so a student
+    who cancels and registers again is billed again, while a retried request is not billed twice (V4-17.04.01)."""
+    if not e.fee_minor:
+        return
+    n = 1 + int(reg.charge_key.rsplit(":", 1)[1]) if reg.charge_key else 1
+    reg.charge_key, reg.paid_minor = f"event-fee:{reg.id}:{n}", e.fee_minor
+    emit(ctx.db, "finance.charge_requested", reg.charge_key,
+         {"student_id": str(reg.student_id), "source_key": reg.charge_key, "fee_head_code": "EVENT_FEE",
+          "amount_minor": e.fee_minor, "currency": e.currency, "description": f"Event: {e.title}",
+          "source": {"type": "event_registration", "id": str(reg.id)}}, tenant_id=ctx.tenant_id)
 
 
 @router.post("/events/{event_id}/registrations", status_code=201)
 def register(event_id: uuid.UUID, body: RegisterIn, ctx: Ctx = access("campus.events", "campus.event.register")):
+    """Register a student. When the event needs parent permission, a registration made by the child's own guardian
+    records their consent; one made by staff or the student holds a seat until a guardian gives consent, and no fee
+    is charged before that."""
     s = get_student(ctx, body.student_id)  # guardian/student scope enforced
     e = get_or_404(ctx, CampusEvent, event_id, "Event", lock=True)  # serialise capacity check
     if e.status != "open":
         raise Conflict("Event is not open for registration", code="event_closed")
     taken = ctx.db.scalar(select(func.count()).select_from(EventRegistration).where(
-        EventRegistration.event_id == e.id, EventRegistration.status == "registered"))
+        EventRegistration.event_id == e.id, EventRegistration.status.in_(HOLDS_SEAT)))
     if taken >= e.capacity:
         raise Conflict("Event is full", code="event_full")
     existing = ctx.db.scalar(select(EventRegistration).where(EventRegistration.event_id == e.id,
                                                              EventRegistration.student_id == s.id))
-    if existing and existing.status == "registered":
+    if existing and existing.status in HOLDS_SEAT:
         raise Conflict("Already registered", code="already_registered")
-    if existing:
-        existing.status, existing.paid_minor = "registered", e.fee_minor
-        reg = existing
-    else:
-        reg = EventRegistration(event_id=e.id, student_id=s.id, paid_minor=e.fee_minor)
+    reg = existing or EventRegistration(event_id=e.id, student_id=s.id, paid_minor=0)
+    if existing is None:
         ctx.db.add(reg)
         ctx.db.flush()
-    if e.fee_minor:
-        emit(ctx.db, "finance.charge_requested", f"event-fee:{reg.id}:{reg.updated_at if hasattr(reg, 'updated_at') else ''}",
-             {"student_id": str(s.id), "fee_head_code": "EVENT_FEE", "amount_minor": e.fee_minor, "currency": e.currency,
-              "reason": f"Event: {e.title}", "source": {"type": "event_registration", "id": str(reg.id)}})
-    return {"id": str(reg.id), "status": reg.status}
+    reg.consent_by = reg.consent_at = None
+    if not e.requires_permission:
+        reg.status, reg.consent_status = "registered", "not_needed"
+    elif _is_own_guardian(ctx, s.id):
+        reg.status, reg.consent_status, reg.consent_by, reg.consent_at = "registered", "given", ctx.user_id, now()
+    else:
+        reg.status, reg.consent_status = "awaiting_consent", "pending"
+    if reg.status == "registered":
+        _charge(ctx, e, reg)
+    ctx.audit("event.registered", "event_registration", reg.id,
+              after={"status": reg.status, "consent": reg.consent_status, "event_id": str(e.id)})
+    return {"id": str(reg.id), "status": reg.status, "consent_status": reg.consent_status}
+
+
+@router.get("/events/for-student/{student_id}")
+def events_for_student(student_id: uuid.UUID, ctx: Ctx = access("campus.events", "campus.event.read")):
+    """The family view: upcoming events with this child's registration, whether permission is still needed from
+    this guardian, and the fee. Only a child the caller may see."""
+    s = get_student(ctx, student_id)
+    regs = {r.event_id: r for r in ctx.db.scalars(select(EventRegistration).where(EventRegistration.student_id == s.id))}
+    mine = _is_own_guardian(ctx, s.id)
+    out = []
+    for e in ctx.db.scalars(select(CampusEvent).where(CampusEvent.starts_at >= now() - timedelta(days=1))
+                            .order_by(CampusEvent.starts_at).limit(100)):
+        r = regs.get(e.id)
+        if e.status == "cancelled" and r is None:
+            continue
+        taken = ctx.db.scalar(select(func.count()).select_from(EventRegistration).where(
+            EventRegistration.event_id == e.id, EventRegistration.status.in_(HOLDS_SEAT)))
+        out.append({"id": str(e.id), "title": e.title, "starts_at": e.starts_at.isoformat(), "status": e.status,
+                    "fee_minor": e.fee_minor, "currency": e.currency, "requires_permission": e.requires_permission,
+                    "seats_left": max(0, e.capacity - taken),
+                    "registration": None if r is None else {
+                        "id": str(r.id), "status": r.status, "consent_status": r.consent_status,
+                        "can_consent": mine and r.status == "awaiting_consent" and e.status == "open"},
+                    "can_register": e.status == "open" and taken < e.capacity and (r is None or r.status not in HOLDS_SEAT)})
+    return out
+
+
+class ConsentIn(BaseModel):
+    decision: str = Field(pattern="^(give|decline)$")
+
+
+@router.post("/events/{event_id}/registrations/{registration_id}/consent")
+def consent(event_id: uuid.UUID, registration_id: uuid.UUID, body: ConsentIn,
+            ctx: Ctx = access("campus.events", "campus.event.register")):
+    """Only a verified guardian of the child can give or decline permission; the decision is recorded and audited."""
+    e = get_or_404(ctx, CampusEvent, event_id, "Event", lock=True)
+    reg = get_or_404(ctx, EventRegistration, registration_id, "Registration", lock=True)
+    if reg.event_id != e.id:
+        raise NotFound("Registration not found")
+    get_student(ctx, reg.student_id)  # out-of-scope children are not found
+    if not _is_own_guardian(ctx, reg.student_id):
+        raise Forbidden("Only the child's guardian can give permission", code="guardian_only")
+    if reg.status != "awaiting_consent" or e.status != "open":
+        raise Conflict("This registration is not waiting for permission", code="invalid_state")
+    reg.consent_by, reg.consent_at = ctx.user_id, now()
+    if body.decision == "give":
+        reg.status, reg.consent_status = "registered", "given"
+        _charge(ctx, e, reg)
+    else:
+        reg.status, reg.consent_status = "declined", "declined"
+    ctx.audit(f"event.consent_{reg.consent_status}", "event_registration", reg.id, after={"event_id": str(e.id)})
+    return {"id": str(reg.id), "status": reg.status, "consent_status": reg.consent_status}
 
 
 @router.post("/events/{event_id}/cancel")
@@ -347,20 +433,20 @@ def cancel_event(event_id: uuid.UUID, body: CancelIn, ctx: Ctx = access("campus.
     if e.status == "cancelled":
         raise Conflict("Event already cancelled", code="already_cancelled")
     e.status = "cancelled"
-    refunds = 0
+    charged = 0
     for r in ctx.db.scalars(select(EventRegistration).where(EventRegistration.event_id == e.id,
-                                                            EventRegistration.status == "registered")):
-        if r.paid_minor:
-            r.status = "refund_requested"
-            emit(ctx.db, "finance.refund_requested", f"event-refund:{r.id}",
-                 {"student_id": str(r.student_id), "amount_minor": r.paid_minor, "currency": e.currency,
+                                                            EventRegistration.status.in_(HOLDS_SEAT))):
+        if r.status == "registered" and r.charge_key:
+            # Finance cancels what is still unpaid and opens a refund request for what was actually collected,
+            # which then follows the normal refund approval (V4-17.04.01).
+            emit(ctx.db, "finance.charge_cancelled", r.charge_key,
+                 {"source_key": r.charge_key, "student_id": str(r.student_id),
                   "reason": f"Event cancelled: {clean_plain(body.reason)}",
-                  "source": {"type": "event_registration", "id": str(r.id)}})
-            refunds += 1
-        else:
-            r.status = "cancelled"
-    ctx.audit("event.cancelled", "campus_event", e.id, reason=body.reason, after={"refunds_requested": refunds})
-    return {"id": str(e.id), "status": e.status, "refunds_requested": refunds}
+                  "source": {"type": "event_registration", "id": str(r.id)}}, tenant_id=ctx.tenant_id)
+            charged += 1
+        r.status = "cancelled"
+    ctx.audit("event.cancelled", "campus_event", e.id, reason=body.reason, after={"charges_cancelled": charged})
+    return {"id": str(e.id), "status": e.status, "charges_cancelled": charged, "refunds_requested": charged}
 
 
 # ---------------- Sports, houses, clubs ----------------

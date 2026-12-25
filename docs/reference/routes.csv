@@ -180,9 +180,11 @@ POST,/api/v1/campus/clubs/{club_id}/members,tenant,campus.sports,campus.event.ad
 POST,/api/v1/campus/clubs/{club_id}/points,tenant,campus.sports,campus.event.administer,
 GET,/api/v1/campus/events,tenant,campus.events,campus.event.read,
 POST,/api/v1/campus/events,tenant,campus.events,campus.event.administer,
+GET,/api/v1/campus/events/for-student/{student_id},tenant,campus.events,campus.event.read,
 POST,/api/v1/campus/events/{event_id}/cancel,tenant,campus.events,campus.event.administer,
 GET,/api/v1/campus/events/{event_id}/registrations,tenant,campus.events,campus.event.read,
 POST,/api/v1/campus/events/{event_id}/registrations,tenant,campus.events,campus.event.register,
+POST,/api/v1/campus/events/{event_id}/registrations/{registration_id}/consent,tenant,campus.events,campus.event.register,
 GET,/api/v1/campus/facilities/bookings,tenant,campus.facilities,campus.facility.read,
 POST,/api/v1/campus/facilities/bookings,tenant,campus.facilities,campus.facility.book,
 POST,/api/v1/campus/facilities/bookings/{booking_id}/cancel,tenant,campus.facilities,campus.facility.book,
@@ -472,6 +474,7 @@ GET,/api/v1/finance/ledger/journals,tenant,finance.ledger,finance.ledger.read,ye
 GET,/api/v1/finance/ledger/trial-balance,tenant,finance.ledger,finance.ledger.read,yes
 POST,/api/v1/finance/orders,tenant,finance.pay,finance.order.create,
 GET,/api/v1/finance/orders/{order_id},tenant,finance.pay,finance.payment.read,yes
+POST,/api/v1/finance/orders/{order_id}/cancel,tenant,finance.pay,finance.order.create,yes
 POST,/api/v1/finance/orders/{order_id}/sandbox-complete,tenant,finance.pay,finance.order.create,
 GET,/api/v1/finance/payments,tenant,finance.ledger,finance.payment.read,yes
 GET,/api/v1/finance/payments/{payment_id},tenant,finance.ledger,finance.payment.read,yes
@@ -501,6 +504,7 @@ POST,/api/v1/finance/shifts,tenant,finance.offline,finance.cashier.operate,
 GET,/api/v1/finance/shifts/current,tenant,finance.offline,finance.cashier.read,
 POST,/api/v1/finance/shifts/{shift_id}/approve,tenant,finance.offline,finance.cashier.approve,yes
 POST,/api/v1/finance/shifts/{shift_id}/close,tenant,finance.offline,finance.cashier.operate,yes
+POST,/api/v1/finance/students/{student_id}/apply-advance,tenant,finance.fees,finance.invoice.approve,
 GET,/api/v1/finance/students/{student_id}/balance,tenant,finance.fees,finance.invoice.read,yes
 GET,/api/v1/finance/write-offs,tenant,finance.ledger,finance.writeoff.read,
 POST,/api/v1/finance/write-offs,tenant,finance.ledger,finance.writeoff.request,

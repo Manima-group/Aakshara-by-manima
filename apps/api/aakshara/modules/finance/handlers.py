@@ -26,20 +26,73 @@ def _existing(db, number: str):
     return db.scalar(select(Invoice).where(Invoice.number == number))
 
 
+def _charge_key(payload: dict) -> str:
+    """Module charges name their source; older events carried only {source: {type, id}} (they used to dead-letter)."""
+    if payload.get("source_key"):
+        return payload["source_key"]
+    src = payload.get("source") or {}
+    if src.get("type") and src.get("id"):
+        return f"{src['type']}:{src['id']}"
+    raise Unprocessable("Charge has no source", code="charge_source_missing")
+
+
+def charge_number(source_key: str) -> str:
+    return f"CHG-{S.stable_key(source_key)}"
+
+
 @handler("finance.charge_requested")
 def on_charge_requested(db, tenant_id, payload):
-    """A module (transport, hostel, library fine, canteen...) asks finance to bill a student. Idempotent on source_key."""
-    number = f"CHG-{S.stable_key(payload['source_key'])}"
+    """A module (transport, hostel, library fine, canteen, events...) asks finance to bill a student. Idempotent on
+    source_key. A fee head the institution has not set up is billed as "Other charges" with the module's description."""
+    from .models import FeeHead
+    key = _charge_key(payload)
+    number = charge_number(key)
     if _existing(db, number):
         return
     st = db.get(Student, uuid.UUID(payload["student_id"]))
     if st is None:
         raise Unprocessable("Unknown student", code="student_unknown")
+    head = payload.get("fee_head") or payload.get("fee_head_code") or "MISC"
+    if db.scalar(select(FeeHead.id).where(FeeHead.code == head)) is None:
+        head = "MISC"
     S.create_invoice(db, student_id=st.id, number=number, source="charge", currency=payload.get("currency", "INR"),
-                     campus_id=st.campus_id, provenance={"source_key": payload["source_key"], "module": payload.get("module")},
-                     lines=[{"fee_head": payload.get("fee_head", "MISC"), "description": payload.get("description"),
+                     campus_id=st.campus_id, provenance={"source_key": key, "module": payload.get("module"),
+                                                         "source": payload.get("source")},
+                     lines=[{"fee_head": head, "description": payload.get("description") or payload.get("reason"),
                              "amount_minor": int(payload["amount_minor"]),
                              "due_date": date.fromisoformat(payload["due_date"]) if payload.get("due_date") else institution_today()}])
+
+
+@handler("finance.charge_cancelled")
+def on_charge_cancelled(db, tenant_id, payload):
+    """The service behind a module charge was cancelled (e.g. an event). The unpaid part is cancelled with a reversing
+    journal; anything already collected is not refunded automatically but opens a refund request for the accountant,
+    who refunds it against the original payment through the normal approval. Idempotent per charge line."""
+    from ...core.outbox import emit
+    from .models import InvoiceLine
+    inv = _existing(db, charge_number(payload["source_key"]))
+    if inv is None:
+        return  # never billed: nothing to undo
+    for ln in db.scalars(select(InvoiceLine).where(InvoiceLine.invoice_id == inv.id).with_for_update()):
+        if ln.status == "cancelled":
+            continue
+        unpaid = ln.collectible_minor
+        if unpaid > 0:
+            S.post_journal(db, ref=f"chgcancel:{ln.id}", lines=[(S.head_account(db, ln.fee_head), unpaid, 0, ln.student_id),
+                                                                ("1200", 0, unpaid, ln.student_id)],
+                           memo=f"Charge cancelled: {payload.get('reason', '')}"[:200], source_type="invoice",
+                           source_id=inv.id, currency=ln.currency, campus_id=inv.campus_id)
+        if ln.paid_minor == 0:
+            ln.status = "cancelled"
+        else:
+            ln.concession_minor += unpaid  # nothing further is due; the collected part waits for the refund decision
+            emit(db, "finance.refund_requested", f"chgrefund:{ln.id}",
+                 {"student_id": str(ln.student_id), "amount_minor": ln.paid_minor - ln.refunded_minor,
+                  "currency": ln.currency, "reason": payload.get("reason") or "Charge cancelled",
+                  "invoice_number": inv.number, "invoice_line_id": str(ln.id), "source": payload.get("source")},
+                 tenant_id=tenant_id)
+    db.flush()
+    S.refresh_invoice_status(db, [inv.id])
 
 
 @handler("finance.payroll_posting_requested")

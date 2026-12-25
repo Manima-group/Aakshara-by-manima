@@ -961,6 +961,10 @@ erDiagram
         UUID student_id FK
         VARCHAR status
         BIGINT paid_minor
+        VARCHAR consent_status
+        UUID consent_by
+        DATETIME consent_at
+        VARCHAR charge_key
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -3751,11 +3755,13 @@ erDiagram
         DATETIME revoked_at
         TEXT revoked_reason
         VARCHAR pass_code_hash
+        UUID guardian_id FK
         UUID id PK
         UUID tenant_id
         DATETIME created_at
         UUID created_by
     }
+    guardian ||--o{ authorized_pickup : "guardian_id"
     student ||--o{ authorized_pickup : "student_id"
     campus_transfer_request {
         UUID student_id FK

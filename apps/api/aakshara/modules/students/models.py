@@ -81,6 +81,8 @@ class AuthorizedPickup(TenantModel):
     revoked_at: Mapped[datetime | None]
     revoked_reason: Mapped[str | None] = mapped_column(Text)
     pass_code_hash: Mapped[str | None] = mapped_column(String(64))
+    # When the pickup person is one of the child's guardians, their link is re-checked at the gate (V4-15.02.02).
+    guardian_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("guardian.id"))
 
 
 class StudentExternalId(TenantModel):

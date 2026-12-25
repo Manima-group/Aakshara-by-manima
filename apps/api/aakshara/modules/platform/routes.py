@@ -268,12 +268,21 @@ def list_changes(status: str | None = Query(default=None, max_length=20),
 
 @router.get("/tenants/{tenant_id}/entitlement-history")
 def entitlement_history(tenant_id: uuid.UUID, ctx: Ctx = platform_access("platform.feature.read")):
+    """Every committed change with its reason, who requested it, who approved it (sensitive changes) and the
+    configuration version it produced (V4-04.10.04)."""
     _tenant(ctx, tenant_id)
-    return [{"version": v.version_no, "reason": v.reason, "actor": str(v.actor_user_id) if v.actor_user_id else None,
+    rows = ctx.db.execute(select(EntitlementVersion, FeatureChangeRequest)
+                          .outerjoin(FeatureChangeRequest, FeatureChangeRequest.id == EntitlementVersion.change_request_id)
+                          .where(EntitlementVersion.tenant_id == tenant_id)
+                          .order_by(EntitlementVersion.version_no.desc())).all()
+    uid = lambda u: str(u) if u else None  # noqa: E731
+    return [{"version": v.version_no, "reason": v.reason, "actor": uid(v.actor_user_id),
+             "requested_by": uid(r.requested_by) if r else uid(v.actor_user_id),
+             "approved_by": uid(r.approved_by) if r else None, "sensitive": bool(r and r.sensitive),
+             "origin": r.origin if r else "platform", "change_request_id": uid(v.change_request_id),
              "at": v.created_at.isoformat(),
              "diff": {k: [v.before.get(k), v.after.get(k)] for k in v.after if v.before.get(k) != v.after.get(k)}}
-            for v in ctx.db.scalars(select(EntitlementVersion).where(EntitlementVersion.tenant_id == tenant_id)
-                                    .order_by(EntitlementVersion.version_no.desc()))]
+            for v, r in rows]
 
 
 class BlockIn(BaseModel):
