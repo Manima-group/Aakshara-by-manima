@@ -1234,7 +1234,8 @@ class RolloverIn(BaseModel):
 def _run_out(run: RolloverRun, ctx: Ctx | None = None) -> dict:
     rows = [dict(r) for r in ro.effective_rows(run)]
     out = {"id": str(run.id), "status": run.status, "counts": run.preview.get("counts"),
-           "rows": rows, "section_map": run.section_map, "executed_count": run.executed_count}
+           "rows": rows, "section_map": run.section_map, "executed_count": run.executed_count,
+           "capacity": run.preview.get("capacity", []), "dues": run.preview.get("dues")}
     if ctx is None:
         return out
     # names for the review screen; counts reflect exceptions

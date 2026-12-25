@@ -328,6 +328,12 @@ def seating(paper_id: uuid.UUID, body: SeatingIn, ctx: Ctx = access(FE, "exams.e
         raise NotFound("Room not found")
     regs = list(ctx.db.scalars(select(ExamRegistration.student_id).where(
         ExamRegistration.session_id == p.session_id, ExamRegistration.eligible.is_(True))))
+    if others:  # a student cannot sit two papers at the same time
+        double = ctx.db.scalars(select(Seating.student_id).where(Seating.paper_id.in_(others),
+                                                                 Seating.student_id.in_(regs))).all()
+        if double:
+            raise Conflict("Some students are already seated for a paper at the same time", code="student_conflict",
+                           details=[str(x) for x in double[:20]])
     if sum(r.capacity for r in rooms) < len(regs):
         raise Unprocessable("Room capacity is insufficient", code="capacity_insufficient",
                             details={"needed": len(regs), "available": sum(r.capacity for r in rooms)})

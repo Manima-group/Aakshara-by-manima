@@ -10,6 +10,7 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 type Year = { id: string; code: string; start_date: string; end_date: string; status: string };
+type Check = { clear: boolean; can_override: boolean; items: { key: string; label: string; status: string; detail: string }[] };
 type Structure = {
   edition: string;
   grades: { id: string; code: string; name: string; ordinal: number; board: string | null }[];
@@ -36,14 +37,17 @@ function Years({ admin }: { admin: boolean }) {
   const [err, setErr] = useState<unknown>(null);
   const [change, setChange] = useState<{ y: Year; status: string } | null>(null);
   const [reason, setReason] = useState("");
+  const [override, setOverride] = useState(false);
+  const cl = useApi<Check>(change?.status === "locked" ? `/academics/years/${change.y.id}/closing-checklist` : null);
   async function create(e: FormEvent) {
     e.preventDefault(); setErr(null);
     try { await api("/academics/years", { body: f }); setF({ code: "", start_date: "", end_date: "" }); y.reload(); } catch (x) { setErr(x); }
   }
   async function commit() {
     if (!change) return;
-    try { await api(`/academics/years/${change.y.id}/status`, { body: { status: change.status, reason } }); y.reload(); } catch (x) { setErr(x); }
-    setChange(null); setReason("");
+    setErr(null);
+    try { await api(`/academics/years/${change.y.id}/status`, { body: { status: change.status, reason, override_checklist: override } }); y.reload(); } catch (x) { setErr(x); }
+    setChange(null); setReason(""); setOverride(false);
   }
   const next: Record<string, string[]> = { planned: ["active"], draft: ["active"], active: ["closing"], closing: ["locked"], locked: ["archived"] };
   return (
@@ -69,6 +73,14 @@ function Years({ admin }: { admin: boolean }) {
       )}
       <ConfirmDialog open={!!change} title={`Move ${change?.y.code ?? ""} to ${change?.status ?? ""}?`} destructive={change?.status === "locked" || change?.status === "archived"}
         body="Locked years reject edits to sections and enrolments; reopening needs a separate approved window." confirmLabel="Change status" onCancel={() => setChange(null)} onConfirm={commit}>
+        {change?.status === "locked" && (cl.loading ? <LoadingState /> : cl.data ? (
+          <div className="stack">
+            <strong>Closing checklist</strong>
+            <ul className="clearance">{cl.data.items.map((i) => <li key={i.key} className={i.status}><StatusBadge status={i.status} /> <strong>{i.label}</strong> <span className="meta">{i.detail}</span></li>)}</ul>
+            {!cl.data.clear && (cl.data.can_override
+              ? <label className="check"><input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} /> Lock anyway (owner only; explain why below)</label>
+              : <p className="error-text">Finish the open items first, or ask the institution owner.</p>)}
+          </div>) : null)}
         <Field id="ys_reason" label="Reason" required>{(a) => <textarea {...a} className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
       </ConfirmDialog>
     </div>

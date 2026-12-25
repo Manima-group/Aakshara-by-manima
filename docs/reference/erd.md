@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 297 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 298 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -3703,6 +3703,22 @@ erDiagram
         UUID created_by
     }
     student ||--o{ authorized_pickup : "student_id"
+    campus_transfer_request {
+        UUID student_id FK
+        UUID from_campus_id FK
+        UUID to_campus_id FK
+        UUID to_section_id FK
+        TEXT reason
+        VARCHAR status
+        UUID decided_by FK
+        DATETIME decided_at
+        VARCHAR decision_note
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    student ||--o{ campus_transfer_request : "student_id"
     consent {
         VARCHAR subject_type
         UUID subject_id
@@ -3818,7 +3834,7 @@ erDiagram
     student ||--o{ student_external_id : "student_id"
 ```
 
-Cross-domain references: `discipline_incident.closed_by` → `app_user`, `guardian.user_id` → `app_user`, `student.campus_id` → `campus`, `student.user_id` → `app_user`, `student_document.file_id` → `stored_file`
+Cross-domain references: `campus_transfer_request.decided_by` → `app_user`, `campus_transfer_request.from_campus_id` → `campus`, `campus_transfer_request.to_campus_id` → `campus`, `campus_transfer_request.to_section_id` → `section`, `discipline_incident.closed_by` → `app_user`, `guardian.user_id` → `app_user`, `student.campus_id` → `campus`, `student.user_id` → `app_user`, `student_document.file_id` → `stored_file`
 
 ## studios
 

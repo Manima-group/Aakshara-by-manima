@@ -121,6 +121,17 @@ class AssignIn(BaseModel):
     counsellor_user_id: uuid.UUID
 
 
+def _lead_for_update(ctx: Ctx, lead_id: uuid.UUID) -> Lead:
+    """Counsellors may act only on leads assigned to them or not yet assigned (object-level, SEC-09)."""
+    lead = ctx.db.get(Lead, lead_id)
+    if lead is None:
+        raise NotFound("Lead not found")
+    if ctx.principal.has_role("admission_counsellor") and not ctx.principal.has_role(
+            "principal", "institution_owner", "campus_admin") and lead.counsellor_user_id not in (None, ctx.user_id):
+        raise NotFound("Lead not found")
+    return lead
+
+
 @router.post("/admissions/leads/{lead_id}/assign")
 def assign_lead(lead_id: uuid.UUID, body: AssignIn, ctx: Ctx = access(CRM, "admissions.lead.update")):
     from ..tenancy.models import Membership
@@ -146,9 +157,7 @@ class ActivityIn(BaseModel):
 
 @router.post("/admissions/leads/{lead_id}/activities", status_code=201)
 def lead_activity(lead_id: uuid.UUID, body: ActivityIn, ctx: Ctx = access(CRM, "admissions.lead.update")):
-    lead = ctx.db.get(Lead, lead_id)
-    if lead is None:
-        raise NotFound("Lead not found")
+    lead = _lead_for_update(ctx, lead_id)
     if body.stage == "lost" and not body.lost_reason:
         raise Unprocessable("Lost reason required", code="lost_reason_required")
     ctx.db.add(LeadActivity(tenant_id=ctx.tenant_id, lead_id=lead.id, kind=body.kind,
@@ -156,8 +165,11 @@ def lead_activity(lead_id: uuid.UUID, body: ActivityIn, ctx: Ctx = access(CRM, "
                             created_by=ctx.user_id))
     if body.kind == "follow_up" and body.scheduled_at:
         lead.next_follow_up = body.scheduled_at
-    if body.stage:
+    if body.stage and body.stage != lead.stage:
+        before = lead.stage
         lead.stage, lead.lost_reason = body.stage, body.lost_reason
+        ctx.audit("lead.stage", "adm_lead", lead.id, before={"stage": before}, after={"stage": lead.stage},
+                  reason=body.lost_reason)
     return {"ok": True}
 
 

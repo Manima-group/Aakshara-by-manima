@@ -6,13 +6,14 @@ import { ModuleGate } from "@/components/app/ModuleGate";
 import { ConfirmDialog, Field, PageHead, StatusBadge } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
-import { formatDateTime, humanize } from "@/lib/format";
+import { formatDateTime, formatMinor, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 type Year = { id: string; code: string; status: string; start_date: string };
 type RunRow = { student_id: string; admission_no: string; full_name?: string; from_section?: string; target_section?: string | null; outcome: string; exception_reason?: string };
-type Run = { id: string; status: string; counts: Record<string, number>; rows: RunRow[]; from_year?: string; to_year?: string; created_by_me?: boolean; executed_count: number; created_now?: number };
+type Run = { id: string; status: string; counts: Record<string, number>; rows: RunRow[]; from_year?: string; to_year?: string; created_by_me?: boolean; executed_count: number; created_now?: number;
+  capacity?: { section_id: string; name: string; capacity: number; placed: number; over_capacity: boolean }[]; dues?: { students: number; total_minor: number } | null };
 type RunItem = { id: string; status: string; from_year: string; to_year: string; executed_count: number; created_at: string };
 
 const OUTCOME_HELP: Record<string, string> = {
@@ -105,6 +106,8 @@ function RunView({ id, can, onChange }: { id: string; can: (p: string) => boolea
           </button>
         ))}
       </div>
+      {r.dues && r.dues.students > 0 && <p className="meta">{r.dues.students} student(s) have {formatMinor(r.dues.total_minor)} in unpaid fees. The dues stay on their existing invoices; rollover does not copy or re-raise invoices.</p>}
+      {r.capacity?.some((c) => c.over_capacity) && <p className="error-text">Over capacity: {r.capacity.filter((c) => c.over_capacity).map((c) => `${c.name} (${c.placed} of ${c.capacity})`).join(", ")}. Add a section or adjust outcomes before approval.</p>}
       {msg && <p role="status">{msg}</p>}
       {err ? <ApiErrorView error={err} /> : null}
       <div className="btn-row">

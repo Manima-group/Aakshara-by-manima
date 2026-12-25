@@ -289,3 +289,19 @@ V4-34.02.05,full,test_retention_rules_need_a_second_approver_and_ship_without_du
 V4-27.08.01,full,test_offline_sync_idempotent_and_version_conflict;test_device_events_deduped_and_never_overwrite_manual;test_correction_requires_other_approver_and_version,"idempotent record, dedupe and approved corrections"
 V4-07.05.04,partial,test_clearance_blocks_then_override_tc_and_readmit;test_campus_transfer_keeps_history_and_moves_the_student;test_adult_student_controls_guardian_visibility;test_revoked_or_expired_pickup_never_accepted,"withdrawn/transfer, campus transfer, adult privacy and revoked pickup tested; retained/backlog and multiple-guardian cases not asserted together"
 A-13.02.03,partial,test_retention_rules_need_a_second_approver_and_ship_without_durations,retention rules and export exist; deletion workflow off pending legal review (C12)
+V4-07.03.01,full,test_year_statuses_and_closing_checklist,draft>active>closing>locked>archived; out-of-order transitions refused
+V4-07.03.02,full,test_year_statuses_and_closing_checklist,"lock checks attendance, corrections, exams, outcomes, fee disputes/reconciliation, library, hostel, approvals; owner-only override with reason"
+V4-07.03.04,full,test_year_statuses_and_closing_checklist,academic lock leaves fiscal periods untouched
+V4-07.03.05,full,test_campus_transfer_keeps_history_and_moves_the_student,"requester cannot approve; destination-campus approver; record scope = enrollment history kept, student campus moved"
+V4-07.02.02,full,test_rollover_preview_shows_dues_and_capacity_and_never_duplicates_invoices;test_rollover_preview_exception_approve_execute_rerun,"preview: promoted/retained/backlog, capacity, outstanding dues"
+V4-07.02.04,partial,test_rollover_preview_shows_dues_and_capacity_and_never_duplicates_invoices,never duplicates invoices; carry-forward journals wait for approved accounting policy (C13)
+V4-07.02.05,full,test_rollover_preview_shows_dues_and_capacity_and_never_duplicates_invoices;test_rollover_preview_exception_approve_execute_rerun,"closing-year enrollments, invoices and receipts unchanged"
+V4-06.01.01,full,test_enquiries_counsellors_follow_ups_and_lost_reasons,"website, walk-in, phone, referral, campaign, messaging sources; unknown refused"
+V4-06.01.02,full,test_enquiries_counsellors_follow_ups_and_lost_reasons;test_counsellor_cannot_approve_offers_and_leads_dedupe,"verified-contact dedupe, counsellor assign/scope, visits, interviews, follow-ups, consent"
+V4-06.01.03,partial,test_enquiries_counsellors_follow_ups_and_lost_reasons,"lost reason required, waitlisted stage; funnel stages fixed, not configurable"
+V4-06.02.03,partial,test_seat_capacity_changes_need_approver_and_never_undercut_commitments;test_offer_approval_decline_release_and_idempotent_conversion,capacity/quota changes versioned and approver-only; offers approved by a human
+V4-09.01.04,full,test_seating_invigilation_clashes_and_exam_desk_incidents;test_hall_tickets_registrations_and_seat_plan,"room capacity, room/student/invigilator clashes, subject-teacher conflict of interest"
+V4-09.01.05,partial,test_seating_invigilation_clashes_and_exam_desk_incidents,"incidents (booklet, malpractice, disruption, medical) recorded and audited; paper distribution and booklet stock counts not built"
+V4-09.02.01,full,test_vault_lists_metadata_only_and_releases_without_answer_keys;test_vault_author_reviewer_separation_and_access_log,"topic/outcome/difficulty/marks/type taxonomy, blueprint, draft paper versions, independent review, release"
+V4-09.02.02,full,test_vault_lists_metadata_only_and_releases_without_answer_keys;test_vault_author_reviewer_separation_and_access_log,body and answer key encrypted at rest; index metadata only; access log; not in Kokila tools
+V4-09.02.04,partial,test_vault_lists_metadata_only_and_releases_without_answer_keys;test_vault_author_reviewer_separation_and_access_log,answer keys never in released papers; rule-based variant generation not built

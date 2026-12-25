@@ -145,3 +145,15 @@ Clinic staff see date of birth and blood group but not the home address. Clinic,
 
 ## D-RET-01 — Retention matrix (2026-12-24)
 Each institution keeps a rule per data area (financial, academic, admissions, health, counselling, discipline, communications, security, audit). There are no built-in periods: an area without an approved rule keeps everything. A rule needs a policy reference; the principal or owner proposes and a different person holding tenancy.retention.approve (the owner) approves. Only a preview of affected records exists; deletion is blocked-on-Manima C12.
+
+## D-YEAR-02 — Year closing checklist (2026-12-25)
+Moving a year from closing to locked checks: attendance registers published, attendance corrections decided, exam sessions published, no active enrollment without a year-end outcome, no disputed open fee line, no payment waiting for clearance or bank line in suspense, library books returned, leavers' hostel beds released, no reopen request waiting. Open items block the lock; only the institution owner can lock anyway, with a reason of at least 15 characters, and the overridden items are recorded. Academic close never touches fiscal periods. Rollover previews show unpaid dues and target-class capacity; dues stay on the original invoices (carry-forward journals: blocked-on-Manima C13).
+
+## D-CAMPUS-03 — Campus transfer approval (2026-12-25)
+Replaces the direct move in D-CAMPUS-02: a campus transfer is a request by someone who can see the student, decided by a different person who can act for the destination campus. Approval re-checks that the student has not moved since.
+
+## D-ADM-02 — Counsellor lead scope (2026-12-25)
+A counsellor (without principal/owner/campus-admin roles) can add activities only to leads assigned to them or not yet assigned; others' leads return 404. Stage changes are audited.
+
+## D-EXAM-03 — Student clash in exam seating (2026-12-25)
+Seating a paper is refused (`student_conflict`) when any of its eligible students is already seated for another paper at the same date and start period. Room and invigilator clashes were already refused.

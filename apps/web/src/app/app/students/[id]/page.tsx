@@ -353,7 +353,7 @@ function Lifecycle({ st, onDone }: { st: Student; onDone: () => void }) {
     try {
       if (action === "campus_transfer") {
         await api(`/students/${st.id}/campus-transfer`, { body: { to_section_id: sectionId, reason } });
-        setMsg("Moved to the new campus. The old class stays on record as transferred.");
+        setMsg("Transfer requested. It happens when someone who manages the new campus approves it on the Students page.");
         setAction(null); setReason(""); setSectionId(""); onDone(); return;
       }
       const r = await api<{ status: string; tc_requested?: boolean; clearance_overridden?: string[] }>(`/students/${st.id}/lifecycle`, { body: { action, reason, override_clearance: override, issue_tc: tc, section_id: sectionId || null } });

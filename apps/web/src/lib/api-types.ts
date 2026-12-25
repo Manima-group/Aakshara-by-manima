@@ -1332,6 +1332,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academics/years/{year_id}/closing-checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Year Checklist */
+        get: operations["year_checklist_api_v1_academics_years__year_id__closing_checklist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/academics/years/{year_id}/reopen": {
         parameters: {
             query?: never;
@@ -10476,6 +10493,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/campus-transfers/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending Transfers */
+        get: operations["pending_transfers_api_v1_students_campus_transfers_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/students/campus-transfers/{request_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Transfer */
+        post: operations["decide_transfer_api_v1_students_campus_transfers__request_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/me/guardian-visibility": {
         parameters: {
             query?: never;
@@ -10546,8 +10597,8 @@ export interface paths {
         put?: never;
         /**
          * Campus Transfer
-         * @description Move a student to a class on another campus of the same institution in the same year (V4-07.05.04). The old
-         *     enrollment is kept as 'transferred' (history is never rewritten) and a new one starts on the target campus.
+         * @description Ask to move a student to a class on another campus in the same year (V4-07.03.05, V4-07.05.04). Nothing moves
+         *     until a different person who can act for the destination campus approves.
          */
         post: operations["campus_transfer_api_v1_students__student_id__campus_transfer_post"];
         delete?: never;
@@ -14693,6 +14744,13 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** TransferDecisionIn */
+        TransferDecisionIn: {
+            /** Approve */
+            approve: boolean;
+            /** Note */
+            note?: string | null;
+        };
         /** TransferIn */
         TransferIn: {
             /** Credits */
@@ -14899,6 +14957,11 @@ export interface components {
         };
         /** YearStatusIn */
         YearStatusIn: {
+            /**
+             * Override Checklist
+             * @default false
+             */
+            override_checklist: boolean;
             /** Reason */
             reason: string;
             /** Status */
@@ -19102,6 +19165,37 @@ export interface operations {
                 "application/json": components["schemas"]["ReopenDecisionIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    year_checklist_api_v1_academics_years__year_id__closing_checklist_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -37767,6 +37861,61 @@ export interface operations {
             };
         };
     };
+    pending_transfers_api_v1_students_campus_transfers_pending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    decide_transfer_api_v1_students_campus_transfers__request_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_my_guardian_visibility_api_v1_students_me_guardian_visibility_put: {
         parameters: {
             query?: never;
@@ -37902,7 +38051,7 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

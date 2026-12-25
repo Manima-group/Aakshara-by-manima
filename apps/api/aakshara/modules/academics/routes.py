@@ -81,9 +81,69 @@ def create_year(body: YearIn, ctx: Ctx = access(F, "academics.structure.administ
 class YearStatusIn(BaseModel):
     status: str = Field(pattern=r"^(active|closing|locked|archived)$")
     reason: str = Field(min_length=5, max_length=500)
+    override_checklist: bool = False  # owner only; the pending items and reason are recorded
 
 
 TRANSITIONS = {"draft": {"active"}, "active": {"closing"}, "closing": {"locked", "active"}, "locked": {"archived"}}
+
+
+def closing_checklist(ctx: Ctx, y: AcademicYear) -> list[dict]:
+    """Year-close checklist (V4-07.03.02). Academic only: fiscal periods close separately (V4-07.03.04)."""
+    from ..campus.models import BedAllocation, Loan
+    from ..exams.models import ExamSession
+    from ..finance.models import BankStatementLine, InvoiceLine, Payment
+    from .ops_models import AttendanceCorrection, AttendanceRecord, AttendanceSession
+
+    secs = select(Section.id).where(Section.academic_year_id == y.id)
+    studs = select(Enrollment.student_id).where(Enrollment.academic_year_id == y.id)
+    n = lambda q: ctx.db.scalar(select(func.count()).select_from(q.subquery())) or 0  # noqa: E731
+    checks = [
+        ("attendance", "Attendance registers finalised",
+         n(select(AttendanceSession.id).where(AttendanceSession.section_id.in_(secs), AttendanceSession.status != "published")),
+         "register(s) still in draft"),
+        ("attendance_corrections", "Attendance corrections decided",
+         n(select(AttendanceCorrection.id).join(AttendanceRecord, AttendanceRecord.id == AttendanceCorrection.record_id)
+           .join(AttendanceSession, AttendanceSession.id == AttendanceRecord.session_id)
+           .where(AttendanceSession.section_id.in_(secs), AttendanceCorrection.status == "pending")),
+         "correction(s) waiting for approval"),
+        ("exams", "Exam results published",
+         n(select(ExamSession.id).where(ExamSession.academic_year_id == y.id, ExamSession.status != "published")),
+         "exam session(s) not published"),
+        ("enrollment", "Every student has a year-end outcome",
+         n(select(Enrollment.id).where(Enrollment.academic_year_id == y.id, Enrollment.status == "active")),
+         "student(s) still active with no promotion, retention or exit"),
+        ("fee_disputes", "No open fee disputes",
+         n(select(InvoiceLine.id).where(InvoiceLine.disputed.is_(True), InvoiceLine.status == "open",
+                                        InvoiceLine.student_id.in_(studs))),
+         "disputed fee line(s)"),
+        ("fee_reconciliation", "Collections reconciled",
+         n(select(Payment.id).where(Payment.status == "pending_clearance", Payment.student_id.in_(studs)))
+         + n(select(BankStatementLine.id).where(BankStatementLine.status == "suspense",
+                                                BankStatementLine.value_date.between(y.start_date, y.end_date))),
+         "payment(s) not cleared or bank line(s) in suspense"),
+        ("library", "Library books returned",
+         n(select(Loan.id).where(Loan.borrower_type == "student", Loan.borrower_id.in_(studs), Loan.returned_at.is_(None))),
+         "book(s) still out"),
+        ("hostel", "Hostel rooms cleared for leavers",
+         n(select(BedAllocation.id).where(BedAllocation.active.is_(True), BedAllocation.student_id.in_(
+             select(Enrollment.student_id).where(Enrollment.academic_year_id == y.id,
+                                                 Enrollment.status.in_(("completed", "withdrawn", "transferred")))))),
+         "leaver(s) still allotted a bed"),
+        ("approvals", "No reopen request waiting",
+         n(select(YearReopenRequest.id).where(YearReopenRequest.academic_year_id == y.id,
+                                             YearReopenRequest.status == "pending")),
+         "request(s) waiting"),
+    ]
+    return [{"key": k, "label": label, "status": "pending" if c else "clear", "count": c,
+             "detail": f"{c} {what}" if c else "Done"} for k, label, c, what in checks]
+
+
+@router.get("/years/{year_id}/closing-checklist")
+def year_checklist(year_id: uuid.UUID, ctx: Ctx = access(F, "academics.structure.read")):
+    y = year_or_404(ctx, year_id)
+    items = closing_checklist(ctx, y)
+    return {"year_id": str(y.id), "status": y.status, "clear": all(i["status"] == "clear" for i in items),
+            "items": items, "can_override": "institution_owner" in ctx.principal.roles}
 
 
 @router.post("/years/{year_id}/status")
@@ -91,13 +151,24 @@ def year_status(year_id: uuid.UUID, body: YearStatusIn, ctx: Ctx = access(F, "ac
     y = year_or_404(ctx, year_id)
     if body.status not in TRANSITIONS.get(y.status, set()):
         raise Conflict(f"Cannot move year from {y.status} to {body.status}", code="invalid_transition")
+    overridden: list[str] = []
+    if body.status == "locked":
+        pending = [i for i in closing_checklist(ctx, y) if i["status"] == "pending"]
+        if pending and not body.override_checklist:
+            raise Conflict("The closing checklist is not complete", code="checklist_pending", details=pending)
+        if pending:
+            if "institution_owner" not in ctx.principal.roles:
+                raise Forbidden("Only the institution owner can lock with open items", code="override_not_allowed")
+            if len(body.reason.strip()) < 15:
+                raise Unprocessable("Explain why the year is locked with open items", code="reason_required")
+            overridden = [i["key"] for i in pending]
     before = y.status
     y.status = body.status
     if body.status == "locked":
         y.reopen_until, y.reopen_reason, y.reopen_scope = None, None, None
-    ctx.audit("academic_year.status", "academic_year", y.id, before={"status": before}, after={"status": y.status},
-              reason=body.reason)
-    return {"status": y.status}
+    ctx.audit("academic_year.status", "academic_year", y.id, before={"status": before},
+              after={"status": y.status, "checklist_overridden": overridden}, reason=body.reason)
+    return {"status": y.status, "checklist_overridden": overridden}
 
 
 class ReopenIn(BaseModel):

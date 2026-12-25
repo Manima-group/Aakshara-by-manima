@@ -137,3 +137,19 @@ class DisciplineIncident(TenantModel):
     family_informed: Mapped[bool] = mapped_column(Boolean, default=False)
     closed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
     closed_at: Mapped[datetime | None]
+
+
+class CampusTransferRequest(TenantModel):
+    """Campus transfer within an institution (V4-07.03.05): asked by origin staff, decided by a different person who
+    can act for the destination campus."""
+
+    __tablename__ = "campus_transfer_request"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    from_campus_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("campus.id"))
+    to_campus_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("campus.id"))
+    to_section_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("section.id"))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|approved|rejected
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))

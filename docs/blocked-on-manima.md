@@ -31,3 +31,4 @@ decision. Live access stays disabled until each item is cleared. Nothing here wa
 | C10 | pillow CVE-2026-137940 (K14) | Ignored only for this ID in CI | Upstream fix release |
 | C11 | CCTV live viewing | Camera register, checks and approved footage requests built; no video in the app (D-CCTV-01) | Recorder/VMS provider API, credentials and a privacy review before any live or recorded view is shown |
 | C12 | Retention deletion | Retention rules per data area with owner approval and a preview of affected records (D-RET-01); nothing is deleted | Legal/education-policy review of each period, backup expiry aligned to the same rules, and Manima approval before any purge job is switched on |
+| C13 | Fee carry-forward journals at rollover | Dues stay payable on the original invoices and the rollover preview shows them; no invoice is copied (D-YEAR-02) | Approved accounting policy for carry-forward entries (V4-07.02.04) |

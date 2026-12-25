@@ -8624,6 +8624,31 @@
         "title": "TokenIn",
         "type": "object"
       },
+      "TransferDecisionIn": {
+        "properties": {
+          "approve": {
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "title": "TransferDecisionIn",
+        "type": "object"
+      },
       "TransferIn": {
         "properties": {
           "credits": {
@@ -9236,6 +9261,11 @@
       },
       "YearStatusIn": {
         "properties": {
+          "override_checklist": {
+            "default": false,
+            "title": "Override Checklist",
+            "type": "boolean"
+          },
           "reason": {
             "maxLength": 500,
             "minLength": 5,
@@ -16390,6 +16420,47 @@
           }
         },
         "summary": "Decide Reopen",
+        "tags": [
+          "academics"
+        ]
+      }
+    },
+    "/api/v1/academics/years/{year_id}/closing-checklist": {
+      "get": {
+        "operationId": "year_checklist_api_v1_academics_years__year_id__closing_checklist_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Year Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Year Checklist",
         "tags": [
           "academics"
         ]
@@ -41181,6 +41252,76 @@
         ]
       }
     },
+    "/api/v1/students/campus-transfers/pending": {
+      "get": {
+        "operationId": "pending_transfers_api_v1_students_campus_transfers_pending_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Pending Transfers",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/campus-transfers/{request_id}/decide": {
+      "post": {
+        "operationId": "decide_transfer_api_v1_students_campus_transfers__request_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Transfer",
+        "tags": [
+          "students"
+        ]
+      }
+    },
     "/api/v1/students/me/guardian-visibility": {
       "put": {
         "description": "An adult student decides what linked guardians may see (V4-07.01.03): full, summary, or none. Minors cannot\nchange it; staff keep their normal access.",
@@ -41333,7 +41474,7 @@
     },
     "/api/v1/students/{student_id}/campus-transfer": {
       "post": {
-        "description": "Move a student to a class on another campus of the same institution in the same year (V4-07.05.04). The old\nenrollment is kept as 'transferred' (history is never rewritten) and a new one starts on the target campus.",
+        "description": "Ask to move a student to a class on another campus in the same year (V4-07.03.05, V4-07.05.04). Nothing moves\nuntil a different person who can act for the destination campus approves.",
         "operationId": "campus_transfer_api_v1_students__student_id__campus_transfer_post",
         "parameters": [
           {
@@ -41358,7 +41499,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {}

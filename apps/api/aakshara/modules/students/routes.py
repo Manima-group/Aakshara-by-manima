@@ -225,18 +225,25 @@ class CampusTransferIn(BaseModel):
     reason: str = Field(min_length=5, max_length=1000)
 
 
-@router.post("/{student_id}/campus-transfer")
-def campus_transfer(student_id: uuid.UUID, body: CampusTransferIn,
-                    ctx: Ctx = access("student.master", "students.student.transfer")):
-    """Move a student to a class on another campus of the same institution in the same year (V4-07.05.04). The old
-    enrollment is kept as 'transferred' (history is never rewritten) and a new one starts on the target campus."""
+class TransferDecisionIn(BaseModel):
+    approve: bool
+    note: str | None = Field(default=None, max_length=500)
+
+
+def _ctr_out(r) -> dict:
+    return {"id": str(r.id), "student_id": str(r.student_id), "from_campus_id": str(r.from_campus_id),
+            "to_campus_id": str(r.to_campus_id), "to_section_id": str(r.to_section_id), "reason": r.reason,
+            "status": r.status, "requested_by": str(r.created_by) if r.created_by else None,
+            "decided_by": str(r.decided_by) if r.decided_by else None}
+
+
+def _transfer_target(ctx: Ctx, s: Student, section_id: uuid.UUID) -> tuple[Section, Enrollment]:
     from ..academics.models import AcademicYear
     from ..academics.routes import assert_year_editable
 
-    s = get_student(ctx, student_id)
     if s.status != "active":
         raise Conflict("Only active students can change campus", code="invalid_transition")
-    target = ctx.db.get(Section, body.to_section_id)
+    target = ctx.db.get(Section, section_id)
     if target is None or not campus_allowed(ctx, target.campus_id):
         raise NotFound("Section not found")
     if target.campus_id == s.campus_id:
@@ -247,6 +254,62 @@ def campus_transfer(student_id: uuid.UUID, body: CampusTransferIn,
     if cur is None:
         raise Conflict("No active enrollment in that academic year", code="no_active_enrollment")
     assert_year_editable(ctx.db.get(AcademicYear, target.academic_year_id), "enrollment")
+    return target, cur
+
+
+@router.post("/{student_id}/campus-transfer", status_code=201)
+def campus_transfer(student_id: uuid.UUID, body: CampusTransferIn,
+                    ctx: Ctx = access("student.master", "students.student.transfer")):
+    """Ask to move a student to a class on another campus in the same year (V4-07.03.05, V4-07.05.04). Nothing moves
+    until a different person who can act for the destination campus approves."""
+    from .models import CampusTransferRequest
+
+    s = get_student(ctx, student_id)  # origin scope: the requester must be able to see the student
+    target, _ = _transfer_target(ctx, s, body.to_section_id)
+    if ctx.db.scalar(select(CampusTransferRequest.id).where(CampusTransferRequest.student_id == s.id,
+                                                           CampusTransferRequest.status == "pending")):
+        raise Conflict("A campus transfer is already waiting", code="transfer_pending")
+    r = CampusTransferRequest(tenant_id=ctx.tenant_id, student_id=s.id, from_campus_id=s.campus_id,
+                              to_campus_id=target.campus_id, to_section_id=target.id, reason=clean_plain(body.reason),
+                              created_by=ctx.user_id)
+    ctx.db.add(r)
+    ctx.db.flush()
+    ctx.audit("student.campus_transfer_requested", "student", s.id, after=_ctr_out(r), reason=body.reason)
+    return _ctr_out(r)
+
+
+@router.get("/campus-transfers/pending")
+def pending_transfers(ctx: Ctx = access("student.master", "students.student.transfer")):
+    from .models import CampusTransferRequest
+
+    rows = ctx.db.execute(select(CampusTransferRequest, Student).join(Student, Student.id == CampusTransferRequest.student_id)
+                          .where(CampusTransferRequest.status == "pending")).all()
+    return [{**_ctr_out(r), "full_name": st.full_name, "admission_no": st.admission_no,
+             "can_decide": r.created_by != ctx.user_id and campus_allowed(ctx, r.to_campus_id)}
+            for r, st in rows if campus_allowed(ctx, r.from_campus_id) or campus_allowed(ctx, r.to_campus_id)]
+
+
+@router.post("/campus-transfers/{request_id}/decide")
+def decide_transfer(request_id: uuid.UUID, body: TransferDecisionIn,
+                    ctx: Ctx = access("student.master", "students.student.transfer")):
+    from .models import CampusTransferRequest
+
+    r = ctx.db.scalar(select(CampusTransferRequest).where(CampusTransferRequest.id == request_id).with_for_update())
+    if r is None or not campus_allowed(ctx, r.to_campus_id):
+        raise NotFound("Request not found")
+    if r.created_by == ctx.user_id:
+        raise Forbidden("A different person must approve the transfer", code="separation_of_duties")
+    if r.status != "pending":
+        raise Conflict("Already decided", code="invalid_state")
+    s = ctx.db.get(Student, r.student_id)
+    r.status, r.decided_by, r.decided_at, r.decision_note = ("approved" if body.approve else "rejected"), ctx.user_id, \
+        datetime.now(UTC), body.note
+    if not body.approve:
+        ctx.audit("student.campus_transfer_rejected", "student", s.id, after=_ctr_out(r), reason=body.note)
+        return {**_ctr_out(r), "student": None}
+    if s.campus_id != r.from_campus_id:
+        raise Conflict("The student has moved since this was asked", code="stale_request")
+    target, cur = _transfer_target(ctx, s, r.to_section_id)
     before = {"campus_id": str(s.campus_id), "section_id": str(cur.section_id)}
     cur.status = "transferred"
     ctx.db.flush()
@@ -256,9 +319,11 @@ def campus_transfer(student_id: uuid.UUID, body: CampusTransferIn,
     s.version += 1
     after = {"campus_id": str(target.campus_id), "section_id": str(target.id)}
     ctx.db.add(StudentEvent(tenant_id=ctx.tenant_id, student_id=s.id, kind="campus_transfer",
-                            detail={**after, "from": before}, reason=body.reason, created_by=ctx.user_id))
-    ctx.audit("student.campus_transferred", "student", s.id, before=before, after=after, reason=body.reason)
-    return student_out(ctx, s, detail=True)
+                            detail={**after, "from": before, "approved_by": str(ctx.user_id)}, reason=r.reason,
+                            created_by=ctx.user_id))
+    ctx.audit("student.campus_transferred", "student", s.id, before=before, after=after, reason=body.note or r.reason)
+    ctx.db.flush()
+    return {**_ctr_out(r), "student": student_out(ctx, s, detail=True)}
 
 
 @router.post("/{student_id}/lifecycle")

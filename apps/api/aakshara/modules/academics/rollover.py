@@ -15,6 +15,12 @@ from ..students.models import Student, StudentEvent
 from .models import AcademicYear, Enrollment, Grade, Program, Section
 from .ops_models import RolloverRun
 
+
+def student_balance(db, student_id):
+    from ..finance.service import student_balance as sb
+
+    return sb(db, student_id)
+
 OUTCOMES = {"promoted", "retained", "withdrawn", "completed", "backlog"}
 
 
@@ -103,9 +109,24 @@ def build_preview(db, tenant_id, from_year: AcademicYear, to_year: AcademicYear)
             else:
                 outcome, target = "promoted", sm.get("next")
         counts[outcome] += 1
+        due = student_balance(db, st.id)["due_minor"]
         rows.append({"student_id": str(st.id), "admission_no": st.admission_no, "from_section_id": str(e.section_id),
-                     "outcome": outcome, "target_section_id": target})
-    return {"rows": rows, "counts": counts}, section_map
+                     "outcome": outcome, "target_section_id": target, "dues_minor": due})
+    # capacity of each target section against the students the preview would place there (V4-07.02.02)
+    placed: dict[str, int] = {}
+    for r in rows:
+        if r["target_section_id"] and r["outcome"] in ("promoted", "backlog", "retained"):
+            placed[r["target_section_id"]] = placed.get(r["target_section_id"], 0) + 1
+    capacity = []
+    for sid, n in sorted(placed.items()):
+        sec = db.get(Section, uuid.UUID(sid))
+        capacity.append({"section_id": sid, "name": sec.name, "capacity": sec.capacity, "placed": n,
+                         "over_capacity": n > sec.capacity})
+    dues = [r for r in rows if r["dues_minor"] > 0]
+    # Dues stay on the original invoices, which remain payable: rollover never re-raises or copies invoices
+    # (V4-07.02.04). A carry-forward journal waits for an approved accounting policy (blocked-on-Manima C13).
+    return {"rows": rows, "counts": counts, "capacity": capacity,
+            "dues": {"students": len(dues), "total_minor": sum(r["dues_minor"] for r in dues)}}, section_map
 
 
 def _is_school(db, section_id) -> bool:
