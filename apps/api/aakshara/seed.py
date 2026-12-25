@@ -8,15 +8,13 @@ from __future__ import annotations
 import sys
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_owner_engine
 from .models_all import Base  # noqa: F401
 from .modules.entitlements.models import (
-    FeatureDefinition,
-    FeatureDependency,
     Plan,
     PlanFeature,
     PlanVersion,
@@ -26,6 +24,7 @@ from .modules.entitlements.models import (
 from .modules.identity.models import User
 from .modules.tenancy.models import Campus, Membership, Tenant
 from .registry.features import FEATURES
+from .registry.sync import sync_registry
 from .security.passwords import hash_password
 
 DEMO_PASSWORD = "Demo@Aakshara2026"  # noqa: S105 - synthetic demo only; seeding refuses production
@@ -102,24 +101,6 @@ TENANT_USERS = {
     "lms_coordinator": ("lms", "LMS Coordinator"),
     "driver": ("driver", "Bus Driver"),
 }
-
-
-def sync_registry(db: Session) -> None:
-    existing = {f.key for f in db.scalars(select(FeatureDefinition))}
-    for f in FEATURES:
-        if f.key in existing:
-            fd = db.get(FeatureDefinition, f.key)
-        else:
-            fd = FeatureDefinition(key=f.key)
-            db.add(fd)
-        fd.name, fd.domain, fd.edition, fd.core = f.name, f.domain, f.edition, f.core
-        fd.quota_unit, fd.provider, fd.history_protected = f.quota_unit, f.provider, f.history_protected
-    db.flush()
-    db.execute(delete(FeatureDependency))
-    for f in FEATURES:
-        for d in f.depends:
-            db.add(FeatureDependency(feature_key=f.key, depends_on=d))
-    db.flush()
 
 
 def ensure_plan(db: Session, code: str, name: str, edition: str, features: list[str], price_minor: int,

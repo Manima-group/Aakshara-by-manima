@@ -576,7 +576,7 @@ def _import_row(db: Session, p: MigrationProject, r: StagingRow, batch_no: int) 
                    .on_conflict_do_nothing(index_elements=["tenant_id", "student_id", "fee_head_code", "source_ref"]))
         emit(db, "migration.opening_balance", f"ob:{st.id}:{n['fee_head_code']}:{ref}",
              {"student_id": str(st.id), "fee_head_code": n["fee_head_code"], "amount_minor": amt, "currency": "INR",
-              "source_ref": ref}, tenant_id=p.tenant_id)
+              "source_ref": ref, "source_key": opening_key(n["fee_head_code"], ref)}, tenant_id=p.tenant_id)
     r.status = "imported"
     from ..studios.automation import dispatch_event  # suppressed while tenant.migration_mode is on
 
@@ -630,6 +630,29 @@ def execute(tenant_id, project_id, job_id, *, batch_size: int = DEFAULT_BATCH, m
         batches_run += 1
 
 
+def opening_key(fee_head_code: str, source_ref: str) -> str:
+    """Finance's idempotency key for one migrated opening balance (invoice OPB-<sha> or advance opb-adv:<sha>)."""
+    return f"ob:{fee_head_code}:{source_ref}"
+
+
+def _ledger_posted(db: Session, rows) -> tuple[int, int]:
+    """How much of the project's opening balances finance has actually posted, and how many rows are still waiting."""
+    from ..finance import service as fin
+    from ..finance.models import Invoice, InvoiceLine, Payment
+    posted, waiting = 0, 0
+    for ob in rows:
+        k = fin.stable_key(opening_key(ob.fee_head_code, ob.source_ref))
+        if ob.amount_minor > 0:
+            hit = db.scalar(select(func.sum(InvoiceLine.amount_minor)).join(Invoice, Invoice.id == InvoiceLine.invoice_id)
+                            .where(Invoice.number == f"OPB-{k}"))
+            posted += int(hit or 0)
+        else:
+            hit = db.scalar(select(Payment.amount_minor).where(Payment.reference == f"opb-adv:{k}"))
+            posted -= int(hit or 0)
+        waiting += hit is None
+    return posted, waiting
+
+
 def reconcile(db: Session, p: MigrationProject) -> dict:
     staged = list(db.scalars(select(StagingRow).where(StagingRow.project_id == p.id, StagingRow.entity == "student")))
     expected = [r for r in staged if r.status in ("imported", "skipped")]
@@ -647,7 +670,13 @@ def reconcile(db: Session, p: MigrationProject) -> dict:
             "mapped_students": len(mapped), "missing": sorted(expected_ids - mapped)[:50],
             "opening_balance_expected_minor": int(exp_bal), "opening_balance_imported_minor": int(act_bal),
             "rejected_rows": by_status.get("error", 0) + by_status.get("duplicate", 0) + by_status.get("conflict", 0)}
-    data["balanced"] = data["expected_students"] == data["mapped_students"] and int(exp_bal) == int(act_bal)
+    obs = list(db.scalars(select(OpeningBalance).where(
+        OpeningBalance.source_ref.in_([f"{p.source_system}:{s}" for s in expected_ids] or [""]))))
+    posted, waiting = _ledger_posted(db, obs)
+    data["opening_balance_ledger_minor"], data["opening_balances_not_posted"] = posted, waiting
+    # V4-24.04.01: balanced only when counts match AND the ledger holds exactly the imported opening balances
+    data["balanced"] = (data["expected_students"] == data["mapped_students"] and int(exp_bal) == int(act_bal)
+                        and posted == int(act_bal) and waiting == 0)
     return data
 
 

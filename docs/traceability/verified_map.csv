@@ -54,7 +54,7 @@ V4-22.04.03,full,test_report_catalog_scope_injection_and_export_rules;test_signe
 V4-22.04.04,full,test_website_publish_rollback_and_public,
 V4-23.04.02,full,test_kokila_parent_own_child_only_and_audit_log;test_kokila_prompt_injection_is_data_only,
 V4-23.04.03,partial,test_migration_mode_and_preferences_suppress;test_delivery_pipeline_and_signed_callback;test_bulk_send_needs_different_approver_and_marketing_consent,
-V4-24.04.03,partial,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover;test_migration_mode_and_preferences_suppress,
+V4-24.04.03,full,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover;test_outbox_finance_handlers,"one OPB invoice per balance, redelivery posts nothing more, no receipt, no notification"
 V4-24.04.05,partial,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover;test_cancel_at_batch_boundary_and_bad_inputs;test_migration_permissions,conflicting live edit + compensating rollback not individually tested
 V4-29.13.01,full,test_order_requires_idempotency_key_and_replays;test_public_form_captcha_idempotency_xss_and_hidden_fields,
 V4-29.13.03,full,test_stale_version_rejected;test_stale_version_conflict,
@@ -320,3 +320,72 @@ V4-08.03.05,full,test_reader_key_identity_revocation_and_manual_fallback;test_te
 V4-12.05.02,full,test_tie_out_explains_differences_and_links_recorded_transfers,"ledger/receivables, payments/receipts, settlements, bank suspense compared; each difference itemised; unexplained amount reported"
 V4-10.03.02,full,test_server_clock_decides_and_submitted_answers_are_final;test_30_parallel_quiz_submissions_are_exactly_30_immutable_attempts,server deadline decides; client answers after time ignored; submitted answers append-only
 V4-10.03.03,full,test_answer_key_never_reaches_learner_before_release;test_answer_key_released_only_after_release_time,"no key in listing, attempt or review before release; question bank and review list teacher-only"
+V4-31.03.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.03.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.04.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.04.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.05.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.05.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.06.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.06.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.07.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.07.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.08.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.09.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.09.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.10.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.10.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.11.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.11.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.12.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.13.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.13.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.14.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.14.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.02.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.02.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.03.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.04.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.04.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.05.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.05.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.06.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.06.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.07.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.07.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.08.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.08.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.09.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.09.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.10.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.11.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.12.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.12.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.13.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.14.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.14.03,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.15.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-32.15.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,"registry key, edition and prerequisites match the specification table"
+V4-31.01.01,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code;test_no_code_checks_an_unregistered_feature_key,immutable dotted keys; written by every migration to head; uniqueness and DAG validated
+V4-31.01.02,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code;test_gps_blocked_without_transport_and_core_protected;test_foundations_cannot_be_switched_off_under_enabled_modules,core keys protected; optional keys granted independently subject to prerequisites
+V4-31.01.03,full,test_registry_matches_the_specification_tables;test_registry_is_written_by_migrations_and_matches_code,every registry table key is its own registered key with edition and prerequisites
+V4-31.01.04,full,test_no_code_checks_an_unregistered_feature_key;test_unknown_feature_keys_and_modes_are_denied,static scan: no code checks a key the registry lacks; access() refuses unknown keys at import
+V4-31.01.05,full,test_enable_commit_audit_and_capabilities;test_sensitive_change_needs_different_approver,per-tenant grant via Control Centre takes effect without deployment
+V4-31.15.02,full,test_foundations_cannot_be_switched_off_under_enabled_modules,foundation off refused while dependents enabled (409 dependents_enabled); other strands need second approver
+V4-31.15.03,full,test_fees_switched_off_keeps_history_and_refuses_new_invoices;test_t02_disable_pay_blocks_new_orders_keeps_callbacks_and_refunds,finance history readable when switched off; new actions refused
+V4-31.15.04,full,test_a_plan_grants_features_never_role_permissions,plan enables fees; teacher still gets permission_denied
+V4-31.15.06,full,test_provider_readiness_gates_live_actions_not_history;test_provider_gated_adapters,provider not ready -> new order refused; payments and balances still readable
+V4-31.15.07,full,test_unknown_feature_keys_and_modes_are_denied;test_no_code_checks_an_unregistered_feature_key,unknown keys refused by API and absent from code
+V4-32.16.01,full,test_a_plan_grants_features_never_role_permissions;test_scheduled_override_takes_effect_while_cached,"one resolver; capabilities list every key with state, reason and config version"
+V4-24.03.02,full,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover;test_cancel_at_batch_boundary_and_bad_inputs,"bounded batches, crash rolls back the batch, rerun resumes from checkpoint without duplicates, cancel at batch boundary, busy guard"
+V4-24.03.04,partial,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,partial: automations and notifications suppressed while migration mode is on; live payment callback suppression in staging not asserted
+V4-24.04.01,partial,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover;test_college_xlsx_and_guardian_json,"partial: source/target student counts, opening balances in migration table AND fee ledger reconcile (balanced only when posted); payments/refunds, receipt references and journals import not built"
+V4-24.02.06,full,test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover,error report CSV (formula-safe) downloadable; corrected delta file revalidated by a new dry run
+V4-27.01.05,full,test_tenant_local_identifiers_are_unique;test_revaluation_creates_new_result_version_and_append_only,tenant-local unique codes/numbers; result versions append-only
+V4-27.01.06,full,test_references_are_by_id_and_never_cascade_deletes,every foreign key references id/key; no natural-attribute identity
+V4-27.04.01,full,test_guardian_links_carry_effective_dates_and_verification;test_two_guardians_both_see_the_child_with_their_own_rights,"guardian_student many-to-many with valid_from/valid_to, verified, can_view/can_pay"
+V4-27.05.01,full,test_one_active_rules_are_partial_unique_indexes;test_deferral_keeps_history_and_readmission_rejoins_class,one active enrolment per student/year (partial unique); readmission reuses the record
+V4-27.06.01,full,test_one_active_rules_are_partial_unique_indexes;test_offer_approval_decline_release_and_idempotent_conversion,one live offer per application; one student per source application; idempotent conversion
+V4-27.11.01,full,test_tenant_local_identifiers_are_unique;test_one_active_rules_are_partial_unique_indexes,"unique tenant codes, enrolment per student/year, guardian link uniqueness"
+V4-27.11.03,full,test_one_active_rules_are_partial_unique_indexes,partial unique indexes where active state matters
+V4-27.12.03,full,test_references_are_by_id_and_never_cascade_deletes;test_unbalanced_journal_rejected_and_lines_append_only,no ON DELETE CASCADE/SET NULL anywhere; journal lines append-only

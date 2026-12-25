@@ -217,3 +217,12 @@ A file answer must be an upload made by the same signed-in respondent through `P
 
 ## D-ADM-04 — Separate admission reviewer role (2026-12-25)
 New tenant role `admission_reviewer` (admissions.application.read/review, seat and offer read). Reviewers assess applications and documents; they cannot run leads, create applications, change seat capacity, or make or approve offers. Counsellors keep lead and application work without review; principals or owners approve.
+
+## D-REG-01 — The feature registry is written by migrations (2026-12-25)
+The registry rows (feature_definition, feature_dependency) were written only by the demo seed, so a deployment that runs only `alembic upgrade head` (the documented production path) had no registry and Manima could not grant any feature. `alembic/env.py` now writes the registry from code at the end of every upgrade that reaches head (`aakshara/registry/sync.py`), after validating unique keys, known dependencies and no cycles.
+
+## D-REG-02 — Foundations cannot be switched off under enabled modules (2026-12-25)
+Switching off student.master, academics.structure or guardian.access while modules that need them are on is refused with 409 `dependents_enabled` and the list of those modules; the operator switches those off first, each with its own impact review. Switching off any other feature that would strand enabled modules now needs a second approver.
+
+## D-MIG-02 — Migrated opening balances reach the fee ledger, and reconciliation checks it (2026-12-25)
+The migration engine announced opening balances as `{fee_head_code, source_ref}` while the finance handler required `source_key`, so every migrated balance dead-lettered and never became a due, yet reconciliation compared only the migration table and reported "Totals match". The engine now sends `source_key` (`ob:<fee head>:<source ref>`), the handler accepts both shapes, and reconciliation is balanced only when the fee ledger holds exactly the imported balances (`opening_balance_ledger_minor`, `opening_balances_not_posted`).

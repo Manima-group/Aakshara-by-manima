@@ -136,14 +136,21 @@ def on_opening_balance(db, tenant_id, payload):
     if st is None or amount == 0:
         raise Unprocessable("Invalid opening balance", code="opening_balance_invalid")
     as_of = date.fromisoformat(payload["as_of"]) if payload.get("as_of") else institution_today()
-    key = S.stable_key(payload["source_key"])
+    # The migration engine sends {fee_head_code, source_ref}; older events had neither key and used to dead-letter.
+    head = payload.get("fee_head") or payload.get("fee_head_code") or "MISC"
+    source_key = payload.get("source_key") or f"ob:{head}:{payload['source_ref']}"
+    key = S.stable_key(source_key)
+    from .models import FeeHead
+    if db.scalar(select(FeeHead.id).where(FeeHead.code == head)) is None:
+        head = "MISC"
     if amount > 0:
         number = f"OPB-{key}"
         if _existing(db, number):
             return
         S.create_invoice(db, student_id=st.id, number=number, source="migration", campus_id=st.campus_id,
-                         credit_account="3000", provenance={"provenance": "migration", "source_key": payload["source_key"]},
-                         lines=[{"fee_head": payload.get("fee_head", "MISC"), "description": "Opening balance (migrated)",
+                         credit_account="3000", provenance={"provenance": "migration", "source_key": source_key,
+                                                            "source_ref": payload.get("source_ref")},
+                         lines=[{"fee_head": head, "description": "Opening balance (migrated)",
                                  "amount_minor": amount, "due_date": as_of}])
         return
     ref = f"opb-adv:{key}"

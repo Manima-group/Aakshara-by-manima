@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 FIX = Path(__file__).resolve().parent.parent / "fixtures" / "migration"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -142,7 +142,7 @@ def test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover(login, owner
     # other suites may emit opening balances for this tenant; scope to this project's source refs
     evs = [e for e in evs if str(e.payload.get("source_ref", "")).startswith("legacy_school_erp_csv:LSE-")]
     assert len(evs) == 3
-    assert set(evs[0].payload) == {"student_id", "fee_head_code", "amount_minor", "currency", "source_ref"}
+    assert set(evs[0].payload) == {"student_id", "fee_head_code", "amount_minor", "currency", "source_ref", "source_key"}
     assert {e.payload["fee_head_code"] for e in evs} == {"OPENING_BAL"}
 
     # notification suppression during migration_mode: no connect.* from the automation rule
@@ -153,8 +153,23 @@ def test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover(login, owner
                 if (e.payload or {}).get("rule") == "mig-welcome"]
 
     rec = m.post(f"{BASE}/projects/{pid}/reconcile")
+    assert rec.status_code == 200 and rec.json()["balanced"] is False  # finance has not posted the balances yet
+    assert rec.json()["opening_balances_not_posted"] == 3
+    from aakshara.core.outbox import dispatch_tenant
+    dispatch_tenant(tid)  # the finance worker posts each opening balance once
+    rec = m.post(f"{BASE}/projects/{pid}/reconcile")
     assert rec.status_code == 200 and rec.json()["balanced"] is True, rec.json()
     assert rec.json()["opening_balance_imported_minor"] == 1650050 and rec.json()["rejected_rows"] == 3
+    assert rec.json()["opening_balance_ledger_minor"] == 1650050 and rec.json()["opening_balances_not_posted"] == 0
+    owner_db.rollback()
+    opb = owner_db.execute(text("SELECT count(*), coalesce(sum(l.amount_minor), 0) FROM fee_invoice i JOIN fee_invoice_line l "
+                                "ON l.invoice_id = i.id WHERE i.source = 'migration' AND i.provenance->>'source_ref' LIKE "
+                                "'legacy_school_erp_csv:LSE-%'")).one()
+    assert tuple(opb) == (3, 1650050)  # one invoice per balance, no receipt, nothing dead-lettered
+    assert not owner_db.execute(text("SELECT count(*) FROM outbox_event WHERE topic = 'migration.opening_balance' AND "
+                                     "status = 'dead' AND tenant_id = :t"), {"t": tid}).scalar()
+    dispatch_tenant(tid)  # a second delivery posts nothing more
+    assert m.post(f"{BASE}/projects/{pid}/reconcile").json()["opening_balance_ledger_minor"] == 1650050
 
     # delta import (migration.delta enabled for school-a): unchanged row skipped, new row created
     up2 = _upload(m, pid, "delta.csv", (FIX / "legacy_school_erp_delta.csv").read_bytes(), "text/csv", "delta-1")
@@ -167,6 +182,7 @@ def test_school_csv_full_lifecycle_with_interrupt_delta_and_cutover(login, owner
     assert _job(m, j5)["result"]["created"] == 1
     owner_db.expire_all()
     assert owner_db.scalar(select(func.count()).select_from(Student).where(Student.admission_no.like("LSE-%"))) == 5
+    dispatch_tenant(tid)
     rec2 = m.post(f"{BASE}/projects/{pid}/reconcile").json()
     assert rec2["balanced"] is True and rec2["mapped_students"] == 5
 
@@ -215,8 +231,9 @@ def test_college_xlsx_and_guardian_json(login, owner_db):
     assert str(s1.date_of_birth) == "2006-03-14"  # Excel date cell
     amt = owner_db.scalar(select(func.sum(OpeningBalance.amount_minor)).where(OpeningBalance.project_id == uuid.UUID(pid)))
     assert amt == 1500000 + 750025
+    dispatch_tenant(tid)  # finance posts the opening balances
     rec = m.post(f"{BASE}/projects/{pid}/reconcile").json()
-    assert rec["balanced"] is True
+    assert rec["balanced"] is True and rec["opening_balance_ledger_minor"] == 1500000 + 750025
     # college-c has no migration.delta: a second file after execution is refused
     r = _upload(m, pid, "more.json", (FIX / "college_guardians.json").read_bytes(), "application/json")
     assert r.status_code == 403

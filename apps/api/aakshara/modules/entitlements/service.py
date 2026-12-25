@@ -81,6 +81,19 @@ def edition_crossing(tenant: Tenant, changes: list[dict]) -> list[str]:
                   if c.get("mode") == "on" and BY_KEY[c["feature_key"]].edition not in ("both", tenant.edition))
 
 
+FOUNDATIONS = {"student.master", "academics.structure", "guardian.access"}
+
+
+def _requires(key: str) -> set[str]:
+    out, todo = set(), list(BY_KEY[key].depends)
+    while todo:
+        d = todo.pop()
+        if d not in out:
+            out.add(d)
+            todo.extend(BY_KEY[d].depends)
+    return out
+
+
 def preview(db: Session, tenant_id: uuid.UUID, changes: list[dict], expected_version: int, actor: uuid.UUID | None,
             origin: str = "platform") -> FeatureChangeRequest:
     validate_changes(changes)
@@ -102,6 +115,16 @@ def preview(db: Session, tenant_id: uuid.UUID, changes: list[dict], expected_ver
     blocked = [k for k, v in after.items() if v.state == "blocked_dependency" and k in {c["feature_key"] for c in changes}]
     obligations = {}
     disabling = [k for k, v in changed.items() if v["before"] == "enabled" and v["after"] != "enabled"]
+    # V4-31.15.02: a foundation cannot be switched off while modules that need it are still on; the operator
+    # switches those off first (each with its own impact review). Other features show what they would hide.
+    requested_off = {c["feature_key"] for c in changes if c.get("mode") == "off"}
+    stranded = sorted(k for k, v in changed.items() if v["before"] == "enabled" and v["after"] == "blocked_dependency"
+                      and k not in requested_off)
+    for k in sorted(requested_off & FOUNDATIONS):
+        needing = [d for d in stranded if k in _requires(d)]
+        if needing:
+            raise Conflict(f"{k} is still needed by enabled modules", code="dependents_enabled",
+                           details={"feature": k, "dependents": needing})
     with as_tenant(db, tenant_id):
         for k in disabling:
             probe = OBLIGATION_PROBES.get(k)
@@ -110,7 +133,7 @@ def preview(db: Session, tenant_id: uuid.UUID, changes: list[dict], expected_ver
                 if any(res.values()):
                     obligations[k] = res
     crossing = edition_crossing(tenant, changes)
-    sensitive = bool(obligations) or any(k.startswith(("finance.", "documents.receipts", "people.payroll")) for k in disabling) \
+    sensitive = bool(obligations) or bool(stranded) or any(k.startswith(("finance.", "documents.receipts", "people.payroll")) for k in disabling) \
         or len(changes) > 5 or bool(crossing)
     impacts = {"changed": changed, "blocked_by_dependency": blocked, "open_obligations": obligations,
                "edition_compatibility_grants": crossing,
