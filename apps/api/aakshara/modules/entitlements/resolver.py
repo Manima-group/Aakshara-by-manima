@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -48,7 +48,12 @@ class Effective:
         return asdict(self)
 
 
-_CACHE: dict[tuple, dict[str, Effective]] = {}
+# Cache by configuration version (V4-04.09.05). An entry also expires at the next scheduled start or end of an
+# override (otherwise a scheduled change would never take effect while cached) and after CACHE_TTL_SECONDS, so
+# changes that do not bump the tenant's version (platform emergency blocks, campus policies, provider readiness)
+# reach every API process, not only the one that called invalidate().
+CACHE_TTL_SECONDS = 30
+_CACHE: dict[tuple, tuple[dict[str, Effective], datetime]] = {}
 
 
 def _topo() -> list[str]:
@@ -78,8 +83,13 @@ def resolve(db: Session, tenant_id: uuid.UUID, campus_id: uuid.UUID | None = Non
         return {}
     cache_key = (tenant_id, tenant.config_version, campus_id, tenant.lifecycle)
     if use_cache and now is None and cache_key in _CACHE:
-        return _CACHE[cache_key]
+        hit, until = _CACHE[cache_key]
+        if datetime.now(UTC) < until:
+            return hit
+        _CACHE.pop(cache_key, None)
+    cacheable = use_cache and now is None
     now = now or datetime.now(UTC)
+    until = now + timedelta(seconds=CACHE_TTL_SECONDS)
 
     sub = db.scalars(
         select(Subscription).where(Subscription.tenant_id == tenant_id).order_by(Subscription.created_at.desc())
@@ -110,8 +120,11 @@ def resolve(db: Session, tenant_id: uuid.UUID, campus_id: uuid.UUID | None = Non
             exp = ov.expires_at.replace(tzinfo=UTC) if ov.expires_at and not ov.expires_at.tzinfo else ov.expires_at
             if eff_at > now:
                 scheduled = {"mode": ov.mode, "effective_at": eff_at.isoformat()}
+                until = min(until, eff_at)
             elif exp is None or exp > now:
                 ov_mode = ov.mode
+                if exp is not None:
+                    until = min(until, exp)
         quota = (ov.quota if ov is not None and ov.quota is not None and ov_mode != "inherit" else None) or (pf.quota if pf else None)
         prov = readiness.get(f.provider, "not_configured") if f.provider else None
 
@@ -143,10 +156,10 @@ def resolve(db: Session, tenant_id: uuid.UUID, campus_id: uuid.UUID | None = Non
             out[key] = mk("campus_disabled", "campus_policy_off")
             continue
         out[key] = mk(ENABLED, "override_on" if ov_mode == "on" else "plan")
-    if use_cache:
-        _CACHE[cache_key] = out
+    if cacheable:
         if len(_CACHE) > 5000:
             _CACHE.clear()
+        _CACHE[cache_key] = (out, until)
     return out
 
 

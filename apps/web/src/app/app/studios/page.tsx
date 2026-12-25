@@ -160,12 +160,13 @@ function FormDetail({ f, onChange }: { f: Form; onChange: () => void }) {
   );
 }
 
-const QTYPES: Record<string, string> = { text: "Short answer", textarea: "Paragraph", numeric: "Number", date: "Date", dropdown: "Pick one", multiselect: "Pick several", checkbox: "Tick box", email: "Email", phone: "Phone", consent: "Consent (must agree)" };
+const QTYPES: Record<string, string> = { text: "Short answer", textarea: "Paragraph", numeric: "Number", date: "Date", dropdown: "Pick one", multiselect: "Pick several", checkbox: "Tick box", email: "Email", phone: "Phone", consent: "Consent (must agree)", file: "File upload (signed-in users only)" };
 
 function FormBuilder({ f, base, onDone, onCancel }: { f: Form; base: FField[]; onDone: (m: string) => void; onCancel?: () => void }) {
   const [fields, setFields] = useState<FField[]>(base);
   const [q, setQ] = useState({ label: "", type: "text", required: false, options: "", staff: false });
   const [err, setErr] = useState<unknown>(null);
+  const [closes, setCloses] = useState("");
   function add(e: React.FormEvent) {
     e.preventDefault();
     let key = slugKey(q.label);
@@ -178,7 +179,7 @@ function FormBuilder({ f, base, onDone, onCancel }: { f: Form; base: FField[]; o
   const move = (i: number, d: number) => { const b = [...fields]; const j = i + d; if (j < 0 || j >= b.length) return; [b[i], b[j]] = [b[j], b[i]]; setFields(b); };
   async function save() {
     setErr(null);
-    try { const r = await api<{ version_no: number }>(`/studio/forms/${f.id}/versions`, { body: { schema: { fields } } }); onDone(`Saved as draft version ${r.version_no}. Make it live when ready.`); } catch (x) { setErr(x); }
+    try { const r = await api<{ version_no: number }>(`/studio/forms/${f.id}/versions`, { body: { schema: closes ? { fields, closes_at: `${closes}:00+05:30` } : { fields } } }); onDone(`Saved as draft version ${r.version_no}. Make it live when ready.`); } catch (x) { setErr(x); }
   }
   const needsOptions = q.type === "dropdown" || q.type === "multiselect";
   return (
@@ -204,6 +205,7 @@ function FormBuilder({ f, base, onDone, onCancel }: { f: Form; base: FField[]; o
         </div>
         <div><button type="submit" className="btn btn-ghost btn-sm">Add question</button></div>
       </form>
+      <Field id="fq-closes" label="Stop taking answers at" hint="Optional. Leave empty to keep the form open until you pause or retire it.">{(a) => <input {...a} className="input" type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} />}</Field>
       {err ? <ApiErrorView error={err} /> : null}
       <div className="btn-row"><button type="button" className="btn btn-primary btn-sm" disabled={!fields.length} onClick={save}>Save as draft</button>{onCancel && <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>}</div>
     </div>

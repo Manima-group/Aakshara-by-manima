@@ -222,6 +222,9 @@ TENANT_ROLES: dict[str, list[str]] = {
     "payroll": ["people.salary.*", "people.payroll.*", "people.employee.read"],
     "admission_counsellor": ["admissions.lead.*", "admissions.application.read", "admissions.application.create",
                              "admissions.application.update", "admissions.seat.read", "admissions.offer.read"],
+    # V4-06.04.03: reviewers assess applications and documents; they neither run leads nor approve seats/offers
+    "admission_reviewer": ["admissions.application.read", "admissions.application.review", "admissions.seat.read",
+                           "admissions.offer.read"],
     "transport_manager": ["campus.transport.*", "students.student.read"],
     "gate_security": ["campus.gate.read", "campus.gate.operate"],
     # Driver app: own routes and riders only (scoped in routes_transport and core.scope).

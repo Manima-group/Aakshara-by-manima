@@ -132,6 +132,14 @@ def test_marks_scope_versioning_release_and_ranking(login, owner_db):
     assert g.get(f"{E}/students/{other}/results").status_code == 404
     # math: 80/100 -> A2 (9 points) in both subjects -> mean points 9.00
     assert mine["sgpa"] == "9.00" and mine["subjects"]["MATH8"]["grade"] == "A2"
+    # V4-09.03.02: the family sees how the numbers were produced
+    math = mine["subjects"]["MATH8"]
+    assert sum(r["counted"] for r in math["inputs"]) == math["total"] and sum(r["max"] for r in math["inputs"]) == math["max"]
+    assert all({"component", "entered", "moderation", "counted", "max"} <= set(r) for r in math["inputs"])
+    calc = mine["calculation"]
+    assert calc["rules_version"] and calc["rounding"] == "ROUND_HALF_UP 2dp" and calc["ranking"].startswith("competition")
+    assert calc["pass_pct"] is not None
+    assert [r["code"] for r in absent["subjects"]["ENG8"]["inputs"]].count("AB") >= 1
 
 
 def test_revaluation_creates_new_result_version_and_append_only(login, owner_db):

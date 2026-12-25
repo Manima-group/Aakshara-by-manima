@@ -826,12 +826,30 @@ def student_results(student_id: uuid.UUID, ctx: Ctx = access(FE, "exams.result.r
         rv = _latest(ctx, s.id, st.id)
         if rv is None:
             continue
+        rules = _rules(ctx, s)
+        maxes = {c["key"]: int(c["max"]) for c in rules["components"]}
         out.append({"session_id": str(s.id), "session": s.name, "version_no": rv.version_no, "reason": rv.reason,
                     "sgpa": rv.data["sgpa"], "pct": rv.data["pct"], "rank": rv.data.get("rank"),
                     "passed": rv.data["passed"], "backlogs": rv.data["backlogs"],
-                    "subjects": {k: {kk: v.get(kk) for kk in ("grade", "total", "max", "status", "credits")}
-                                 for k, v in rv.data["subjects"].items()}})
+                    "subjects": {k: {**{kk: v.get(kk) for kk in ("grade", "total", "max", "status", "credits", "pct")},
+                                     "inputs": _calc_inputs(v.get("inputs") or {}, maxes)}
+                                 for k, v in rv.data["subjects"].items()},
+                    # how the numbers were produced (V4-09.03.02): the rule version and the rules that were applied
+                    "calculation": {"rules_version": rv.data.get("rules_version"), "rounding": rv.data.get("rounding"),
+                                    "ranking": rv.data.get("ranking"), "pass_pct": rules.get("pass_pct"),
+                                    "component_min_pct": rules.get("component_min_pct") or {}}})
     return out
+
+
+def _calc_inputs(entries: dict, maxes: dict) -> list[dict]:
+    """Component marks as used in the total: entered marks, moderation and the capped mark that counted."""
+    rows = []
+    for comp, mx in maxes.items():
+        e = entries.get(comp) or {}
+        marks, delta = e.get("marks"), int(e.get("delta") or 0)
+        rows.append({"component": comp, "max": mx, "entered": marks, "code": e.get("code"), "moderation": delta,
+                     "counted": None if marks is None else min(mx, int(marks) + delta)})
+    return rows
 
 
 @router.get("/exams/students/{student_id}/transcript")

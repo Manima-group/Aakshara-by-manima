@@ -2,7 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
-import { api } from "@/lib/api";
+import { api, apiUpload } from "@/lib/api";
 import { humanize } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
@@ -51,7 +51,13 @@ function FillForm({ f, onDone }: { f: PortalForm; onDone: () => void }) {
           return <fieldset key={x.key} className="stack"><legend>{label}</legend>{(x.options ?? []).map((o) => <label key={optValue(o)} className="check"><input type="checkbox" checked={arr.includes(optValue(o))} onChange={(e) => set(x.key, e.target.checked ? [...arr, optValue(o)] : arr.filter((v) => v !== optValue(o)))} /> {optLabel(o)}</label>)}</fieldset>;
         }
         if (x.type === "textarea" || x.type === "address") return <div key={x.key} className="field"><label htmlFor={id}>{label}</label><textarea id={id} className="input" rows={3} required={x.required} value={(data[x.key] as string) ?? ""} onChange={(e) => set(x.key, e.target.value)} /></div>;
-        if (x.type === "file" || x.type === "repeatable_group" || x.type === "lookup") return null;
+        if (x.type === "file") return <div key={x.key} className="field"><label htmlFor={id}>{label}</label>
+          <input id={id} type="file" accept="application/pdf,image/png,image/jpeg" required={x.required && !data[x.key]} onChange={async (e) => {
+            const file = e.target.files?.[0]; if (!file) return; setErr(null);
+            const fd = new FormData(); fd.append("file", file);
+            try { const r = await apiUpload<{ file_id: string }>("/studio/forms/uploads", fd); set(x.key, r.file_id); } catch (y) { setErr(y); set(x.key, undefined); }
+          }} />{data[x.key] ? <span className="meta">Uploaded and checked.</span> : <span className="meta">PDF, PNG or JPEG, up to 5 MB.</span>}</div>;
+        if (x.type === "repeatable_group" || x.type === "lookup") return null;
         const type = x.type === "numeric" ? "number" : x.type === "date" ? "date" : x.type === "email" ? "email" : x.type === "phone" ? "tel" : "text";
         return <div key={x.key} className="field"><label htmlFor={id}>{label}</label><input id={id} className="input" type={type} required={x.required} value={(data[x.key] as string) ?? ""} onChange={(e) => set(x.key, x.type === "numeric" ? (e.target.value === "" ? undefined : Number(e.target.value)) : e.target.value)} /></div>;
       })}

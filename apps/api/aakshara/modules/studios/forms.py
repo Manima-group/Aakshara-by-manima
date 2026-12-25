@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 
 from ...core.errors import Unprocessable
 from ...core.text import clean_plain
@@ -26,6 +26,14 @@ def validate_schema(schema: dict) -> dict:
     if not isinstance(schema, dict) or not isinstance(schema.get("fields"), list):
         raise Unprocessable("Schema must contain a fields list", code="schema_invalid")
     fields = schema["fields"]
+    if schema.get("closes_at") is not None:  # optional closing time for the version (V4-20.01.05)
+        try:
+            closes = datetime.fromisoformat(str(schema["closes_at"]))
+        except ValueError:
+            raise Unprocessable("closes_at must be an ISO date-time", code="schema_invalid") from None
+        if closes.tzinfo is None:
+            raise Unprocessable("closes_at needs a time zone", code="schema_invalid")
+        schema["closes_at"] = closes.isoformat()
     if not fields or len(fields) > MAX_FIELDS:
         raise Unprocessable("Form needs 1-80 fields", code="schema_invalid")
     keys: set[str] = set()
@@ -142,6 +150,15 @@ def coerce(ftype: str, value, spec: dict, key: str, errors: list):
             out.append(sub)
         return out
     return _err(errors, key, "type", "Unsupported type")
+
+
+def file_fields(schema: dict) -> list[str]:
+    return [f["key"] for f in schema.get("fields", []) if f.get("type") == "file"]
+
+
+def closed(schema: dict, now: datetime | None = None) -> bool:
+    c = schema.get("closes_at")
+    return bool(c) and (now or datetime.now(UTC)) >= datetime.fromisoformat(c)
 
 
 def validate_submission(schema: dict, data: dict, *, is_staff: bool) -> dict:

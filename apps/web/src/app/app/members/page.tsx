@@ -12,7 +12,7 @@ import { fieldErrors } from "@/lib/useApi";
 
 /** Roles an institution may assign (institution_owner is never assignable; mirrors the API allowlist). */
 const ASSIGNABLE_ROLES = ["principal", "campus_admin", "hod", "faculty", "exam_controller", "accountant", "cashier", "hr", "payroll",
-  "admission_counsellor", "transport_manager", "gate_security", "clinic", "counsellor", "librarian", "hostel_warden", "store_manager",
+  "admission_counsellor", "admission_reviewer", "transport_manager", "gate_security", "clinic", "counsellor", "librarian", "hostel_warden", "store_manager",
   "placement_officer", "research_coordinator", "lms_coordinator", "auditor", "migration_admin", "studio_admin", "guardian", "student"];
 
 type Member = { id: string; name: string; email: string; roles: string[]; status: string };

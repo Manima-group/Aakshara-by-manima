@@ -21,6 +21,14 @@ def test_history_has_reason_requester_approver_and_version(login, owner_db):
                 json={"changes": [{"feature_key": "finance.pay", "mode": "off"}], "expected_version": t["config_version"]}).json()
     assert o.post(f"/api/v1/platform/tenants/{t['id']}/entitlement-changes",
                   json={"preview_id": pv["preview_id"], "reason": "Record test: pause online pay"}).json()["status"] == "pending_approval"
+    # what the approver sees before deciding (V4-04.08.04)
+    seen = a.get(f"/api/v1/platform/entitlement-changes/{pv['preview_id']}").json()
+    assert seen["tenant_slug"] == "school-b" and seen["tenant"] and seen["status"] == "pending_approval"
+    assert seen["before_after"]["finance.pay"]["before"] == "enabled" and seen["before_after"]["finance.pay"]["after"] == "disabled"
+    assert seen["scope"] == {"level": "institution", "campus_ids": []} and isinstance(seen["outstanding"], dict)
+    assert seen["expected_version"] == t["config_version"] and seen["stale"] is False
+    assert any(x["id"] == pv["preview_id"] for x in a.get("/api/v1/platform/entitlement-changes",
+                                                          params={"status": "pending_approval"}).json())
     assert a.post(f"/api/v1/platform/entitlement-changes/{pv['preview_id']}/approve").json()["status"] == "committed"
     hist = o.get(f"/api/v1/platform/tenants/{t['id']}/entitlement-history").json()
     top = hist[0]

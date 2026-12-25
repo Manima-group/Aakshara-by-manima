@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, File, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -14,9 +14,11 @@ from sqlalchemy import func, select
 from ...core import idempotency
 from ...core.access import Ctx, access, client_ip, public
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
+from ...core.models import StoredFile
 from ...core.storage import storage
 from ...core.tenant_switch import as_tenant
 from ...core.text import clean_plain, clean_rich
+from ...core.uploads import accept_upload, require_clean
 from ...registry.permissions import permissions_for
 from ...security import ratelimit
 from ...security.captcha import verify_captcha
@@ -160,11 +162,19 @@ def _submit(ctx: Ctx, f: FormDefinition, data: dict, key: str, *, is_staff: bool
     v = _live_version(ctx.db, f.id)
     if v is None:
         raise Conflict("Form is not accepting submissions", code="form_not_open")
+    if formlib.closed(v.schema):
+        raise Conflict("This form has closed", code="form_closed", details={"closed_at": v.schema["closes_at"]})
     cleaned = formlib.validate_submission(v.schema, data, is_staff=is_staff)
+    files = [(k, cleaned[k]) for k in formlib.file_fields(v.schema) if cleaned.get(k)]
+    if files and is_public:
+        raise Unprocessable("Public forms cannot take file uploads", code="file_not_allowed_public")
+    attached = [_own_attachment(ctx, uuid.UUID(fid), user_id, k) for k, fid in files]
     sub = FormSubmission(tenant_id=f.tenant_id, form_id=f.id, form_version_id=v.id, idempotency_key=key, data=cleaned,
                          submitted_by=user_id, is_public=is_public, language=language)
     ctx.db.add(sub)
     ctx.db.flush()
+    for sf in attached:  # bind each file to this submission so it cannot be reused elsewhere
+        sf.owner_type, sf.owner_id = "form_submission", sub.id
     if f.action.get("type") == "start_workflow" and not is_public:
         from . import workflows as wf
 
@@ -174,6 +184,28 @@ def _submit(ctx: Ctx, f: FormDefinition, data: dict, key: str, *, is_staff: bool
 
     dispatch_event(ctx.db, f.tenant_id, "form.submitted", str(sub.id), {"form_key": f.key, "purpose": f.purpose})
     return {"submission_id": str(sub.id), "status": sub.status, "form_version": v.version_no, "replayed": False}
+
+
+FORM_UPLOAD = "form_attachment_upload"
+
+
+def _own_attachment(ctx: Ctx, file_id: uuid.UUID, user_id, field: str) -> StoredFile:
+    """A form file must be the respondent's own, unused, malware-scanned upload (SEC-16, object-level access)."""
+    sf = ctx.db.scalar(select(StoredFile).where(StoredFile.id == file_id).with_for_update())
+    if sf is None or sf.purpose != "form_attachment" or sf.owner_type != FORM_UPLOAD or sf.owner_id != user_id:
+        raise Unprocessable("Attach a file you uploaded for this form", code="file_invalid", details={"field": field})
+    require_clean(sf)
+    return sf
+
+
+@router.post("/studio/forms/uploads", status_code=201)
+async def upload_form_file(file: UploadFile = File(...), ctx: Ctx = access("studio.forms", "studio.form.respond")):
+    """Upload a file for a form answer (PDF/PNG/JPEG, 5 MB). It is scanned before it can be attached."""
+    data = await file.read()
+    sf = accept_upload(ctx.db, ctx.tenant_id, purpose="form_attachment", filename=file.filename,
+                       content_type=file.content_type, data=data, owner_type=FORM_UPLOAD, owner_id=ctx.user_id)
+    require_clean(sf)
+    return {"file_id": str(sf.id), "scan_status": sf.scan_status}
 
 
 class SubmitIn(BaseModel):

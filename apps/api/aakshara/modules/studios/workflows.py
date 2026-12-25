@@ -26,7 +26,7 @@ from .models import (
 
 NODE_TYPES = {"start", "condition", "task", "approval", "parallel_approval", "wait", "notification", "service_action", "end"}
 ASSIGNABLE_ROLES = {"faculty", "principal", "institution_owner", "campus_admin", "hod", "accountant", "hr",
-                    "exam_controller", "admission_counsellor", "transport_manager", "hostel_warden", "librarian"}
+                    "exam_controller", "admission_counsellor", "admission_reviewer", "transport_manager", "hostel_warden", "librarian"}
 MAX_STEPS = 200
 
 

@@ -205,3 +205,15 @@ A pickup entry can name one of the child's guardians (`guardian_id`, must be lin
 
 ## D-FEEVIEW-01 — Families see their payment schedule (2026-12-25)
 `GET /finance/guardian/fee-summary` now includes each child's active or paused instalment plans and marks disputed lines, so a family sees dues, disputes, schedule and receipts in one place. Plans appear only when `finance.flex` is enabled.
+
+## D-CACHE-01 — Feature cache expiry (2026-12-25)
+Effective features are cached per configuration version. An entry now also expires at the next scheduled start or end of an override and after 30 seconds. Before this, a scheduled change never took effect while cached, and changes that do not bump the version (platform emergency blocks, campus policies, provider readiness) reached only the API process that cleared its own cache. Results computed for an explicit time are no longer cached.
+
+## D-RESULT-02 — Families see how a result was worked out (2026-12-25)
+`GET /exams/students/{id}/results` now returns, per subject, each component's entered mark or code, moderation and the mark that counted, plus the rule version, pass mark, rounding and ranking method. The parent portal shows it under "How these marks were worked out".
+
+## D-FORM-02 — Form file answers and closing time (2026-12-25)
+A file answer must be an upload made by the same signed-in respondent through `POST /studio/forms/uploads` (PDF/PNG/JPEG, 5 MB, malware-scanned); it is bound to that one submission, so it cannot be reused or point at someone else's file. Before this, any well-formed id was accepted. Public forms take no files (an anonymous upload path would need its own abuse controls). A form version can carry `closes_at`; after it, answers are refused with `form_closed`, and retiring a version keeps the answers already received.
+
+## D-ADM-04 — Separate admission reviewer role (2026-12-25)
+New tenant role `admission_reviewer` (admissions.application.read/review, seat and offer read). Reviewers assess applications and documents; they cannot run leads, create applications, change seat capacity, or make or approve offers. Counsellors keep lead and application work without review; principals or owners approve.

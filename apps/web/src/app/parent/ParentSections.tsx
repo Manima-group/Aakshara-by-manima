@@ -11,7 +11,8 @@ import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
 type Att = { percentage: number | null; days: number; absences: string[]; records: { date: string; period: number; status: string }[] };
-type Res = { session_id: string; session: string; pct: string | null; sgpa: string | null; rank: number | null; passed: boolean; backlogs: string[]; subjects: Record<string, { grade?: string; total?: number; max?: number; status?: string; credits?: number }> };
+type Res = { session_id: string; session: string; pct: string | null; sgpa: string | null; rank: number | null; passed: boolean; backlogs: string[]; subjects: Record<string, { grade?: string; total?: number; max?: number; status?: string; credits?: number; inputs?: { component: string; max: number; entered: number | null; code: string | null; moderation: number; counted: number | null }[] }>;
+  calculation?: { rules_version: string | null; rounding: string | null; ranking: string | null; pass_pct: number | string | null } };
 type Leave = { id: string; student_id: string; from_date: string; to_date: string; days: number; status: string; reason?: string };
 type Msg = { id: string; event: string; text: string | null; created_at: string };
 type Diary = { id: string; kind: string; title: string; body: string | null; due_date: string | null; requires_ack: boolean; acknowledged: boolean };
@@ -111,6 +112,13 @@ function Results({ id, reval }: { id: string; reval: boolean }) {
               <tr key={code}><td>{code}</td><td>{s.total ?? "—"}{s.max ? ` / ${s.max}` : ""}</td><td>{s.grade ?? "—"}</td><td>{s.status ? <StatusBadge status={s.status === "pass" ? "passed" : s.status} /> : "—"}</td>
                 {reval && <td>{status(x.session_id, code) ? <StatusBadge status={status(x.session_id, code)!} /> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => ask(x.session_id, code)}>Ask for re-check</button>}</td>}</tr>))}
             </tbody></table></div>
+          <details className="small">
+            <summary>How these marks were worked out</summary>
+            <ul className="item-list">{Object.entries(x.subjects).map(([code, s]) => (
+              <li key={code}><div><strong>{code}</strong>: {(s.inputs ?? []).map((i) => `${humanize(i.component)} ${i.code ?? i.entered ?? "—"}${i.moderation ? ` ${i.moderation > 0 ? "+" : ""}${i.moderation} moderation` : ""} of ${i.max}`).join(" · ") || "—"}{s.total != null ? ` = ${s.total} / ${s.max}` : ""}</div></li>))}
+            </ul>
+            {x.calculation && <p className="meta">Pass mark {x.calculation.pass_pct}% · percentages rounded half up to 2 decimals · ties share a rank (1, 2, 2, 4)</p>}
+          </details>
         </article>
       ))}
     </div>

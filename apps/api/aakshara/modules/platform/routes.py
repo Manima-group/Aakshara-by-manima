@@ -261,9 +261,31 @@ def list_changes(status: str | None = Query(default=None, max_length=20),
     stmt = select(FeatureChangeRequest).order_by(FeatureChangeRequest.created_at.desc()).limit(200)
     if status:
         stmt = stmt.where(FeatureChangeRequest.status == status)
-    return [{"id": str(r.id), "tenant_id": str(r.tenant_id), "status": r.status, "changes": r.changes,
-             "sensitive": r.sensitive, "origin": r.origin, "reason": r.reason, "requested_by": str(r.requested_by) if r.requested_by else None,
-             "created_at": r.created_at.isoformat()} for r in ctx.db.scalars(stmt)]
+    return [_change_out(ctx, r) for r in ctx.db.scalars(stmt)]
+
+
+def _change_out(ctx: Ctx, r: FeatureChangeRequest) -> dict:
+    """What an approver needs to decide (V4-04.08.04): each feature's state before and after, the institution and
+    campus scope, open work that the change would leave behind, and the version it was previewed against."""
+    t = ctx.db.get(Tenant, r.tenant_id)
+    impacts = r.impacts or {}
+    campuses = sorted({str(c["campus_id"]) for c in r.changes if c.get("campus_id")})
+    return {"id": str(r.id), "tenant_id": str(r.tenant_id), "tenant": t.name if t else None, "tenant_slug": t.slug if t else None,
+            "status": r.status, "changes": r.changes, "sensitive": r.sensitive, "origin": r.origin, "reason": r.reason,
+            "requested_by": str(r.requested_by) if r.requested_by else None, "created_at": r.created_at.isoformat(),
+            "scope": {"level": "campus" if campuses else "institution", "campus_ids": campuses},
+            "before_after": impacts.get("changed", {}), "outstanding": impacts.get("open_obligations", {}),
+            "newly_hidden_dependents": impacts.get("newly_hidden_dependents", []),
+            "expected_version": r.expected_version, "current_version": t.config_version if t else None,
+            "stale": bool(t and t.config_version != r.expected_version)}
+
+
+@router.get("/entitlement-changes/{change_id}")
+def get_change(change_id: uuid.UUID, ctx: Ctx = platform_access("platform.feature.read")):
+    r = ctx.db.get(FeatureChangeRequest, change_id)
+    if r is None:
+        raise NotFound("Change not found")
+    return _change_out(ctx, r)
 
 
 @router.get("/tenants/{tenant_id}/entitlement-history")

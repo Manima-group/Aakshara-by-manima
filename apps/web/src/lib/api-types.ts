@@ -9924,6 +9924,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/entitlement-changes/{change_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Change */
+        get: operations["get_change_api_v1_platform_entitlement_changes__change_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/entitlement-changes/{change_id}/approve": {
         parameters: {
             query?: never;
@@ -11198,6 +11215,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/studio/forms/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Form File
+         * @description Upload a file for a form answer (PDF/PNG/JPEG, 5 MB). It is scanned before it can be attached.
+         */
+        post: operations["upload_form_file_api_v1_studio_forms_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/studio/forms/{form_id}/submissions": {
         parameters: {
             query?: never;
@@ -12268,6 +12305,14 @@ export interface components {
              * @default initial
              */
             batch_label: string;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_upload_form_file_api_v1_studio_forms_uploads_post */
+        Body_upload_form_file_api_v1_studio_forms_uploads_post: {
             /**
              * File
              * Format: binary
@@ -37307,6 +37352,37 @@ export interface operations {
             };
         };
     };
+    get_change_api_v1_platform_entitlement_changes__change_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     entitlement_approve_api_v1_platform_entitlement_changes__change_id__approve_post: {
         parameters: {
             query?: never;
@@ -39772,6 +39848,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FormIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_form_file_api_v1_studio_forms_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_form_file_api_v1_studio_forms_uploads_post"];
             };
         };
         responses: {

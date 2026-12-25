@@ -24,7 +24,7 @@ V4-10.05.03,partial,test_30_parallel_quiz_submissions_are_exactly_30_immutable_a
 V4-10.05.04,full,test_provider_gated_adapters,
 V4-11.04.01,full,test_unbalanced_journal_rejected_and_lines_append_only,
 V4-11.04.02,full,test_flex_plan_spec_example,spec numbers asserted
-V4-11.04.04,partial,test_split_tender_shift_and_cheque_bounce;test_duplicate_and_concurrent_deliveries_post_once;test_t05_partial_refund_before_settlement_balances_and_single_receipt;test_lost_partial_chargeback_takes_back_only_the_disputed_amount;test_auto_allocation_by_due_date_then_head_priority_and_excess_kept_as_advance,instalment failure and partial disbursement not tested
+V4-11.04.04,partial,test_failed_installment_payment_changes_nothing_and_can_be_retried;test_auto_allocation_by_due_date_then_head_priority_and_excess_kept_as_advance;test_lost_partial_chargeback_takes_back_only_that_amount;test_split_tender_shift_and_cheque_bounce;test_duplicate_and_concurrent_deliveries_post_once,"partial: cash, cheque, online, split, overpayment, chargeback, instalment failure, reversal, duplicate webhook tested; partial lender disbursement needs a live lending partner (blocked)"
 V4-11.04.05,full,test_duplicate_and_concurrent_deliveries_post_once;test_credit_and_mandates_gated,
 V4-12.04.01,full,test_unbalanced_journal_rejected_and_lines_append_only,
 V4-12.04.02,full,test_refund_cap_and_maker_checker;test_t05_partial_refund_before_settlement_balances_and_single_receipt,
@@ -39,7 +39,7 @@ V4-16.05.01,full,test_concurrent_issue_of_same_copy_one_success;test_concurrent_
 V4-17.04.01,full,test_consent_charge_and_cancellation_refund;test_unpaid_event_fee_is_cancelled_with_a_reversing_journal;test_facility_double_booking_fails;test_sla_sweep_escalates_only_entitled_tenants_and_is_idempotent;test_notice_audience_and_expiry;test_sensitive_ticket_visibility_and_poll,"double-booking, SLA, cancellation -> unpaid cancelled + refund request for paid (approval flow), guardian consent recorded, notice expiry, sensitive ticket"
 V4-18.04.02,partial,test_obe_attainment_matches_stored_formula;test_obe_sample_calculation,academic-owner review of the sample is a human step
 V4-18.04.03,partial,test_consent_apply_revoke_and_single_offer,
-V4-18.04.04,partial,test_consent_apply_revoke_and_single_offer,report update not asserted
+V4-18.04.04,full,test_consent_apply_revoke_and_single_offer,duplicate offer returns the same offer; placement report counts the student once after acceptance
 V4-18.04.05,full,test_edition_compatibility,
 V4-19.05.01,full,test_regulatory_export_missing_fields_lineage_no_submission,
 V4-20.04.02,full,test_public_form_captcha_idempotency_xss_and_hidden_fields;test_form_schema_validation_rejects_bad_expressions,
@@ -139,14 +139,14 @@ V4-17.02.02,full,test_public_routes_are_explicitly_approved;test_unauthenticated
 V4-17.01.01,partial,test_facility_double_booking_fails;test_lab_stock_bookings_and_breakage,rooms and labs cannot be double-booked; equipment-level reservation not built
 V4-04.08.05,full,test_tenant_admin_can_request_not_grant,
 V4-04.08.03,full,test_enable_commit_audit_and_capabilities;test_stale_version_rejected,
-V4-04.08.04,partial,test_sensitive_change_needs_different_approver;test_t02_disable_pay_blocks_new_orders_keeps_callbacks_and_refunds,impacts and second approver tested; approver before/after view not asserted
+V4-04.08.04,full,test_history_has_reason_requester_approver_and_version;test_sensitive_change_needs_different_approver;test_t02_disable_pay_blocks_new_orders_keeps_callbacks_and_refunds,"approver view: before/after per feature, institution/campus scope, open work left behind, stale version flag"
 V4-04.09.03,full,test_unknown_feature_keys_and_modes_are_denied,
 V4-04.09.01,full,test_gps_blocked_without_transport_and_core_protected,
-V4-04.09.05,partial,test_stale_version_rejected;test_automation_feature_recheck_at_execution;test_sla_sweep_escalates_only_entitled_tenants_and_is_idempotent,version check and worker recheck tested; cache invalidation not asserted
+V4-04.09.05,full,test_scheduled_override_takes_effect_while_cached;test_change_made_elsewhere_reaches_this_process_within_the_ttl;test_results_for_an_explicit_time_are_not_cached;test_stale_version_rejected;test_sla_sweep_escalates_only_entitled_tenants_and_is_idempotent;test_automation_feature_recheck_at_execution,"cache keyed by version, expires at scheduled boundaries and after TTL; worker recheck"
 V4-20.01.04,full,test_form_schema_validation_rejects_bad_expressions;test_expr_rejects_code,
 V4-20.03.05,full,test_public_form_captcha_idempotency_xss_and_hidden_fields,
-V4-20.01.05,partial,test_public_form_captcha_idempotency_xss_and_hidden_fields,"captcha, consent and idempotency tested; form file uploads and expiry not"
-V4-20.01.06,partial,test_public_form_captcha_idempotency_xss_and_hidden_fields,publish/pause/resume tested; mobile preview and retire not
+V4-20.01.05,full,test_file_answers_are_own_scanned_uploads_bound_to_one_submission;test_public_forms_take_no_files;test_closing_time_and_retirement_stop_new_answers;test_public_form_captcha_idempotency_xss_and_hidden_fields,"captcha, rate limit, consent, idempotency; files: own scanned upload bound to one submission, none on public forms; closing time"
+V4-20.01.06,partial,test_closing_time_and_retirement_stop_new_answers;test_public_form_captcha_idempotency_xss_and_hidden_fields,"partial: sample-submission preview, publish, pause/resume and retire (keeps earlier answers) tested; side-by-side mobile/desktop preview not built"
 V4-13.04.05,full,test_reprint_marked_copy_and_receipt_immutable;test_delivery_failure_never_touches_payment;test_split_tender_shift_and_cheque_bounce;test_refund_cap_and_maker_checker,
 V4-13.04.04,full,test_guardian_receipt_access_only_own_child_and_verify,
 A-06.03.02,full,test_auto_allocation_by_due_date_then_head_priority_and_excess_kept_as_advance;test_split_tender_shift_and_cheque_bounce,
@@ -201,14 +201,14 @@ V4-07.01.04,full,test_no_name_only_identity_matching;test_counsellor_cannot_appr
 V4-09.04.03,full,test_exam_controller_is_distinct_from_teacher_and_cashier,
 V4-08.03.07,full,test_offline_sync_cannot_confirm_payments_or_grades,
 V4-09.03.03,full,test_revaluation_creates_new_result_version_and_append_only;test_revaluation_fee_creates_one_invoice,
-V4-09.03.02,partial,test_marks_scope_versioning_release_and_ranking;test_revaluation_creates_new_result_version_and_append_only,"totals, grades, ties, SGPA/CGPA, backlogs and eligibility tested; on-screen calculation breakdown not asserted"
+V4-09.03.02,full,test_marks_scope_versioning_release_and_ranking;test_revaluation_creates_new_result_version_and_append_only,"totals, grades, ties, SGPA/CGPA, backlogs, eligibility; calculation inputs (components, moderation, counted marks, rule version, rounding) shown"
 V4-07.04.03,full,test_clinic_records_isolated_to_clinic_role;test_clinic_day_book_is_clinic_only;test_discipline_records_are_restricted_to_the_principal,"discipline principal-only (owner wildcard and other teachers refused, not in Kokila tools); medical and counselling restricted"
 A-03.02.02,full,test_clearance_blocks_then_override_tc_and_readmit;test_offer_approval_decline_release_and_idempotent_conversion,
 A-03.03.02,full,test_attendance_correction_needs_reason_and_valid_clean_evidence;test_correction_requires_other_approver_and_version,
 A-03.05.02,full,test_reprint_marked_copy_and_receipt_immutable;test_document_issue_approval_revoke_and_bulk_retry,
 A-03.02.01,full,test_admission_to_enrolled_student_with_guardian_activation,
 V4-06.02.06,full,test_application_fee_invoice_moves_to_student_and_cancellation_details;test_seat_deposit_is_held_not_income_and_listed_for_refund;test_offer_approval_decline_release_and_idempotent_conversion,"acceptance, seat deposit (held in 2300), cancellation with paid/unpaid amounts to finance, seat release, document return recorded"
-V4-06.04.03,partial,test_counsellor_cannot_approve_offers_and_leads_dedupe;test_offer_approval_decline_release_and_idempotent_conversion,counsellor vs approver tested; reviewer role not separate
+V4-06.04.03,full,test_counsellor_reviewer_and_approver_are_separate;test_counsellor_cannot_approve_offers_and_leads_dedupe;test_offer_approval_decline_release_and_idempotent_conversion,"counsellor cannot review; reviewer reviews but cannot run leads, create applications, change capacity, make or approve offers; approver decides; applicant uses the public portal"
 V4-07.03.03,full,test_locked_year_rejects_edits;test_locked_year_reopen_is_scoped_time_bound_and_second_approved;test_revaluation_creates_new_result_version_and_append_only,reopen request needs named second approver; only approved areas open until end date; audited
 V4-05.03.01,full,test_discount_credit_note_keeps_invoice_number_and_needs_reverse_permission,SaaS journal balances in saas_ledger_entry and writes nothing to the institution journal
 V4-28.11.03,full,test_discount_credit_note_keeps_invoice_number_and_needs_reverse_permission;test_customer_sees_only_its_own_manima_invoices,SaaS invoices and credit notes post only to saas_ledger_entry; no fee_invoice or journal rows
@@ -220,7 +220,7 @@ A-02.03.01,partial,test_trial_expiry_grace_failed_payment_suspension_and_reactiv
 A-13.05.03,full,test_suspended_institution_keeps_export_subscription_and_finance_history,"suspended tenant: own subscription, ZIP export and finance history allowed; optional modules suspended; export permission enforced and audited"
 A-02.03.04,partial,test_upgrade_preview_confirmation_and_scheduled_downgrade;test_cancellation_at_period_end_and_metrics;test_suspended_institution_keeps_export_subscription_and_finance_history,"upgrade, downgrade, cancellation and export tested; usage tracking, renewal invoice and offboarding not asserted here"
 V4-05.03.05,partial,test_discount_credit_note_keeps_invoice_number_and_needs_reverse_permission,credit note keeps the original invoice number and is audited; full policy engine for adjustments not built
-V4-05.04.04,partial,test_cancellation_at_period_end_and_metrics,"MRR, ARR and cancelled count asserted with definitions; outstanding and collections values not asserted"
+V4-05.04.04,full,test_outstanding_and_collected_follow_invoices_and_verified_payments;test_cancellation_at_period_end_and_metrics,"MRR, ARR, churn, outstanding and collected values with definitions"
 V4-05.02.07,partial,test_discount_credit_note_keeps_invoice_number_and_needs_reverse_permission;test_upgrade_preview_confirmation_and_scheduled_downgrade,discount needs platform.billing.reverse and cannot exceed outstanding; proration needs preview then confirmation; coupon and tax rule approval not built
 V4-27.01.03,full,test_platform_catalog_and_saas_children_are_protected_by_rls;test_every_tenant_table_has_rls_enabled,platform catalog writable only in platform context; SaaS billing children visible only via own invoice; platform-only tables hidden from tenants
 V4-27.01.04,full,test_context_is_transaction_scoped_on_pooled_connection;test_pool_reuse_across_tenants_many_times;test_context_set_mid_session_survives_savepoints;test_runtime_role_cannot_bypass_rls,"transaction-local GUC context, pooled connection reuse and SAVEPOINT re-application"

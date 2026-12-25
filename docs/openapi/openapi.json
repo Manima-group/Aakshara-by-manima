@@ -1113,6 +1113,21 @@
         "title": "Body_upload_file_api_v1_migration_projects__project_id__files_post",
         "type": "object"
       },
+      "Body_upload_form_file_api_v1_studio_forms_uploads_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_form_file_api_v1_studio_forms_uploads_post",
+        "type": "object"
+      },
       "Body_upload_leave_evidence_api_v1_academics_leave_evidence_post": {
         "properties": {
           "file": {
@@ -40076,6 +40091,47 @@
         ]
       }
     },
+    "/api/v1/platform/entitlement-changes/{change_id}": {
+      "get": {
+        "operationId": "get_change_api_v1_platform_entitlement_changes__change_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Change",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/api/v1/platform/entitlement-changes/{change_id}/approve": {
       "post": {
         "operationId": "entitlement_approve_api_v1_platform_entitlement_changes__change_id__approve_post",
@@ -43481,6 +43537,46 @@
           }
         },
         "summary": "Create Form",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/v1/studio/forms/uploads": {
+      "post": {
+        "description": "Upload a file for a form answer (PDF/PNG/JPEG, 5 MB). It is scanned before it can be attached.",
+        "operationId": "upload_form_file_api_v1_studio_forms_uploads_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_form_file_api_v1_studio_forms_uploads_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Form File",
         "tags": [
           "studio"
         ]

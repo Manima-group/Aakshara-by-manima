@@ -40,8 +40,9 @@ PURPOSES: dict[str, set[str]] = {
     "receipt_pdf": {"application/pdf"},
     "evidence": {"application/pdf", "image/png", "image/jpeg"},
     "answer_script": {"application/pdf", "image/png", "image/jpeg"},
+    "form_attachment": {"application/pdf", "image/png", "image/jpeg"},
 }
-SIZE_CAPS = {"image": 2 * 1024 * 1024, "import": 25 * 1024 * 1024, "answer_script": 40 * 1024 * 1024}
+SIZE_CAPS = {"form_attachment": 5 * 1024 * 1024, "image": 2 * 1024 * 1024, "import": 25 * 1024 * 1024, "answer_script": 40 * 1024 * 1024}
 ZIP_MAX_FILES = 2000
 ZIP_MAX_RATIO = 100
 ZIP_MAX_UNCOMPRESSED = 200 * 1024 * 1024
