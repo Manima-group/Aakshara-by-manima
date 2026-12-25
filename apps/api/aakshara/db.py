@@ -89,6 +89,16 @@ def get_owner_engine() -> Engine:
     return create_engine(get_settings().database_owner_url, pool_pre_ping=True)
 
 
+@event.listens_for(Session, "do_orm_execute")
+def _locked_reads_refresh(state) -> None:
+    """A row read FOR UPDATE must reflect the locked database row, not an older copy already in the session.
+
+    Without this, a handler that loaded a row, then re-read it with a lock, kept the stale attributes (version,
+    status) after waiting on a concurrent writer, so two approvers could both approve (D-LOCK-01)."""
+    if state.is_select and getattr(state.statement, "_for_update_arg", None) is not None:
+        state.update_execution_options(populate_existing=True)
+
+
 @lru_cache
 def _sessionmaker() -> sessionmaker[Session]:
     return sessionmaker(bind=get_engine(), expire_on_commit=False, autoflush=True)

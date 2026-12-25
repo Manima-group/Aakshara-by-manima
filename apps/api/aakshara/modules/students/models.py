@@ -85,6 +85,25 @@ class AuthorizedPickup(TenantModel):
     guardian_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("guardian.id"))
 
 
+class StudentAchievement(TenantModel):
+    """Portfolio entry (V4-07.04.02, D-PORT-01). Families see it only once a staff member other than the one who
+    recorded it has verified it; house points, if any, are added to the student's house at verification."""
+
+    __tablename__ = "student_achievement"
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(20))  # academic|sports|arts|service|leadership|other
+    level: Mapped[str] = mapped_column(String(20))  # class|school|inter_school|district|state|national|international
+    awarded_on: Mapped[date] = mapped_column(Date)
+    description: Mapped[str | None] = mapped_column(Text)
+    evidence_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_file.id"))
+    house_points: Mapped[int] = mapped_column(default=0)
+    status: Mapped[str] = mapped_column(String(20), default="submitted")  # submitted|verified|rejected
+    verified_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    verified_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(300))
+
+
 class StudentExternalId(TenantModel):
     """External identifiers (UDISE+, APAAR, ABC) kept separate from internal UUID (V4-19)."""
 

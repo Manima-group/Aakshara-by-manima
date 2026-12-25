@@ -186,3 +186,21 @@ export function GatePassTab({ studentId }: { studentId: string }) {
     </div>
   );
 }
+
+type PortItem = { id: string; title: string; category: string; level: string; awarded_on: string; status: string; house_points: number };
+
+/** Verified achievements for this child (and a student's own submissions waiting for the school). */
+export function AchievementsTab({ studentId }: { studentId: string }) {
+  const r = useApi<{ items: PortItem[]; summary: { verified: number; house_points: number } }>(`/students/${studentId}/portfolio`);
+  if (r.loading) return <LoadingState />;
+  if (r.error) return <ApiErrorView error={r.error} onRetry={r.reload} />;
+  if (!r.data?.items.length) return <EmptyState title="No achievements yet">Achievements appear here after the school verifies them.</EmptyState>;
+  return (
+    <div className="stack">
+      <p className="meta">{r.data.summary.verified} verified achievements</p>
+      <ul className="item-list">{r.data.items.map((a) => (
+        <li key={a.id}><div style={{ flex: 1 }}><strong>{a.title}</strong> <span className="meta">{a.category} · {a.level.replace("_", " ")} · {formatDate(`${a.awarded_on}T00:00:00`)}</span></div><StatusBadge status={a.status} /></li>))}
+      </ul>
+    </div>
+  );
+}

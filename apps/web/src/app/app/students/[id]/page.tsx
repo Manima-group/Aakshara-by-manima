@@ -6,7 +6,7 @@ import { use, useState, type FormEvent } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
 import { ApprovalTimeline, ConfirmDialog, ErrorSummary, Field, PageHead, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
-import { api } from "@/lib/api";
+import { api, apiUpload } from "@/lib/api";
 import { formatDate, formatMinor, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { fieldErrors, useApi } from "@/lib/useApi";
@@ -58,6 +58,7 @@ function Detail({ id }: { id: string }) {
     ...(canFees ? [{ id: "fees", label: "Fees" }] : []),
     { id: "timeline", label: "Timeline" },
     ...(gateOn && can("campus.gate.read") ? [{ id: "pickups", label: "Authorised pickups" }] : []),
+    ...(on("student.portfolio") && can("students.portfolio.read") ? [{ id: "portfolio", label: "Achievements" }] : []),
   ];
   return (
     <>
@@ -81,6 +82,7 @@ function Detail({ id }: { id: string }) {
         {tab === "results" && <ResultsTab r={res} />}
         {tab === "fees" && <FeesTab id={id} bal={bal.data} onChanged={bal.reload} />}
         {tab === "pickups" && <Pickups id={id} canEdit={can("students.guardian.update")} />}
+        {tab === "portfolio" && <PortfolioTab id={id} canAdd={can("students.portfolio.create")} canVerify={can("students.portfolio.verify")} />}
       </div>
     </>
   );
@@ -431,5 +433,57 @@ function LegacyHistory({ id }: { id: string }) {
         <tbody>{r.data.items.map((h) => <tr key={h.legacy_receipt_no}><td>{h.legacy_receipt_no}</td><td>{formatDate(`${h.paid_on}T00:00:00`)}</td><td>{h.kind === "refund" ? "Refund" : "Payment"}</td><td>{formatMinor(h.amount_minor)}</td><td>{h.mode ?? "—"}</td></tr>)}</tbody>
       </table></div>
     </details>
+  );
+}
+
+type Achievement = { id: string; title: string; category: string; level: string; awarded_on: string; description: string | null; house_points: number; status: string; has_evidence: boolean; recorded_by_me: boolean; decision_note: string | null };
+
+/** Achievements: recorded by staff, verified by someone else, then visible to the family. */
+function PortfolioTab({ id, canAdd, canVerify }: { id: string; canAdd: boolean; canVerify: boolean }) {
+  const r = useApi<{ items: Achievement[]; summary: { verified: number; house_points: number } }>(`/students/${id}/portfolio`);
+  const [f, setF] = useState({ title: "", category: "academic", level: "school", awarded_on: "", house_points: "" });
+  const [file, setFile] = useState<File | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  async function add(e: FormEvent) {
+    e.preventDefault(); setErr(null);
+    try {
+      let evidence: string | null = null;
+      if (file) { const fd = new FormData(); fd.append("file", file); evidence = (await apiUpload<{ file_id: string }>("/portfolio/uploads", fd)).file_id; }
+      await api(`/students/${id}/achievements`, { body: { ...f, house_points: Number(f.house_points || 0), evidence_file_id: evidence } });
+      setF({ title: "", category: "academic", level: "school", awarded_on: "", house_points: "" }); setFile(null); r.reload();
+    } catch (x) { setErr(x); }
+  }
+  async function decide(a: Achievement, decision: "verify" | "reject") {
+    setErr(null);
+    try { await api(`/portfolio/achievements/${a.id}/decision`, { body: { decision } }); r.reload(); } catch (x) { setErr(x); }
+  }
+  return (
+    <div className="stack">
+      {err ? <ApiErrorView error={err} /> : null}
+      {r.loading ? <LoadingState /> : r.error ? <ApiErrorView error={r.error} /> : !r.data?.items.length ? <EmptyState title="No achievements recorded" /> : (
+        <>
+          <p className="meta">{r.data.summary.verified} verified · {r.data.summary.house_points} house points</p>
+          <ul className="item-list">{r.data.items.map((a) => (
+            <li key={a.id}><div style={{ flex: 1 }}><strong>{a.title}</strong> <span className="meta">{a.category} · {a.level.replace("_", " ")} · {formatDate(`${a.awarded_on}T00:00:00`)}{a.house_points ? ` · ${a.house_points} house points` : ""}{a.has_evidence ? " · certificate attached" : ""}</span></div>
+              <StatusBadge status={a.status} />
+              {canVerify && a.status === "submitted" && (a.recorded_by_me ? <span className="meta">Someone else verifies this.</span> : <>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => decide(a, "verify")}>Verify</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => decide(a, "reject")}>Reject</button></>)}
+            </li>))}
+          </ul>
+        </>
+      )}
+      {canAdd && (
+        <form className="filter-bar" onSubmit={add} aria-label="Record an achievement">
+          <input className="input" style={{ maxWidth: 240 }} required minLength={3} aria-label="Achievement" placeholder="Achievement" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+          <select className="select" aria-label="Category" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{["academic", "sports", "arts", "service", "leadership", "other"].map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <select className="select" aria-label="Level" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>{["class", "school", "inter_school", "district", "state", "national", "international"].map((c) => <option key={c} value={c}>{c.replace("_", " ")}</option>)}</select>
+          <input className="input" required type="date" aria-label="Date" value={f.awarded_on} onChange={(e) => setF({ ...f, awarded_on: e.target.value })} />
+          <input className="input" style={{ maxWidth: 110 }} type="number" min={0} max={100} aria-label="House points" placeholder="House points" value={f.house_points} onChange={(e) => setF({ ...f, house_points: e.target.value })} />
+          <input type="file" accept="application/pdf,image/png,image/jpeg" aria-label="Certificate" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <button type="submit" className="btn btn-ghost btn-sm">Record</button>
+        </form>
+      )}
+    </div>
   );
 }

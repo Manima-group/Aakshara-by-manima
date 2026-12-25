@@ -277,3 +277,13 @@ names (not severity or notes) so nothing unsafe is served. For this, the store m
 (masked like other operational roles). The day close compares cash sales with cash counted (a difference needs a
 note) and then that counter takes no more sales or tokens for the day. Spending a prepaid balance at the counter is
 not built yet: counter sales are cash or billed to the family's account.
+
+## D-PORT-01 — Achievements and portfolio (V4-07.04.02)
+- Staff (class teacher for own sections, HOD, principal, owner) or the student record an achievement with an optional scanned certificate (purpose "evidence", bound to the achievement once attached so it cannot be reused). Guardians cannot record.
+- A different person with students.portfolio.verify verifies or rejects it (separation_of_duties). Only verified entries reach families; a student also sees their own pending submissions.
+- House points on a verified achievement are added to the student's house club once, with a club.points audit entry. Students cannot attach house points. Award dates cannot be in the future.
+- Reversible assumption: categories and levels are a fixed list (academic, sports, arts, service, leadership, other; class to international). Feature key student.portfolio (off by default).
+
+## D-LOCK-01 — Locked reads refresh the loaded row
+- Fault found by CI at 25e64c1: two approvers acting on one refund at once could both get 200. The route loaded the refund, then re-read it FOR UPDATE; SQLAlchemy kept the already-loaded attributes, so the second approver saw the old version after the first committed.
+- Fix (aakshara/db.py): every ORM SELECT ... FOR UPDATE runs with populate_existing, so a locked read always reflects the database row. Covers all ~120 locked reads at once. Test: test_locked_reads_refresh.py (fails without the fix).

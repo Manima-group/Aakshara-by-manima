@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 309 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 310 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -3965,6 +3965,25 @@ erDiagram
         DATETIME created_at
         UUID created_by
     }
+    student_achievement {
+        UUID student_id FK
+        VARCHAR title
+        VARCHAR category
+        VARCHAR level
+        DATE awarded_on
+        TEXT description
+        UUID evidence_file_id FK
+        BIGINT house_points
+        VARCHAR status
+        UUID verified_by FK
+        DATETIME verified_at
+        VARCHAR decision_note
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    student ||--o{ student_achievement : "student_id"
     student_document {
         UUID student_id FK
         VARCHAR doc_type
@@ -4001,7 +4020,7 @@ erDiagram
     student ||--o{ student_external_id : "student_id"
 ```
 
-Cross-domain references: `campus_transfer_request.decided_by` → `app_user`, `campus_transfer_request.from_campus_id` → `campus`, `campus_transfer_request.to_campus_id` → `campus`, `campus_transfer_request.to_section_id` → `section`, `discipline_incident.closed_by` → `app_user`, `guardian.user_id` → `app_user`, `student.campus_id` → `campus`, `student.user_id` → `app_user`, `student_document.file_id` → `stored_file`
+Cross-domain references: `campus_transfer_request.decided_by` → `app_user`, `campus_transfer_request.from_campus_id` → `campus`, `campus_transfer_request.to_campus_id` → `campus`, `campus_transfer_request.to_section_id` → `section`, `discipline_incident.closed_by` → `app_user`, `guardian.user_id` → `app_user`, `student.campus_id` → `campus`, `student.user_id` → `app_user`, `student_achievement.evidence_file_id` → `stored_file`, `student_achievement.verified_by` → `app_user`, `student_document.file_id` → `stored_file`
 
 ## studios
 

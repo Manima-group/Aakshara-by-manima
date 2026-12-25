@@ -1,6 +1,70 @@
 {
   "components": {
     "schemas": {
+      "AchievementIn": {
+        "properties": {
+          "awarded_on": {
+            "format": "date",
+            "title": "Awarded On",
+            "type": "string"
+          },
+          "category": {
+            "pattern": "^(academic|sports|arts|service|leadership|other)$",
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "evidence_file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence File Id"
+          },
+          "house_points": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "House Points",
+            "type": "integer"
+          },
+          "level": {
+            "pattern": "^(class|school|inter_school|district|state|national|international)$",
+            "title": "Level",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "category",
+          "level",
+          "awarded_on"
+        ],
+        "title": "AchievementIn",
+        "type": "object"
+      },
       "AckIn": {
         "properties": {
           "student_id": {
@@ -1082,6 +1146,21 @@
           "file"
         ],
         "title": "Body_upload_evidence_api_v1_finance_evidence_post",
+        "type": "object"
+      },
+      "Body_upload_evidence_api_v1_portfolio_uploads_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_evidence_api_v1_portfolio_uploads_post",
         "type": "object"
       },
       "Body_upload_file_api_v1_migration_projects__project_id__files_post": {
@@ -13224,6 +13303,32 @@
           "description"
         ],
         "title": "IncidentIn",
+        "type": "object"
+      },
+      "aakshara__modules__students__routes_portfolio__VerifyIn": {
+        "properties": {
+          "decision": {
+            "pattern": "^(verify|reject)$",
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "VerifyIn",
         "type": "object"
       },
       "aakshara__modules__studios__routes__PreviewIn": {
@@ -42231,6 +42336,116 @@
         ]
       }
     },
+    "/api/v1/portfolio/achievements/{achievement_id}/decision": {
+      "post": {
+        "operationId": "decide_api_v1_portfolio_achievements__achievement_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "achievement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Achievement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__students__routes_portfolio__VerifyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide",
+        "tags": [
+          "students-portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio/pending": {
+      "get": {
+        "operationId": "pending_api_v1_portfolio_pending_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Pending",
+        "tags": [
+          "students-portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio/uploads": {
+      "post": {
+        "description": "Certificate or photo for an achievement (PDF/PNG/JPEG). Scanned before it can be attached.",
+        "operationId": "upload_evidence_api_v1_portfolio_uploads_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_evidence_api_v1_portfolio_uploads_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Evidence",
+        "tags": [
+          "students-portfolio"
+        ]
+      }
+    },
     "/api/v1/public/applications": {
       "post": {
         "operationId": "public_apply_api_v1_public_applications_post",
@@ -43990,6 +44205,57 @@
         ]
       }
     },
+    "/api/v1/students/{student_id}/achievements": {
+      "post": {
+        "operationId": "add_achievement_api_v1_students__student_id__achievements_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AchievementIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Achievement",
+        "tags": [
+          "students-portfolio"
+        ]
+      }
+    },
     "/api/v1/students/{student_id}/campus-transfer": {
       "post": {
         "description": "Ask to move a student to a class on another campus in the same year (V4-07.03.05, V4-07.05.04). Nothing moves\nuntil a different person who can act for the destination campus approves.",
@@ -44476,6 +44742,47 @@
         "summary": "Revoke Pickup",
         "tags": [
           "students"
+        ]
+      }
+    },
+    "/api/v1/students/{student_id}/portfolio": {
+      "get": {
+        "operationId": "portfolio_api_v1_students__student_id__portfolio_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio",
+        "tags": [
+          "students-portfolio"
         ]
       }
     },

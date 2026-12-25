@@ -64,8 +64,8 @@ V4-30.14.05,full,test_faculty_limited_to_assigned_sections;test_marks_scope_vers
 V4-30.14.06,full,test_guardian_sees_only_linked_children;test_adult_student_privacy_blocks_guardian_when_none,
 V4-30.15.01,partial,test_sec04_10_14_auth;test_sec09_object_access;test_signed_links_expire_and_cannot_be_tampered,not every role x action combination is enumerated yet
 V4-31.15.01,full,test_gps_blocked_without_transport_and_core_protected,
-V4-31.15.05,partial,test_tenant_admin_can_request_not_grant,
-V4-32.16.03,partial,test_enable_commit_audit_and_capabilities;test_audit_log_is_append_only,
+V4-31.15.05,full,test_campus_policy_narrows_but_never_widens,campus policy can only narrow tenant features
+V4-32.16.03,full,test_changes_leave_complete_immutable_audit_records;test_audit_log_is_append_only,"every change records actor, before/after, reason; audit rows cannot be changed"
 V4-32.16.05,full,test_disable_and_reenable_transport_preserves_history,
 V4-33.16.04,full,school-b owner: Transport is not in the nav and the deep link is denied;test_unauthenticated_requests_denied,
 V4-34.04.01,partial,test_sec09_object_access;test_csrf_enforced_for_cookie_sessions;test_public_form_captcha_idempotency_xss_and_hidden_fields;test_duplicate_and_concurrent_deliveries_post_once;test_invalid_signature_writes_nothing;test_kokila_prompt_injection_is_data_only;test_background_job_context_per_tenant,quota races and mobile deep links not tested
@@ -269,7 +269,7 @@ V4-19.03.01,partial,test_university_affiliation_and_registrations,"university af
 V4-25.02.03,partial,test_lesson_plan_needs_a_different_reviewer;test_qr_check_in_marks_present_without_overwriting_teacher,faculty lesson plans and QR attendance; full faculty journey not scripted end to end
 V4-25.02.04,partial,test_driver_sees_only_own_route_and_records_boarding;test_driver_link_requires_driver_role,driver sees own trips and records boarding; offline queue not tested on a device
 A-03.03.03,partial,test_lesson_plan_needs_a_different_reviewer;test_homework_post_and_family_acknowledgement;test_quiz_builder_attempt_marking_and_titles,"lesson plans, homework and quizzes; study materials covered by LMS tests"
-V4-07.04.02,partial,test_homework_post_and_family_acknowledgement;test_ptm_slots_booking_and_private_notes,"diary/homework acknowledgement, PTM slots and confidential notes; achievements and house points not built"
+V4-07.04.02,partial,test_homework_post_and_family_acknowledgement;test_ptm_slots_booking_and_private_notes;test_achievements_need_a_second_person_and_families_see_verified_only,"diary/homework acknowledgement, PTM slots and confidential notes, achievements with verified evidence, house points and portfolio built and tested; individualized learning plans not built"
 V4-09.03.01,partial,test_marks_import_uses_marks_entry_rules;test_on_screen_evaluation_blind_marking_and_release;test_evaluator_cannot_release_own_batch,"faculty-scoped marks entry, absent codes, blind on-screen evaluation with second-person release; rubric not built"
 V4-15.03.01,partial,test_health_checkup_privacy;test_clinic_records_isolated_to_clinic_role,"health checkups restricted to clinic, families see own child only"
 V4-24.01.02,partial,test_staff_import_validates_everything_then_applies_once;test_marks_import_uses_marks_entry_rules;test_fee_import_is_staged_then_posted_by_someone_else,"CSV staff, marks and fee dues imports; legacy API/database import not built"

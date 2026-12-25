@@ -42,6 +42,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "counselling": ("read", "create", "update"),
         "discipline": ("read", "create", "administer"),  # detail limited further to the principal (D-DISC-01)
         "checkup": ("read",),  # a family's own checkup results (published campaigns only)
+        "portfolio": ("read", "create", "verify"),  # achievements and portfolio (D-PORT-01)
     },
     "admissions": {
         "lead": ("read", "create", "update", "export", "configure"),
@@ -315,6 +316,12 @@ TENANT_ROLES["hod"] += ["students.discipline.create"]
 TENANT_ROLES["faculty"] += ["campus.gate.pass_request"]
 TENANT_ROLES["guardian"] += ["campus.gate.pass_request"]
 TENANT_ROLES["principal"] += ["campus.gate.pass_request", "campus.gate.pass_approve"]
+# Achievements/portfolio (V4-07.04.02, D-PORT-01): teachers record, a different staff member verifies; families
+# and students read verified entries; students may submit their own for verification.
+TENANT_ROLES["faculty"] += ["students.portfolio.read", "students.portfolio.create"]
+TENANT_ROLES["hod"] += ["students.portfolio.read", "students.portfolio.create", "students.portfolio.verify"]
+TENANT_ROLES["guardian"] += ["students.portfolio.read"]
+TENANT_ROLES["student"] += ["students.portfolio.read", "students.portfolio.create"]
 # Canteen counter serves meal tokens and account sales to named students (D-MEAL-01; masked like other operational roles).
 TENANT_ROLES["store_manager"] += ["students.student.read"]
 
