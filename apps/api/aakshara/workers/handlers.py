@@ -32,6 +32,10 @@ def _guardian_invite_mail(db: Session, tenant_id: uuid.UUID, payload: dict) -> N
 
 @handler("entitlements.changed")
 def _entitlements_changed(db: Session, tenant_id: uuid.UUID, payload: dict) -> None:
+    from ..modules.communications.service import CHANNEL_FEATURE
+    from ..modules.entitlements.drain import JOB_FEATURES, drain, feature_on
     from ..modules.entitlements.resolver import invalidate
 
     invalidate(tenant_id)
+    watched = {*JOB_FEATURES.values(), *(f for f in CHANNEL_FEATURE.values() if f)}
+    drain(db, tenant_id, {f for f in watched if not feature_on(db, tenant_id, f)})

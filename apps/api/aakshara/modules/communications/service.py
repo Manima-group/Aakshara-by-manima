@@ -208,6 +208,11 @@ def deliver(db: Session, tenant_id: uuid.UUID, delivery_id: uuid.UUID) -> None:
         return  # already processed (idempotent handler)
     if d.not_before and d.not_before > datetime.now(UTC):
         return  # released later by release_deferred()
+    from ..entitlements.drain import feature_on
+
+    if not feature_on(db, tenant_id, CHANNEL_FEATURE.get(d.channel)):
+        d.status, d.suppressed_reason = "suppressed", "feature_disabled"  # switched off before it went out
+        return
     addr, _ = recipient_address(db, d.recipient_type, d.recipient_id, d.channel)
     tpl = db.scalar(select(MessageTemplate).where(MessageTemplate.key == d.template_key, MessageTemplate.channel == d.channel,
                                                   MessageTemplate.version_no == d.template_version).limit(1))

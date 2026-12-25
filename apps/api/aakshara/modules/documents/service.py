@@ -253,8 +253,12 @@ def create_bulk_job(db: Session, *, doc_type: str, subject_type: str, subject_id
 
 
 def run_bulk_job(db: Session, job_id) -> None:
+    from ..entitlements.drain import cancel_if_disabled
+
     job = db.get(Job, job_id, with_for_update=True)
-    if job is None:
+    if job is None or job.status == "cancelled":
+        return
+    if job.status in ("queued", "running") and cancel_if_disabled(db, job):
         return
     job.status = "running"
     p = job.params or {}

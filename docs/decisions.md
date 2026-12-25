@@ -287,3 +287,9 @@ not built yet: counter sales are cash or billed to the family's account.
 ## D-LOCK-01 — Locked reads refresh the loaded row
 - Fault found by CI at 25e64c1: two approvers acting on one refund at once could both get 200. The route loaded the refund, then re-read it FOR UPDATE; SQLAlchemy kept the already-loaded attributes, so the second approver saw the old version after the first committed.
 - Fix (aakshara/db.py): every ORM SELECT ... FOR UPDATE runs with populate_existing, so a locked read always reflects the database row. Covers all ~120 locked reads at once. Test: test_locked_reads_refresh.py (fails without the fix).
+
+## D-DRAIN-01 — Switching a feature off stops queued work (V4-32.16.04)
+- When Manima switches a feature off, the entitlements.changed worker cancels that feature's queued jobs (bulk documents, migration jobs) and suppresses queued messages on a switched-off channel (reason feature_disabled), with an entitlement.drained audit entry.
+- Every worker re-checks the feature when it starts, so scheduled switch-offs and work queued just before the switch are refused too. A replayed job event never restarts a cancelled job; switching back on does not resurrect it.
+- Never drained: records (rows are kept), payment/refund provider callbacks, delivery receipts and data exports, which are history rather than new actions.
+- Code: aakshara/modules/entitlements/drain.py. Test: test_disable_drains_work.py.

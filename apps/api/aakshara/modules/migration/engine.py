@@ -449,6 +449,10 @@ def run_job(tenant_id, job_id) -> None:
         job = db.get(Job, job_id, with_for_update=True)
         if job is None or job.status not in ("queued",):
             return
+        from ..entitlements.drain import cancel_if_disabled
+
+        if cancel_if_disabled(db, job):
+            return
         job.status = "running"
         kind, params = job.kind, dict(job.params or {})
     try:
