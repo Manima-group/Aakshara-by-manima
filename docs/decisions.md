@@ -293,3 +293,9 @@ not built yet: counter sales are cash or billed to the family's account.
 - Every worker re-checks the feature when it starts, so scheduled switch-offs and work queued just before the switch are refused too. A replayed job event never restarts a cancelled job; switching back on does not resurrect it.
 - Never drained: records (rows are kept), payment/refund provider callbacks, delivery receipts and data exports, which are history rather than new actions.
 - Code: aakshara/modules/entitlements/drain.py. Test: test_disable_drains_work.py.
+
+## D-REPSCHED-01 — Scheduled report exports run on their own (V4-22.01.06, V4-22.04.02)
+- Before: schedules only ran when someone pressed "Send now", and nothing checked the "Scheduled exports" (export.scheduled) feature.
+- Now a scheduler task (hourly, aakshara.report_schedules) runs due daily/weekly/monthly schedules as their author. Each run re-checks every recipient's permissions and the dataset's feature; a recipient who lost export rights gets a "denied" entry, not a file. If the author can no longer author reports, the schedule is paused and audited.
+- Creating, sending or auto-running a schedule needs export.scheduled. Demo school-a has it in its plan; school-b and college-c do not, and the Reports screen says so.
+- Links stay personal, expire after 2 days, can be revoked, and every download is audited.

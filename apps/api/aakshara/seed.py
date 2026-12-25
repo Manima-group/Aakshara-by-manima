@@ -41,7 +41,7 @@ SCHOOL_A = CORE + ["student.master", "academics.structure", "guardian.access", "
                    "documents.whitelabel", "documents.whatsapp", "connect.whatsapp", "connect.email",
                    "campus.transport", "lms.core", "lms.content", "lms.assignments", "lms.quiz", "lms.grade_sync",
                    "studio.forms", "studio.fields", "studio.workflow", "studio.automation", "studio.reports",
-                   "studio.dashboard", "studio.website", "migration.core", "migration.delta", "connect.helpdesk",
+                   "studio.dashboard", "studio.website", "export.scheduled", "migration.core", "migration.delta", "connect.helpdesk",
                    "academics.lesson_plan", "campus.postal", "connect.kb", "campus.labs", "connect.birthdays", "campus.cctv",
                    "student.discipline"]
 SCHOOL_B = CORE + ["student.master", "academics.structure", "guardian.access", "academics.attendance",

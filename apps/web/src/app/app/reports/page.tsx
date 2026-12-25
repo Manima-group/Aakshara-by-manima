@@ -223,7 +223,8 @@ function Saved({ onOpen }: { onOpen: (d: DefDetail) => void }) {
 
 function SavedDetail({ id, canRun, onOpen, onChange }: { id: string; canRun: boolean; onOpen: (d: DefDetail) => void; onChange: () => void }) {
   const { caps } = useSession();
-  const author = !!caps?.permissions.includes("studio.report.author");
+  const scheduling = caps?.features["export.scheduled"]?.state === "enabled";
+  const author = !!caps?.permissions.includes("studio.report.author") && scheduling;
   const d = useApi<DefDetail>(`/reports/definitions/${id}`);
   const people = useApi<Person[]>(author ? "/reports/recipients" : null);
   const [freq, setFreq] = useState("weekly");
@@ -252,6 +253,7 @@ function SavedDetail({ id, canRun, onOpen, onChange }: { id: string; canRun: boo
       {err ? <ApiErrorView error={err} /> : null}
       <p className="meta">Versions: {r.versions.map((v) => `${v.version_no}${v.author ? ` by ${v.author}` : ""}`).join(" · ")}</p>
       <h3 style={{ fontSize: 15, margin: 0 }}>Schedules</h3>
+      {!scheduling && <p className="meta">Scheduled exports are not part of your institution&apos;s plan.</p>}
       {!r.schedules.length ? <p className="meta">Not scheduled.</p> : (
         <ul className="item-list">{r.schedules.map((s) => (
           <li key={s.id}><span style={{ flex: 1 }}><strong>{s.frequency[0].toUpperCase() + s.frequency.slice(1)}</strong> to {s.recipients.join(", ")}<div className="meta">{s.last_run_at ? `Last sent ${formatDateTime(s.last_run_at)}` : "Not sent yet"}</div></span>

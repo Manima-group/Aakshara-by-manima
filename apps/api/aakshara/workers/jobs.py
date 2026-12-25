@@ -171,3 +171,16 @@ if __name__ == "__main__":  # pragma: no cover - ops entry point
     if name not in JOBS:
         sys.exit(f"usage: python -m aakshara.workers.jobs [{'|'.join(JOBS)}]")
     print(JOBS[name]())
+
+
+def report_schedules() -> dict:
+    """Run due scheduled report exports for every active institution (each re-checks features and permissions)."""
+    from ..modules.studios.routes import run_due_schedules
+
+    out = {}
+    for tid in _active_tenants():
+        with scoped_session(tenant_id=tid) as db:
+            n = run_due_schedules(db, tid)
+            if n:
+                out[str(tid)] = n
+    return out

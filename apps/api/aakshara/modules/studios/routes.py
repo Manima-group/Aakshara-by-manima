@@ -595,6 +595,7 @@ class ScheduleIn(BaseModel):
 
 @router.post("/reports/definitions/{report_id}/schedules", status_code=201)
 def schedule_report(report_id: uuid.UUID, body: ScheduleIn, ctx: Ctx = access("studio.reports", "studio.report.author")):
+    ctx.require_feature(SCHEDULE_FEATURE)
     if ctx.db.get(ReportDefinition, report_id) is None:
         raise NotFound("Report not found")
     s = ReportSchedule(tenant_id=ctx.tenant_id, report_id=report_id, frequency=body.frequency,
@@ -603,6 +604,10 @@ def schedule_report(report_id: uuid.UUID, body: ScheduleIn, ctx: Ctx = access("s
     ctx.db.flush()
     ctx.audit("report.scheduled", "report_schedule", s.id, after=body.model_dump(mode="json"))
     return {"id": str(s.id)}
+
+
+SCHEDULE_FEATURE = "export.scheduled"
+FREQUENCY_DAYS = {"daily": 1, "weekly": 7, "monthly": 30}
 
 
 def _ctx_as(ctx: Ctx, user_id: uuid.UUID) -> Ctx | None:
@@ -617,9 +622,16 @@ def _ctx_as(ctx: Ctx, user_id: uuid.UUID) -> Ctx | None:
 
 @router.post("/reports/schedules/{schedule_id}/run")
 def run_schedule(schedule_id: uuid.UUID, ctx: Ctx = access("studio.reports", "studio.report.author")):
+    ctx.require_feature(SCHEDULE_FEATURE)
     s = ctx.db.get(ReportSchedule, schedule_id)
     if s is None or not s.active:
         raise NotFound("Schedule not found")
+    return {"exports": execute_schedule(ctx, s)}
+
+
+def execute_schedule(ctx: Ctx, s: ReportSchedule) -> list[dict]:
+    """One run of a schedule. Each recipient's permissions and the dataset's feature are re-checked now, so a
+    permission removed or a feature switched off since scheduling gives that recipient a 'denied' export."""
     r = ctx.db.get(ReportDefinition, s.report_id)
     spec = ctx.db.scalar(select(ReportVersion.spec).where(ReportVersion.report_id == r.id, ReportVersion.version_no == r.current_version))
     out = []
@@ -644,7 +656,36 @@ def run_schedule(schedule_id: uuid.UUID, ctx: Ctx = access("studio.reports", "st
         out.append({"export_id": str(e.id), "recipient": uid, "status": status, "rows": rows})
     s.last_run_at = datetime.now(UTC)
     ctx.audit("report.schedule_run", "report_schedule", s.id, after={"results": out})
-    return {"exports": out}
+    return out
+
+
+def run_due_schedules(db, tenant_id: uuid.UUID, *, now: datetime | None = None) -> int:
+    """Scheduler entry point (V4-22.01.06): run schedules whose period has passed, as their author. If the author
+    can no longer author reports, the schedule is paused and audited instead of running with stale rights."""
+    from ...core.access import Principal
+    from ...core.audit import record
+
+    now = now or datetime.now(UTC)
+    eff = resolve(db, tenant_id, use_cache=False)
+    if not all(eff.get(k) and eff[k].enabled for k in ("studio.reports", SCHEDULE_FEATURE)):
+        return 0
+    n = 0
+    for s in db.scalars(select(ReportSchedule).where(ReportSchedule.active.is_(True)).with_for_update(skip_locked=True)):
+        if s.last_run_at and s.last_run_at.replace(tzinfo=s.last_run_at.tzinfo or UTC) > now - timedelta(days=FREQUENCY_DAYS[s.frequency]):
+            continue
+        m = db.scalar(select(Membership).where(Membership.user_id == s.created_by, Membership.status == "active")) if s.created_by else None
+        perms = permissions_for(list(m.roles or [])) if m else frozenset()
+        if "studio.report.author" not in perms:
+            s.active = False
+            record(db, action="report.schedule_paused", target_type="report_schedule", target_id=s.id, actor_label="scheduler",
+                   reason="Author can no longer author reports", tenant_id=tenant_id)
+            continue
+        p = Principal(user_id=s.created_by, email="scheduler", name="Report scheduler", session_id=uuid.uuid4(), is_platform=False,
+                      platform_roles=[], mfa_verified=True, mfa_enabled=True, tenant_id=tenant_id, membership_id=m.id,
+                      roles=list(m.roles or []), campus_ids=[uuid.UUID(str(c)) for c in (m.campus_ids or [])], permissions=perms)
+        execute_schedule(Ctx(principal=p, db=db, request_id=f"schedule-{s.id}", ip=None, request=None), s)
+        n += 1
+    return n
 
 
 @router.get("/reports/exports/{export_id}/link")
