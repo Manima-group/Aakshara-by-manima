@@ -299,3 +299,7 @@ not built yet: counter sales are cash or billed to the family's account.
 - Now a scheduler task (hourly, aakshara.report_schedules) runs due daily/weekly/monthly schedules as their author. Each run re-checks every recipient's permissions and the dataset's feature; a recipient who lost export rights gets a "denied" entry, not a file. If the author can no longer author reports, the schedule is paused and audited.
 - Creating, sending or auto-running a schedule needs export.scheduled. Demo school-a has it in its plan; school-b and college-c do not, and the Reports screen says so.
 - Links stay personal, expire after 2 days, can be revoked, and every download is audited.
+
+## D-DOC-04 — Receipts carry the academic year
+- Fault: every real receipt stored academic_year as blank, although the built-in layout prints it. Now taken from the learner's enrolment in the running year (draft next-year copies are ignored); corrected receipts take it the same way.
+- Which fields print is still decided by the institution's published layout.

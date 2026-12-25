@@ -276,6 +276,7 @@ def correct_receipt(receipt_id: str, body: ReasonIn, ctx: Ctx = access("document
             "document": {**r.snapshot["document"], "title": "Fee Receipt (Correction)"},
             "verification": {"url": r.snapshot["verification"]["url"].rsplit("/", 1)[0] + "/" + token},
             "corrects": r.number}
+    snap["academic_year"] = snap["student"].pop("year", "") or r.snapshot.get("academic_year", "")
     snap["document"]["number"] = next_number(ctx.db, "RCT", receipt_prefix(t, today), period=str(today.year))
     new = Receipt(tenant_id=r.tenant_id, number=snap["document"]["number"], campus_id=r.campus_id, payment_id=r.payment_id,
                   student_id=r.student_id, amount_minor=r.amount_minor, currency=r.currency, snapshot=snap,

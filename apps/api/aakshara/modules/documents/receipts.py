@@ -35,15 +35,18 @@ def receipt_prefix(t: Tenant, d: date) -> str:
 
 
 def _student_ctx(db: Session, student_id):
-    from ..academics.models import Enrollment, Section
+    from ..academics.models import AcademicYear, Enrollment, Section
     from ..students.models import Student
 
     if not student_id:
-        return {"name": "", "admission_no": "", "class": ""}
+        return {"name": "", "admission_no": "", "class": "", "year": ""}
     s = db.get(Student, student_id)
-    sec = db.execute(select(Section).join(Enrollment, Enrollment.section_id == Section.id).where(
-        Enrollment.student_id == student_id, Enrollment.status == "active")).scalars().first()
-    return {"name": s.full_name, "admission_no": s.admission_no, "class": sec.name if sec else ""}
+    # the enrolment in the running year first (draft next-year copies exist after rollover preparation)
+    row = db.execute(select(Section.name, AcademicYear.code).join(Enrollment, Enrollment.section_id == Section.id)
+                     .join(AcademicYear, AcademicYear.id == Enrollment.academic_year_id)
+                     .where(Enrollment.student_id == student_id, Enrollment.status == "active")
+                     .order_by((AcademicYear.status == "active").desc(), AcademicYear.start_date.desc())).first()
+    return {"name": s.full_name, "admission_no": s.admission_no, "class": row[0] if row else "", "year": row[1] if row else ""}
 
 
 def issue_receipt(db: Session, payment, allocations) -> Receipt:
@@ -64,8 +67,8 @@ def issue_receipt(db: Session, payment, allocations) -> Receipt:
         "institution": {"name": (t.branding or {}).get("institution_name", t.name), "campus": campus.name if campus else "",
                         "address": campus.address if campus and campus.address else ""},
         "document": {"number": number, "date": today.isoformat(), "title": "Fee Receipt"},
-        "student": _student_ctx(db, payment.student_id),
-        "academic_year": "",
+        "student": (stu := _student_ctx(db, payment.student_id)),
+        "academic_year": stu.pop("year", ""),  # was always blank on real receipts (D-DOC-04)
         "lines": [{"description": ln.description, "fee_head": ln.fee_head, "amount_minor": amt} for ln, amt in allocations]
         + ([{"description": "Advance / excess credit", "fee_head": "ADVANCE", "amount_minor": payment.unallocated_minor}]
            if payment.unallocated_minor else []),

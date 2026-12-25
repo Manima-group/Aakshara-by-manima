@@ -410,3 +410,9 @@ V4-22.01.03,full,test_report_catalog_scope_injection_and_export_rules,"catalogue
 V4-22.01.06,full,test_scheduler_rechecks_permissions_and_features_every_run,scheduler runs due schedules; recipient permissions and features re-checked per run; personal expiring/revocable links; download audit
 V4-22.04.02,full,test_scheduler_rechecks_permissions_and_features_every_run,recipient losing export permission gets denied; author losing rights pauses schedule; switch-off stops runs
 V4-22.04.05,full,test_each_studio_has_its_own_key_and_audit_history,"each Studio has its own key, switch-off is independent, Studio changes audited with actor"
+V4-13.01.01,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,"institution name, receipt number and PDF download"
+V4-13.01.02,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,learner name and class on the receipt
+V4-13.01.03,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,A4 print as original; thermal layouts refused unless documents.thermal is on
+V4-13.01.04,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,transport fee line with amount
+V4-13.01.06,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,exam/library line with amount
+V4-13.01.07,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,emailed copy only to a verified guardian on record (202 + job id)
