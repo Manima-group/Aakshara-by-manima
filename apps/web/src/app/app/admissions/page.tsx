@@ -158,8 +158,8 @@ function Seats() {
   if (!pools.data?.length) return <EmptyState title="No seat pools">Seat pools set how many places each class has per category.</EmptyState>;
   return (
     <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Seat pools</caption>
-      <thead><tr><th scope="col">Seat</th><th scope="col">Capacity</th><th scope="col">Held</th><th scope="col">Filled</th><th scope="col">Free</th><th scope="col">Application fee</th></tr></thead>
-      <tbody>{pools.data.map((p) => <tr key={p.id}><td>{label(p.id)}</td><td>{p.capacity}</td><td>{p.reserved}</td><td>{p.filled}</td><td><strong>{p.available}</strong></td><td>{formatMinor(p.application_fee_minor)}</td></tr>)}</tbody>
+      <thead><tr><th scope="col">Seat</th><th scope="col">Capacity</th><th scope="col">Held</th><th scope="col">Filled</th><th scope="col">Free</th><th scope="col">Application fee</th><th scope="col">Seat deposit</th></tr></thead>
+      <tbody>{pools.data.map((p) => <tr key={p.id}><td>{label(p.id)}</td><td>{p.capacity}</td><td>{p.reserved}</td><td>{p.filled}</td><td><strong>{p.available}</strong></td><td>{formatMinor(p.application_fee_minor)}</td><td>{formatMinor(p.deposit_minor)}</td></tr>)}</tbody>
     </table></div>
   );
 }

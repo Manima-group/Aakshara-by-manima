@@ -712,6 +712,8 @@ class RefundIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
     source: str = Field(default="line", pattern=r"^(line|advance)$")
     invoice_line_id: uuid.UUID | None = None
+    # Required when refunding a security/caution deposit (no-dues clearance, damage note); optional otherwise.
+    evidence_file_id: uuid.UUID | None = None
 
 
 @router.get("/refunds")
@@ -746,8 +748,19 @@ def request_refund(body: RefundIn, ctx: Ctx = access("finance.refund", "finance.
         _scoped_student(ctx, pay.student_id)
     r = ops.request_refund(ctx.db, payment_id=pay.id, amount_minor=body.amount_minor, reason=clean_plain(body.reason),
                            source=body.source, invoice_line_id=body.invoice_line_id, actor=ctx.user_id)
-    ctx.audit("finance.refund_requested", "refund", r.id, after={"amount_minor": r.amount_minor})
-    return ops.refund_out(r)
+    deposit = False
+    if r.invoice_line_id:
+        ln = ctx.db.get(InvoiceLine, r.invoice_line_id)
+        deposit = S.head_account(ctx.db, ln.fee_head) == "2300"
+    if deposit and body.evidence_file_id is None:
+        raise Unprocessable("A deposit refund needs evidence such as the no-dues clearance", code="evidence_required")
+    if body.evidence_file_id is not None:
+        from .routes_exceptions import _evidence
+
+        _evidence(ctx, body.evidence_file_id, "refund", r.id)
+    ctx.audit("finance.refund_requested", "refund", r.id, after={"amount_minor": r.amount_minor, "deposit": deposit,
+                                                                 "evidence": body.evidence_file_id is not None})
+    return {**ops.refund_out(r), "deposit": deposit}
 
 
 class RefundApproveIn(BaseModel):

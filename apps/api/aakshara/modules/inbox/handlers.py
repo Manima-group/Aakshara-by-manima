@@ -64,9 +64,15 @@ def on_refund_requested(db, tenant_id, payload):
 
 @handler("admissions.refund_requested")
 def on_admission_refund_requested(db, tenant_id, payload):
+    paid, unpaid = int(payload.get("amount_minor") or 0), int(payload.get("unpaid_minor") or 0)
+    title = (f"Cancelled application {payload.get('application_no', '')}: refund admission fees paid"
+             if paid else f"Cancelled application {payload.get('application_no', '')}: cancel unpaid admission fees"
+             if unpaid else "Cancelled application: nothing was charged")
     service.open_item(db, tenant_id, topic="admissions.refund_requested", key=payload["application_id"],
-                      kind="refund_review", role="accountant", title="Cancelled application: check admission fee refund",
-                      payload=payload, detail=payload.get("reason"))
+                      kind="refund_review", role="accountant", title=title.replace("  ", " "), payload=payload,
+                      amount_minor=paid or None, currency=payload.get("currency", "INR"),
+                      detail=f"{payload.get('reason') or ''} Invoices: "
+                             + (", ".join(i["number"] for i in payload.get("invoices", [])) or "none"))
 
 
 @handler("exams.revaluation_fee_due")

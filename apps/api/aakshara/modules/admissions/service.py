@@ -143,4 +143,26 @@ def convert(db: Session, app: Application, *, section_id: uuid.UUID, admission_n
     app.student_id = st.id
     db.add(StudentEvent(tenant_id=app.tenant_id, student_id=st.id, kind="admitted",
                         detail={"application_id": str(app.id), "application_no": app.application_no}))
+    # Fees raised before admission (application fee, deposit) now belong to the student's account.
+    from ..finance.models import Invoice, InvoiceLine
+
+    inv_ids = list(db.scalars(select(Invoice.id).where(Invoice.applicant_ref == app.application_no,
+                                                       Invoice.student_id.is_(None))))
+    if inv_ids:
+        db.execute(update(Invoice).where(Invoice.id.in_(inv_ids)).values(student_id=st.id, campus_id=st.campus_id))
+        db.execute(update(InvoiceLine).where(InvoiceLine.invoice_id.in_(inv_ids)).values(student_id=st.id))
     return st, True
+
+
+def admission_fees(db: Session, app: Application) -> list[dict]:
+    """Admission-stage invoices for this application, with what was paid and what is still unpaid."""
+    from ..finance.models import Invoice, InvoiceLine
+
+    out = []
+    for inv in db.scalars(select(Invoice).where(Invoice.applicant_ref == app.application_no, Invoice.status != "cancelled")
+                          .order_by(Invoice.number)):
+        lines = list(db.scalars(select(InvoiceLine).where(InvoiceLine.invoice_id == inv.id)))
+        out.append({"invoice_id": str(inv.id), "number": inv.number,
+                    "paid_minor": sum(ln.paid_minor - ln.refunded_minor for ln in lines),
+                    "unpaid_minor": sum(ln.collectible_minor for ln in lines if ln.status != "cancelled")})
+    return out

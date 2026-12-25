@@ -1,4 +1,4 @@
-export type Pool = { id: string; academic_year_id: string; campus_id: string; grade_id: string | null; program_id: string | null; category: string; capacity: number; reserved: number; filled: number; available: number; application_fee_minor: number };
+export type Pool = { id: string; academic_year_id: string; campus_id: string; grade_id: string | null; program_id: string | null; category: string; capacity: number; reserved: number; filled: number; available: number; application_fee_minor: number; deposit_minor: number };
 export type AppRow = { id: string; application_no: string; status: string; student_name: string; guardian_name: string | null; contact_email: string; seat_pool_id: string; submitted_at: string | null; version: number; student_id: string | null };
 export type Lead = { id: string; student_name: string; contact_name: string; source: string; stage: string; created_at: string };
 export type Structure = { edition: string; grades: { id: string; name: string }[]; programs: { id: string; code: string; name: string }[] };

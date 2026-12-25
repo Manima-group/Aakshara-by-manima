@@ -91,11 +91,29 @@ function DetailView({ id }: { id: string }) {
   );
 }
 
+function ReturnDocs({ a, held, can, busy, run }: { a: Detail; held: Detail["documents"]; can: (p: string) => boolean; busy: boolean; run: (p: string, b?: unknown) => Promise<void> }) {
+  const [note, setNote] = useState("");
+  return (
+    <Panel title="return original documents">
+      <p>This application is {humanize(a.status)}. Record each original document as you hand it back to the family.</p>
+      <Field id="rd_note" label="How it was returned" required hint="For example: handed to the mother, receipt signed">{(p) => <input {...p} className="input" value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+      <ul className="item-list">{held.map((d) => (
+        <li key={d.id}>{humanize(d.doc_type)} <button type="button" className="btn btn-ghost btn-sm" disabled={busy || note.trim().length < 3 || !can("admissions.application.update")}
+          onClick={() => run(`/admissions/documents/${d.id}/return`, { note })}>Mark returned</button></li>))}
+      </ul>
+    </Panel>
+  );
+}
+
 function NextStep({ a, offer, can, busy, run }: { a: Detail; offer?: Detail["offers"][number]; can: (p: string) => boolean; busy: boolean; run: (p: string, b?: unknown) => Promise<void> }) {
   const [decision, setDecision] = useState("shortlisted");
   const [note, setNote] = useState("");
   if (a.status === "enrolled") return <EnrolledNext a={a} />;
-  if (["cancelled", "rejected", "declined"].includes(a.status)) return <Panel title="none"><p>This application is {humanize(a.status)}. No further steps.</p></Panel>;
+  if (["cancelled", "rejected", "declined"].includes(a.status)) {
+    const held = a.documents.filter((d) => d.review_status !== "returned");
+    if (!held.length) return <Panel title="none"><p>This application is {humanize(a.status)}. No further steps.</p></Panel>;
+    return <ReturnDocs a={a} held={held} can={can} busy={busy} run={run} />;
+  }
   if (a.status === "accepted") return <Enrol a={a} canFees={can("finance.invoice.create") && can("finance.fee.read")} />;
   if (offer?.status === "issued")
     return (

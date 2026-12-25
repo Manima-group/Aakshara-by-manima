@@ -21,7 +21,7 @@ from reportlab.pdfgen import canvas
 
 from ...core.errors import Unprocessable
 
-RENDERER_VERSION = "rl-1"
+RENDERER_VERSION = "rl-2"  # rl-2: wrapped text, no truncation, whole QR/signature blocks
 PAGE_SIZES = {"A4": A4, "A5": A5, "80mm": (80 * mm, 200 * mm), "58mm": (58 * mm, 200 * mm)}
 BLOCK_TYPES = {"heading", "text", "field", "fields", "table", "qr", "signature", "line", "spacer", "total", "words"}
 ALLOWED_KEYS = {"type", "text", "path", "label", "paths", "rows_path", "columns", "size", "align", "height", "caption"}
@@ -109,7 +109,34 @@ def _hex(c: str):
     return HexColor(c)
 
 
-def render(schema: dict, snapshot: dict, *, watermark: str | None = None) -> bytes:
+def wrap(text: str, font: str, size: float, width: float) -> list[str]:
+    """Split text into lines that fit `width` points (by measured glyph width). Nothing is cut off: a word longer
+    than the line is broken across lines."""
+    out: list[str] = []
+    for para in (text or "").split("\n"):
+        cur = ""
+        for word in para.split(" "):
+            cand = f"{cur} {word}" if cur else word
+            if pdfmetrics.stringWidth(cand, font, size) <= width:
+                cur = cand
+                continue
+            if cur:
+                out.append(cur)
+            cur = ""
+            while pdfmetrics.stringWidth(word, font, size) > width:  # a single over-long word
+                n = len(word)
+                while n > 1 and pdfmetrics.stringWidth(word[:n], font, size) > width:
+                    n -= 1
+                out.append(word[:n])
+                word = word[n:]
+            cur = word
+        out.append(cur)
+    return out or [""]
+
+
+def render(schema: dict, snapshot: dict, *, watermark: str | None = None, trace: list | None = None) -> bytes:
+    """`trace`, when given, receives (page, x, y, text, font_size, max_width) for every string drawn (tests use it to
+    prove nothing overflows the page or is lost at a page break)."""
     validate_schema(schema)
     size = PAGE_SIZES[schema.get("page", "A4")]
     narrow = size[0] < 100 * mm
@@ -122,15 +149,35 @@ def render(schema: dict, snapshot: dict, *, watermark: str | None = None) -> byt
     margin = 6 * mm if narrow else 18 * mm
     width = size[0] - 2 * margin
     y = size[1] - margin
+    page = 1
+    fs = 10.0
+
+    def setfont(n):
+        nonlocal fs
+        fs = n
+        c.setFont(font, n)
+
+    def put(x, yy, txt, room, right=False):
+        if trace is not None:
+            trace.append((page, x, yy, txt, fs, room))
+        (c.drawRightString if right else c.drawString)(x, yy, txt)
 
     def newline(h):
-        nonlocal y
+        nonlocal y, page
         y -= h
         if y < margin + 20:
             c.showPage()
+            page += 1
+            c.setFont(font, fs)
             y = size[1] - margin
             if watermark:
                 _wm()
+
+    def lines(txt, step, room=None):
+        """Draw wrapped text from the current position; each wrapped line advances by `step`."""
+        for ln in wrap(txt, font, fs, room or width):
+            put(margin, y - fs, ln, room or width)
+            newline(step)
 
     def _wm():
         c.saveState()
@@ -148,64 +195,73 @@ def render(schema: dict, snapshot: dict, *, watermark: str | None = None) -> byt
         t = b["type"]
         if t == "heading":
             c.setFillColor(primary)
-            c.setFont(font, base + 6)
-            txt = b.get("text") or _get(snapshot, b.get("path", ""))
-            c.drawString(margin, y - base - 4, txt[:80])
+            setfont(base + 6)
+            lines(b.get("text") or _get(snapshot, b.get("path", "")), base + 10)
             c.setFillGray(0)
-            newline(base + 12)
+            newline(2)
         elif t in ("text", "caption"):
-            c.setFont(font, base)
-            c.drawString(margin, y - base, (b.get("text") or "")[:120])
-            newline(base + 6)
+            setfont(base)
+            lines(b.get("text") or "", base + 5)
+            newline(1)
         elif t == "field":
-            c.setFont(font, base)
-            c.drawString(margin, y - base, f"{b.get('label', '')}: {_get(snapshot, b['path'])}"[:120])
-            newline(base + 5)
+            setfont(base)
+            lines(f"{b.get('label', '')}: {_get(snapshot, b['path'])}", base + 5)
         elif t == "fields":
-            c.setFont(font, base)
+            setfont(base)
             for p in b["paths"]:
                 label = p.split(".")[-1].replace("_", " ").title()
-                c.drawString(margin, y - base, f"{label}: {_get(snapshot, p)}"[:120])
-                newline(base + 4)
+                lines(f"{label}: {_get(snapshot, p)}", base + 4)
         elif t == "table":
-            c.setFont(font, base)
+            setfont(base)
             rows = snapshot.get("lines") or []
+            cur = snapshot.get("currency", "INR")
+            amount_w = max([pdfmetrics.stringWidth(money(r.get("amount_minor"), cur), font, base) for r in rows] or [0])
+            desc_w = width - amount_w - 6 * mm
             c.setStrokeColor(primary)
             c.line(margin, y - 2, margin + width, y - 2)
             newline(4)
             for r in rows:
-                desc = str(r.get("description", ""))[:40 if not narrow else 22]
-                c.drawString(margin, y - base, desc)
-                c.drawRightString(margin + width, y - base, money(r.get("amount_minor"), snapshot.get("currency", "INR")))
-                newline(base + 5)
+                parts = wrap(str(r.get("description", "")), font, base, desc_w)
+                put(margin + width, y - base, money(r.get("amount_minor"), cur), amount_w, right=True)
+                for ln in parts:
+                    put(margin, y - base, ln, desc_w)
+                    newline(base + 5)
             c.line(margin, y - 2, margin + width, y - 2)
             newline(4)
         elif t == "total":
-            c.setFont(font, base + 2)
-            c.drawString(margin, y - base - 2, b.get("label", "Total received"))
-            c.drawRightString(margin + width, y - base - 2, money(snapshot.get("payment", {}).get("amount_minor")
-                                                                  or snapshot.get("total_minor"), snapshot.get("currency", "INR")))
-            newline(base + 10)
+            setfont(base + 2)
+            amt = money(snapshot.get("payment", {}).get("amount_minor") or snapshot.get("total_minor"),
+                        snapshot.get("currency", "INR"))
+            aw = pdfmetrics.stringWidth(amt, font, base + 2)
+            put(margin + width, y - base - 2, amt, aw, right=True)
+            for ln in wrap(b.get("label", "Total received"), font, base + 2, width - aw - 6 * mm):
+                put(margin, y - base - 2, ln, width - aw - 6 * mm)
+                newline(base + 6)
+            newline(4)
         elif t == "words":
-            c.setFont(font, base - 1)
-            c.drawString(margin, y - base, _get(snapshot, "payment.amount_words")[:110])
-            newline(base + 6)
+            setfont(base - 1)
+            lines(_get(snapshot, "payment.amount_words"), base + 4)
+            newline(2)
         elif t == "qr":
             url = _get(snapshot, "verification.url")
             if url:
+                s = 22 * mm if narrow else 28 * mm
+                if y - s < margin + 20:
+                    newline(y)  # keep the code whole on the next page
                 img = qrcode.make(url)
                 bio = io.BytesIO()
                 img.save(bio, format="PNG")
                 bio.seek(0)
-                s = 22 * mm if narrow else 28 * mm
                 c.drawImage(ImageReader(bio), margin + width - s, y - s, s, s)
-                c.setFont(font, base - 2)
-                c.drawString(margin, y - base, b.get("caption", "Scan to verify authenticity"))
+                setfont(base - 2)
+                put(margin, y - base, b.get("caption", "Scan to verify authenticity"), width - s - 4 * mm)
                 newline(s + 4)
         elif t == "signature":
-            c.setFont(font, base)
+            if y - 34 < margin + 20:
+                newline(y)  # never split a signature line from its label
+            setfont(base)
             c.line(margin + width - 60 * mm if not narrow else margin, y - 18, margin + width, y - 18)
-            c.drawRightString(margin + width, y - 28, b.get("label", "Authorised signatory"))
+            put(margin + width, y - 28, b.get("label", "Authorised signatory"), 60 * mm, right=True)
             newline(34)
         elif t == "line":
             c.setStrokeColor(primary)

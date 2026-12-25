@@ -1631,6 +1631,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admissions/documents/{doc_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return Document
+         * @description Record that an original document was handed back to a family whose application did not go ahead.
+         */
+        post: operations["return_document_api_v1_admissions_documents__doc_id__return_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admissions/funnel": {
         parameters: {
             query?: never;
@@ -13945,6 +13965,11 @@ export interface components {
              * @default general
              */
             category: string;
+            /**
+             * Deposit Minor
+             * @default 0
+             */
+            deposit_minor: number;
             /** Grade Id */
             grade_id?: string | null;
             /** Program Id */
@@ -14293,6 +14318,8 @@ export interface components {
         RefundIn: {
             /** Amount Minor */
             amount_minor: number;
+            /** Evidence File Id */
+            evidence_file_id?: string | null;
             /** Invoice Line Id */
             invoice_line_id?: string | null;
             /**
@@ -14514,6 +14541,11 @@ export interface components {
             vision_right?: string | null;
             /** Weight G */
             weight_g?: number | null;
+        };
+        /** ReturnDocIn */
+        ReturnDocIn: {
+            /** Note */
+            note: string;
         };
         /** ReturnIn */
         ReturnIn: {
@@ -20137,6 +20169,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OcrValidateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_document_api_v1_admissions_documents__doc_id__return_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnDocIn"];
             };
         };
         responses: {

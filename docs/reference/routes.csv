@@ -108,6 +108,7 @@ POST,/api/v1/admissions/applications/{app_id}/reserve,tenant,admissions.seats,ad
 POST,/api/v1/admissions/applications/{app_id}/review,tenant,admissions.crm,admissions.application.review,
 POST,/api/v1/admissions/assessments/{slot_id}/score,tenant,admissions.entrance,admissions.application.review,
 POST,/api/v1/admissions/documents/{doc_id}/ocr-validate,tenant,admissions.crm,admissions.application.review,
+POST,/api/v1/admissions/documents/{doc_id}/return,tenant,admissions.crm,admissions.application.update,
 GET,/api/v1/admissions/funnel,tenant,admissions.crm,admissions.lead.read,
 GET,/api/v1/admissions/leads,tenant,admissions.crm,admissions.lead.read,
 POST,/api/v1/admissions/leads,tenant,admissions.crm,admissions.lead.create,

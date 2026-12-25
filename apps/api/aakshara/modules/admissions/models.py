@@ -58,6 +58,8 @@ class SeatPool(TenantModel):
     reserved: Mapped[int] = mapped_column(default=0)
     filled: Mapped[int] = mapped_column(default=0)
     application_fee_minor: Mapped[int] = mapped_column(default=0)
+    # Seat deposit charged when the family accepts an offer (0 = none); refunded through finance if they withdraw.
+    deposit_minor: Mapped[int] = mapped_column(default=0, server_default="0")
     currency: Mapped[str] = mapped_column(String(3), default="INR")
     rules_version: Mapped[int] = mapped_column(default=1)
     __table_args__ = (CheckConstraint("reserved + filled <= capacity", name="no_oversell"),

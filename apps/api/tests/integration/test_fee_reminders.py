@@ -50,8 +50,10 @@ def test_reminders_by_stage_only_to_guardians_and_paused_for_disputes_and_hardsh
     assert _q(owner_db, "SELECT count(*) FROM outbox_event WHERE dedupe_key LIKE 'fee-reminder:%'").scalar() == before
     # delivered in-app to the child's guardians only, with neutral wording and no other family's data
     _dispatch(tid)
+    # (other families' reminders may be due today too: look only at the reminders for this invoice's lines)
+    keys = [f"fee-reminder:{x}:%" for x in (soon, due, late, disp)]
     rows = _q(owner_db, "SELECT d.recipient_type, d.recipient_id FROM message_delivery d WHERE d.event='fee_due' "
-                        "AND d.tenant_id=:t AND d.created_at > now() - interval '5 minutes'", t=tid).all()
+              "AND d.tenant_id=:t AND d.dedupe_key LIKE ANY(:k)", t=tid, k=keys).all()
     linked = {str(x[0]) for x in _q(owner_db, "SELECT guardian_id FROM guardian_student WHERE student_id=:s", s=child).all()}
     assert rows and all(r.recipient_type == "guardian" and str(r.recipient_id) in linked for r in rows)
     body = _q(owner_db, "SELECT body FROM message_template WHERE key='fee_due' AND channel='inapp' AND tenant_id=:t", t=tid).scalar()

@@ -5,7 +5,7 @@ import { ModuleGate } from "@/components/app/ModuleGate";
 import { StudentFinder } from "@/components/app/StudentFinder";
 import { ConfirmDialog, Field, FileViewer, MoneyText, PageHead, StatusBadge } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
-import { api } from "@/lib/api";
+import { api, apiUpload } from "@/lib/api";
 import { MODE_LABEL } from "@/lib/finance-labels";
 import { formatDateTime, formatMinor, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -134,8 +134,9 @@ function PaymentDetail({ id, onChange }: { id: string; onChange: () => void }) {
 }
 
 function RefundForm({ p, onDone }: { p: Detail; onDone: (m: string) => void }) {
-  const opts = [...p.lines.filter((l) => l.refundable_minor > 0).map((l) => ({ id: l.invoice_line_id, label: `${l.description} (${l.invoice_no})`, max: l.refundable_minor })),
-    ...(p.unallocated_minor > 0 ? [{ id: "advance", label: "Advance (not yet used)", max: p.unallocated_minor }] : [])];
+  const opts = [...p.lines.filter((l) => l.refundable_minor > 0).map((l) => ({ id: l.invoice_line_id, label: `${l.description} (${l.invoice_no})`, max: l.refundable_minor, deposit: l.fee_head === "DEPOSIT" })),
+    ...(p.unallocated_minor > 0 ? [{ id: "advance", label: "Advance (not yet used)", max: p.unallocated_minor, deposit: false }] : [])];
+  const [file, setFile] = useState<File | null>(null);
   const [line, setLine] = useState(opts[0]?.id ?? "");
   const [rupees, setRupees] = useState("");
   const [reason, setReason] = useState("");
@@ -145,7 +146,13 @@ function RefundForm({ p, onDone }: { p: Detail; onDone: (m: string) => void }) {
     e.preventDefault(); setErr(null);
     const amount = Math.round(parseFloat(rupees) * 100);
     try {
-      await api("/finance/refunds", { body: { payment_id: p.id, amount_minor: amount, reason, source: line === "advance" ? "advance" : "line", invoice_line_id: line === "advance" ? null : line } });
+      let evidence_file_id: string | null = null;
+      if (file) {
+        const form = new FormData();
+        form.append("file", file);
+        evidence_file_id = (await apiUpload<{ file_id: string }>("/finance/evidence", form)).file_id;
+      }
+      await api("/finance/refunds", { body: { payment_id: p.id, amount_minor: amount, reason, source: line === "advance" ? "advance" : "line", invoice_line_id: line === "advance" ? null : line, evidence_file_id } });
       onDone(`Refund of ${formatMinor(amount)} requested. A second person must approve it on the Refunds page.`);
     } catch (x) { setErr(x); }
   }
@@ -162,6 +169,8 @@ function RefundForm({ p, onDone }: { p: Detail; onDone: (m: string) => void }) {
           <input {...a} className="input" type="number" min="1" step="0.01" max={pick ? pick.max / 100 : undefined} value={rupees} onChange={(e) => setRupees(e.target.value)} />)}</Field>
       </div>
       <Field id="rf-reason" label="Reason" required>{(a) => <input {...a} className="input" minLength={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+      <Field id="rf-ev" label={pick?.deposit ? "Evidence (no-dues clearance or deduction note)" : "Evidence (optional)"} required={!!pick?.deposit} hint="PDF or image">{(a) => (
+        <input {...a} className="input" type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />)}</Field>
       {err ? <ApiErrorView error={err} /> : null}
       <div className="btn-row"><button type="submit" className="btn btn-primary btn-sm">Request refund</button></div>
     </form>

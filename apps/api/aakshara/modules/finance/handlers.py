@@ -53,14 +53,26 @@ def on_payroll_posting(db, tenant_id, payload):
 
 @handler("admissions.fee_due")
 def on_admission_fee_due(db, tenant_id, payload):
-    number = f"ADM-{S.stable_key(payload['source_key'])}"
+    # Older events carried only the amount (no source_key/lines/applicant_ref): accept both shapes so none dead-letter.
+    source_key = payload.get("source_key") or f"appfee:{payload['application_id']}"
+    number = f"ADM-{S.stable_key(source_key)}"
     if _existing(db, number):
         return
+    applicant_ref = payload.get("applicant_ref")
+    if applicant_ref is None and payload.get("application_id"):
+        from ..admissions.models import Application
+
+        a = db.get(Application, uuid.UUID(payload["application_id"]))
+        applicant_ref = a.application_no if a else None
+    lines = payload.get("lines") or [{"fee_head": payload.get("fee_head_code", "APPLICATION"), "description": "Application fee",
+                                      "amount_minor": payload["amount_minor"]}]
     sid = uuid.UUID(payload["student_id"]) if payload.get("student_id") else None
-    S.create_invoice(db, student_id=sid, applicant_ref=payload.get("applicant_ref"), number=number, source="admission",
-                     currency=payload.get("currency", "INR"), provenance={"source_key": payload["source_key"]},
+    deposit = all(ln.get("fee_head") == "DEPOSIT" for ln in lines)  # a seat deposit is held, not earned
+    S.create_invoice(db, student_id=sid, applicant_ref=applicant_ref, number=number, source="admission",
+                     currency=payload.get("currency", "INR"), credit_account="2300" if deposit else None,
+                     provenance={"source_key": source_key, "application_id": payload.get("application_id")},
                      lines=[{"fee_head": ln.get("fee_head", "ADMISSION"), "description": ln.get("description"),
-                             "amount_minor": int(ln["amount_minor"]), "due_date": institution_today()} for ln in payload["lines"]])
+                             "amount_minor": int(ln["amount_minor"]), "due_date": institution_today()} for ln in lines])
 
 
 @handler("migration.opening_balance")

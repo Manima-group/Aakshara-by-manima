@@ -638,6 +638,7 @@ erDiagram
         BIGINT reserved
         BIGINT filled
         BIGINT application_fee_minor
+        BIGINT deposit_minor
         VARCHAR currency
         BIGINT rules_version
         UUID id PK

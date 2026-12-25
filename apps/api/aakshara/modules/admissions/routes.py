@@ -195,6 +195,7 @@ class PoolIn(BaseModel):
     category: str = Field(default="general", pattern=r"^[a-z_]{2,30}$")
     capacity: int = Field(ge=1, le=5000)
     application_fee_minor: int = Field(default=0, ge=0)
+    deposit_minor: int = Field(default=0, ge=0)
 
 
 @router.post("/admissions/seat-pools", status_code=201)
@@ -234,7 +235,8 @@ def seat_matrix(ctx: Ctx = access(SEATS, "admissions.seat.read")):
     return [{"id": str(p.id), "academic_year_id": str(p.academic_year_id), "campus_id": str(p.campus_id),
              "grade_id": str(p.grade_id) if p.grade_id else None, "program_id": str(p.program_id) if p.program_id else None,
              "category": p.category, "capacity": p.capacity, "reserved": p.reserved, "filled": p.filled,
-             "available": p.capacity - p.reserved - p.filled, "application_fee_minor": p.application_fee_minor}
+             "available": p.capacity - p.reserved - p.filled, "application_fee_minor": p.application_fee_minor,
+             "deposit_minor": p.deposit_minor}
             for p in ctx.db.scalars(select(SeatPool).order_by(SeatPool.created_at))]
 
 
@@ -317,8 +319,7 @@ def public_apply(body: PublicAppIn, ctx: Ctx = public("public admission applicat
     if body.submit:
         a.status, a.submitted_at = "submitted", datetime.now(UTC)
         if pool.application_fee_minor:
-            emit(ctx.db, "admissions.fee_due", f"appfee:{a.id}", {"application_id": str(a.id), "amount_minor":
-                 pool.application_fee_minor, "currency": pool.currency, "fee_head_code": "APPLICATION"}, tenant_id=t.id)
+            _application_fee(ctx.db, a, pool, t.id)
     svc.snapshot(ctx.db, a)
     out = {"application_no": a.application_no, "status": a.status}
     if raw:
@@ -397,9 +398,21 @@ class StaffAppIn(BaseModel):
     submit: bool = True
 
 
+def _application_fee(db, a: Application, pool: SeatPool, tenant_id) -> None:
+    """Raise the pool's application fee once per application (finance creates an applicant invoice)."""
+    if not pool.application_fee_minor:
+        return
+    emit(db, "admissions.fee_due", f"appfee:{a.id}", {
+        "application_id": str(a.id), "applicant_ref": a.application_no, "source_key": f"appfee:{a.id}",
+        "amount_minor": pool.application_fee_minor, "currency": pool.currency, "fee_head_code": "APPLICATION",
+        "lines": [{"fee_head": "APPLICATION", "description": "Application fee", "amount_minor": pool.application_fee_minor}]},
+        tenant_id=tenant_id)
+
+
 @router.post("/admissions/applications", status_code=201)
 def staff_application(body: StaffAppIn, ctx: Ctx = access(CRM, "admissions.application.create")):
-    if ctx.db.get(SeatPool, body.seat_pool_id) is None:
+    pool = ctx.db.get(SeatPool, body.seat_pool_id)
+    if pool is None:
         raise Unprocessable("Unknown seat pool", code="seat_pool_unknown")
     _, h = svc.new_public_token()
     a = Application(tenant_id=ctx.tenant_id, application_no=svc.next_application_no(ctx.db, ctx.tenant_id), public_token_hash=h,
@@ -414,6 +427,8 @@ def staff_application(body: StaffAppIn, ctx: Ctx = access(CRM, "admissions.appli
         lead = ctx.db.get(Lead, body.lead_id)
         if lead:
             lead.stage = "applied"
+    if body.submit:
+        _application_fee(ctx.db, a, pool, ctx.tenant_id)
     svc.snapshot(ctx.db, a)
     ctx.audit("application.created", "adm_application", a.id, after={"application_no": a.application_no})
     return {"id": str(a.id), "application_no": a.application_no}
@@ -625,6 +640,12 @@ def respond_offer(offer_id: uuid.UUID, body: RespondIn, ctx: Ctx = access(SEATS,
     a = ctx.db.get(Application, o.application_id)
     if body.accept:
         o.status, a.status = "accepted", "accepted"
+        pool = ctx.db.get(SeatPool, a.seat_pool_id)
+        if pool is not None and pool.deposit_minor:
+            emit(ctx.db, "admissions.fee_due", f"deposit:{o.id}", {
+                "application_id": str(a.id), "applicant_ref": a.application_no, "source_key": f"deposit:{o.id}",
+                "amount_minor": pool.deposit_minor, "currency": pool.currency, "fee_head_code": "DEPOSIT",
+                "lines": [{"fee_head": "DEPOSIT", "description": "Seat deposit", "amount_minor": pool.deposit_minor}]})
     else:
         o.status, a.status = "declined", "declined"
         svc.release_seat(ctx.db, ctx.db.get(SeatReservation, o.reservation_id))
@@ -651,10 +672,44 @@ def cancel_application(app_id: uuid.UUID, body: CancelIn, ctx: Ctx = access(CRM,
     a.status = "cancelled"
     a.version += 1
     svc.snapshot(ctx.db, a)
-    # Refund of any paid application fee/deposit follows the finance refund workflow (never silent).
-    emit(ctx.db, "admissions.refund_requested", f"cancel:{a.id}", {"application_id": str(a.id), "reason": body.reason})
-    ctx.audit("application.cancelled", "adm_application", a.id, reason=body.reason)
-    return {"status": a.status, "refund": "requested via finance workflow if any amount was paid"}
+    # Refund of any paid application fee/deposit follows the finance refund workflow (never silent): the review item
+    # names each admission invoice, what was paid and what is still unpaid, so finance refunds or cancels it.
+    fees = svc.admission_fees(ctx.db, a)
+    paid = sum(f["paid_minor"] for f in fees)
+    emit(ctx.db, "admissions.refund_requested", f"cancel:{a.id}", {
+        "application_id": str(a.id), "application_no": a.application_no, "reason": body.reason, "invoices": fees,
+        "amount_minor": paid, "unpaid_minor": sum(f["unpaid_minor"] for f in fees), "currency": "INR"})
+    ctx.audit("application.cancelled", "adm_application", a.id, reason=body.reason, after={"paid_minor": paid})
+    held = sum(1 for d in ctx.db.scalars(select(ApplicationDocument).where(ApplicationDocument.application_id == a.id))
+               if d.review_status != "returned")
+    return {"status": a.status, "refund": "requested via finance workflow if any amount was paid",
+            "paid_minor": paid, "documents_to_return": held}
+
+
+CLOSED = ("cancelled", "rejected", "declined")
+
+
+class ReturnDocIn(BaseModel):
+    note: str = Field(min_length=3, max_length=300)  # e.g. "Original TC handed to father, signed receipt"
+
+
+@router.post("/admissions/documents/{doc_id}/return")
+def return_document(doc_id: uuid.UUID, body: ReturnDocIn, ctx: Ctx = access(CRM, "admissions.application.update")):
+    """Record that an original document was handed back to a family whose application did not go ahead."""
+    d = ctx.db.get(ApplicationDocument, doc_id)
+    if d is None:
+        raise NotFound("Document not found")
+    a = _app(ctx, d.application_id)
+    if a.status not in CLOSED:
+        raise Conflict("Documents are returned only after an application is cancelled, rejected or declined",
+                       code="application_open")
+    if d.review_status == "returned":
+        return {"id": str(d.id), "review_status": d.review_status, "duplicate": True}
+    before, d.review_status = d.review_status, "returned"
+    ctx.audit("application.document_returned", "adm_application_document", d.id,
+              before={"review_status": before}, after={"doc_type": d.doc_type, "application_id": str(a.id)},
+              reason=clean_plain(body.note))
+    return {"id": str(d.id), "review_status": d.review_status}
 
 
 class ConvertIn(BaseModel):

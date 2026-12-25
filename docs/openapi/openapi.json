@@ -5833,6 +5833,12 @@
             "title": "Category",
             "type": "string"
           },
+          "deposit_minor": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Deposit Minor",
+            "type": "integer"
+          },
           "grade_id": {
             "anyOf": [
               {
@@ -6722,6 +6728,18 @@
             "title": "Amount Minor",
             "type": "integer"
           },
+          "evidence_file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence File Id"
+          },
           "invoice_line_id": {
             "anyOf": [
               {
@@ -7340,6 +7358,21 @@
           "student_id"
         ],
         "title": "ResultIn",
+        "type": "object"
+      },
+      "ReturnDocIn": {
+        "properties": {
+          "note": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "ReturnDocIn",
         "type": "object"
       },
       "ReturnIn": {
@@ -17496,6 +17529,58 @@
           }
         },
         "summary": "Ocr Validate",
+        "tags": [
+          "admissions"
+        ]
+      }
+    },
+    "/api/v1/admissions/documents/{doc_id}/return": {
+      "post": {
+        "description": "Record that an original document was handed back to a family whose application did not go ahead.",
+        "operationId": "return_document_api_v1_admissions_documents__doc_id__return_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnDocIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Return Document",
         "tags": [
           "admissions"
         ]
