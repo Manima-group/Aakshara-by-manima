@@ -153,6 +153,7 @@ function FeesTab({ id, bal, onChanged }: { id: string; bal: Bal | null; onChange
           <tbody>{inv.data.items.map((x) => <tr key={x.id}><td>{x.number ?? x.invoice_no ?? x.id.slice(0, 8)}</td><td>{formatMinor(x.total_minor)}</td><td>{formatMinor(x.paid_minor)}</td><td>{formatMinor(x.due_minor)}</td><td>{x.due_date ? formatDate(`${x.due_date}T00:00:00`) : "—"}</td><td><StatusBadge status={x.status} /></td></tr>)}</tbody>
         </table></div>
       )}
+      <LegacyHistory id={id} />
       <p className="small"><Link href={`/app/cashier?student=${id}`}>Collect a payment at the cashier counter</Link></p>
     </div>
   );
@@ -413,4 +414,22 @@ function Lifecycle({ st, onDone }: { st: Student; onDone: () => void }) {
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return <ModuleGate slug="students"><Detail id={id} /></ModuleGate>;
+}
+
+type Legacy = { note: string; items: { legacy_receipt_no: string; paid_on: string; kind: string; amount_minor: number; mode: string | null }[] };
+
+/** Receipts and refunds from the previous system, shown only when the student was migrated with them. */
+function LegacyHistory({ id }: { id: string }) {
+  const r = useApi<Legacy>(`/students/${id}/legacy-fee-history`);
+  if (!r.data?.items.length) return null;
+  return (
+    <details className="card">
+      <summary>Earlier receipts from the previous system ({r.data.items.length})</summary>
+      <p className="meta">{r.data.note}</p>
+      <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Earlier receipts</caption>
+        <thead><tr><th scope="col">Old receipt no.</th><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Mode</th></tr></thead>
+        <tbody>{r.data.items.map((h) => <tr key={h.legacy_receipt_no}><td>{h.legacy_receipt_no}</td><td>{formatDate(`${h.paid_on}T00:00:00`)}</td><td>{h.kind === "refund" ? "Refund" : "Payment"}</td><td>{formatMinor(h.amount_minor)}</td><td>{h.mode ?? "—"}</td></tr>)}</tbody>
+      </table></div>
+    </details>
+  );
 }

@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 303 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 305 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -2227,6 +2227,22 @@ erDiagram
         UUID created_by
     }
     exam_session ||--o{ evaluation_batch : "session_id"
+    exam_desk_movement {
+        UUID paper_id FK
+        UUID room_id FK
+        VARCHAR item
+        VARCHAR action
+        BIGINT quantity
+        UUID handed_to FK
+        VARCHAR serial_from
+        VARCHAR serial_to
+        VARCHAR note
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    exam_paper ||--o{ exam_desk_movement : "paper_id"
     exam_incident {
         UUID paper_id FK
         UUID student_id FK
@@ -2271,6 +2287,8 @@ erDiagram
         DATE on_date
         BIGINT start_period
         BIGINT duration_min
+        DATETIME desk_closed_at
+        UUID desk_closed_by FK
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -2462,7 +2480,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `answer_script.evaluator_id` → `app_user`, `answer_script.file_id` → `stored_file`, `answer_script.student_id` → `student`, `evaluation_batch.released_by` → `app_user`, `evaluation_batch.subject_id` → `subject`, `exam_incident.student_id` → `student`, `exam_invigilator.room_id` → `room`, `exam_invigilator.user_id` → `app_user`, `exam_mark_entry.student_id` → `student`, `exam_mark_entry.subject_id` → `subject`, `exam_paper.subject_id` → `subject`, `exam_registration.student_id` → `student`, `exam_result_version.student_id` → `student`, `exam_revaluation.student_id` → `student`, `exam_revaluation.subject_id` → `subject`, `exam_seating.room_id` → `room`, `exam_seating.student_id` → `student`, `exam_session.academic_year_id` → `academic_year`, `obe_attainment_run.subject_id` → `subject`, `obe_outcome.program_id` → `program`, `obe_outcome.subject_id` → `subject`, `regulatory_export.file_id` → `stored_file`, `vault_access_log.user_id` → `app_user`, `vault_paper_version.author_user_id` → `app_user`, `vault_paper_version.reviewer_user_id` → `app_user`, `vault_question.author_user_id` → `app_user`, `vault_question.subject_id` → `subject`
+Cross-domain references: `answer_script.evaluator_id` → `app_user`, `answer_script.file_id` → `stored_file`, `answer_script.student_id` → `student`, `evaluation_batch.released_by` → `app_user`, `evaluation_batch.subject_id` → `subject`, `exam_desk_movement.handed_to` → `app_user`, `exam_desk_movement.room_id` → `room`, `exam_incident.student_id` → `student`, `exam_invigilator.room_id` → `room`, `exam_invigilator.user_id` → `app_user`, `exam_mark_entry.student_id` → `student`, `exam_mark_entry.subject_id` → `subject`, `exam_paper.desk_closed_by` → `app_user`, `exam_paper.subject_id` → `subject`, `exam_registration.student_id` → `student`, `exam_result_version.student_id` → `student`, `exam_revaluation.student_id` → `student`, `exam_revaluation.subject_id` → `subject`, `exam_seating.room_id` → `room`, `exam_seating.student_id` → `student`, `exam_session.academic_year_id` → `academic_year`, `obe_attainment_run.subject_id` → `subject`, `obe_outcome.program_id` → `program`, `obe_outcome.subject_id` → `subject`, `regulatory_export.file_id` → `stored_file`, `vault_access_log.user_id` → `app_user`, `vault_paper_version.author_user_id` → `app_user`, `vault_paper_version.reviewer_user_id` → `app_user`, `vault_question.author_user_id` → `app_user`, `vault_question.subject_id` → `subject`
 
 ## finance
 
@@ -3389,6 +3407,21 @@ erDiagram
         UUID created_by
     }
     migration_project ||--o{ mapping_version : "project_id"
+    migration_fee_history {
+        UUID project_id FK
+        UUID student_id FK
+        VARCHAR source_system
+        VARCHAR legacy_receipt_no
+        DATE paid_on
+        VARCHAR kind
+        BIGINT amount_minor
+        VARCHAR mode
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    migration_project ||--o{ migration_fee_history : "project_id"
     migration_file {
         UUID project_id FK
         UUID file_id FK
@@ -3494,7 +3527,7 @@ erDiagram
     staging_row ||--o{ validation_issue : "staging_row_id"
 ```
 
-Cross-domain references: `migration_file.file_id` → `stored_file`
+Cross-domain references: `migration_fee_history.student_id` → `student`, `migration_file.file_id` → `stored_file`
 
 ## people
 

@@ -35,6 +35,7 @@ from ..tenancy.models import Tenant
 from .models import (
     ImportBatch,
     ImportLineage,
+    LegacyFeeHistory,
     MappingVersion,
     MigrationFile,
     MigrationProject,
@@ -70,6 +71,9 @@ PRESETS: dict[str, dict] = {
             "guardians": [{"name": "Father Name", "relation": "father", "phone": "Mobile"},
                           {"name": "Mother Name", "relation": "mother"}],
             "fee_head_code": "OPENING_BAL",
+            # Past receipts/refunds file (V4-24.04.01): recognised by its "Receipt No" column; reference only.
+            "fee_history": {"detect": "Receipt No", "student_ref": "Adm No", "date": "Date", "date_transform": "date_dmy",
+                            "amount": "Amount", "kind": "Type", "mode": "Mode"},
         },
         "lookups": {"grade": {"VII": "C7", "VIII": "C8", "7": "C7", "8": "C8", "CLASS 7": "C7", "CLASS 8": "C8"}},
     },
@@ -89,6 +93,8 @@ PRESETS: dict[str, dict] = {
             },
             "guardians_json": {"key": "reg_no", "list": "guardians"},
             "fee_head_code": "TUITION_ARREARS",
+            "fee_history": {"detect": "Receipt Number", "student_ref": "Reg Number", "date": "Paid On",
+                            "date_transform": "excel_or_iso_date", "amount": "Amount", "kind": "Type", "mode": "Mode"},
         },
         "lookups": {"program": {"BSCCS": "BSC-CS", "BSC-CS": "BSC-CS", "BSC CS": "BSC-CS", "BCOM": "BCOM", "B.COM": "BCOM"}},
     },
@@ -224,9 +230,12 @@ def stage_rows(db: Session, project: MigrationProject, mfile: MigrationFile, row
     rules = PRESETS[project.source_system]["rules"]
     start = (db.scalar(select(func.max(StagingRow.row_no)).where(StagingRow.project_id == project.id)) or 0)
     gj = rules.get("guardians_json")
+    fh = rules.get("fee_history")
     for i, raw in enumerate(rows, start=1):
         if gj and gj["list"] in raw:
             entity, sid = "guardian_set", str(raw.get(gj["key"], "")).strip().upper()
+        elif fh and fh["detect"] in raw:
+            entity, sid = "fee_history", str(raw.get(fh["detect"], "")).strip().upper()
         else:
             entity, sid = "student", str(raw.get(rules["source_id"], "")).strip().upper()
         clean = {str(k)[:60]: v if isinstance(v, list) else str(v)[:500] for k, v in raw.items()}
@@ -388,6 +397,39 @@ def normalise(raw: dict, rules: dict, lookups: dict, guardians_by_sid: dict, sec
 
 # ---------------------------------------------------------------- jobs
 
+def _fee_rules(p: MigrationProject) -> dict | None:
+    return PRESETS.get(p.source_system, {}).get("rules", {}).get("fee_history")
+
+
+def normalise_fee(raw: dict, fh: dict, lookups: dict) -> tuple[dict, list]:
+    """One past payment or refund. Amounts are positive; the kind says which way the money went."""
+    issues: list[tuple[str | None, str, str]] = []
+    out: dict = {"receipt_no": str(raw.get(fh["detect"], "")).strip().upper()[:80] or None,
+                 "student_ref": str(raw.get(fh["student_ref"], "")).strip().upper()[:80] or None}
+    if not out["student_ref"]:
+        issues.append(("student_ref", "error", f"{fh['student_ref']} is required"))
+    try:
+        out["paid_on"] = _apply(fh["date_transform"], raw.get(fh["date"]) or "", lookups)
+    except RowError as exc:
+        out["paid_on"] = None
+        issues.append(("paid_on", "error", str(exc)))
+    try:
+        out["amount_minor"] = _apply("money_inr_to_minor", raw.get(fh["amount"]) or "", lookups)
+        if out["amount_minor"] <= 0:
+            issues.append(("amount_minor", "error", "Amount must be more than zero"))
+    except RowError as exc:
+        out["amount_minor"] = None
+        issues.append(("amount_minor", "error", str(exc)))
+    kind = str(raw.get(fh["kind"], "") or "payment").strip().lower()
+    out["kind"] = {"payment": "payment", "receipt": "payment", "paid": "payment", "refund": "refund"}.get(kind)
+    if out["kind"] is None:
+        issues.append(("kind", "error", "Type must be payment or refund"))
+    out["mode"] = clean_plain(str(raw.get(fh["mode"], "") or "").strip())[:30] or None
+    if out["paid_on"] and date.fromisoformat(out["paid_on"]) > institution_today():
+        issues.append(("paid_on", "error", "Payment date is in the future"))
+    return out, issues
+
+
 def new_job(db: Session, tenant_id, kind: str, params: dict, user_id) -> Job:
     job = Job(tenant_id=tenant_id, kind=kind, status="queued", params=params, created_by=user_id)
     db.add(job)
@@ -451,6 +493,7 @@ def dry_run(tenant_id, project_id, job_id) -> dict:
                 guardians_by_sid.setdefault(r.source_id or "", []).extend(r.raw[gj["list"]])
                 r.status, r.planned_action = "valid", "merge"
         seen: set[str] = set()
+        students_ok: set[str] = set()
         counts = {"create": 0, "update": 0, "skip": 0, "conflict": 0, "error": 0, "warning": 0, "duplicate": 0}
         total = 0
         rows = db.scalars(select(StagingRow).where(StagingRow.project_id == p.id, StagingRow.entity == "student",
@@ -496,16 +539,102 @@ def dry_run(tenant_id, project_id, job_id) -> dict:
             counts[action] += 1
             if issues and action != "conflict":
                 counts["warning"] += 1
-        good = counts["create"] + counts["update"] + counts["skip"]
+            if action != "conflict":
+                students_ok.add(r.source_id)
+        fee = _dry_run_fees(db, p, lookups, students_ok, open_statuses)
+        total += fee["rows"]
+        good = counts["create"] + counts["update"] + counts["skip"] + fee["create"] + fee["skip"]
         p.quality_score = int(100 * good / total) if total else 100
         p.inventory = {"rows": total, **counts,
                        "files": db.scalar(select(func.count()).select_from(MigrationFile).where(MigrationFile.project_id == p.id))}
+        if fee["rows"]:
+            p.inventory["fee_history"] = fee
         p.status = "dry_run_done"
         p.approved_by = None
         p.approved_mapping_version = None
         job = db.get(Job, job_id)
         job.total = job.progress = total
         return {"summary": p.inventory, "quality_score": p.quality_score, "mapping_version": mv.version_no}
+
+
+def _dry_run_fees(db: Session, p: MigrationProject, lookups: dict, students_ok: set[str], open_statuses: list) -> dict:
+    """Validate past receipts/refunds: each needs a student in this import (or already migrated), a unique receipt
+    number, a past date and a positive amount. A receipt number already imported with different details conflicts."""
+    fh = _fee_rules(p)
+    counts = {"rows": 0, "create": 0, "skip": 0, "error": 0, "duplicate": 0, "conflict": 0}
+    if not fh:
+        return counts
+    mapped = set(db.scalars(select(SourceIdMap.source_id).where(SourceIdMap.source_system == p.source_system,
+                                                                SourceIdMap.entity == "student")))
+    seen: set[str] = set()
+    rows = db.scalars(select(StagingRow).where(StagingRow.project_id == p.id, StagingRow.entity == "fee_history",
+                                               StagingRow.status.in_(open_statuses)).order_by(StagingRow.row_no))
+
+    def issue(r, field, msg):
+        db.add(ValidationIssue(tenant_id=p.tenant_id, project_id=p.id, staging_row_id=r.id, row_no=r.file_line,
+                               field=field, severity="error", message=msg))
+
+    for r in rows:
+        counts["rows"] += 1
+        norm, issues = normalise_fee(r.raw, fh, lookups)
+        r.normalized = norm
+        for field, _sev, msg in issues:
+            issue(r, field, msg)
+        if not r.source_id:
+            issue(r, "receipt_no", f"{fh['detect']} is required")
+            issues.append(("receipt_no", "error", "missing"))
+        elif r.source_id in seen:
+            r.status, r.planned_action = "duplicate", "skip"
+            issue(r, "receipt_no", "Duplicate receipt number in this import")
+            counts["duplicate"] += 1
+            continue
+        if r.source_id:
+            seen.add(r.source_id)
+        if not issues and norm["student_ref"] not in students_ok | mapped:
+            issues.append(("student_ref", "error", "x"))
+            issue(r, "student_ref", "This student is not in the import and was not migrated before")
+        if issues:
+            r.status, r.planned_action = "error", "skip"
+            counts["error"] += 1
+            continue
+        r.fingerprint = _fp(norm)
+        m = db.scalar(select(SourceIdMap).where(SourceIdMap.source_system == p.source_system,
+                                                SourceIdMap.entity == "fee_history", SourceIdMap.source_id == r.source_id))
+        if m is None:
+            r.status, r.planned_action = "valid", "create"
+            counts["create"] += 1
+        elif m.fingerprint == r.fingerprint:
+            r.status, r.planned_action = "valid", "skip"
+            counts["skip"] += 1
+        else:
+            r.status, r.planned_action = "conflict", "skip"
+            issue(r, "receipt_no", "Receipt number was already imported with different details")
+            counts["conflict"] += 1
+    return counts
+
+
+def _import_fee_row(db: Session, p: MigrationProject, r: StagingRow, batch_no: int) -> str:
+    n = r.normalized
+    if db.scalar(select(SourceIdMap.id).where(SourceIdMap.source_system == p.source_system,
+                                              SourceIdMap.entity == "fee_history", SourceIdMap.source_id == r.source_id)):
+        r.status = "skipped"
+        return "skipped"
+    sid = db.scalar(select(SourceIdMap.target_id).where(SourceIdMap.source_system == p.source_system,
+                                                        SourceIdMap.entity == "student", SourceIdMap.source_id == n["student_ref"]))
+    if sid is None:  # its student row failed to import: never attach history to a guess
+        r.status = "conflict"
+        return "conflict"
+    h = LegacyFeeHistory(tenant_id=p.tenant_id, project_id=p.id, student_id=sid, source_system=p.source_system,
+                         legacy_receipt_no=r.source_id, paid_on=date.fromisoformat(n["paid_on"]), kind=n["kind"],
+                         amount_minor=int(n["amount_minor"]), mode=n.get("mode"))
+    db.add(h)
+    db.flush()
+    db.add(SourceIdMap(tenant_id=p.tenant_id, source_system=p.source_system, entity="fee_history", source_id=r.source_id,
+                       target_id=h.id, fingerprint=r.fingerprint, project_id=p.id))
+    db.add(ImportLineage(tenant_id=p.tenant_id, project_id=p.id, entity="fee_history", target_id=h.id,
+                         source_system=p.source_system, source_id=r.source_id, action="created", batch_no=batch_no))
+    r.status = "imported"
+    return "created"
 
 
 def _set_migration_mode(db: Session, tenant_id, on: bool) -> None:
@@ -591,8 +720,8 @@ def execute(tenant_id, project_id, job_id, *, batch_size: int = DEFAULT_BATCH, m
         p.status = "executing"
         _set_migration_mode(db, tenant_id, True)
         total = db.scalar(select(func.count()).select_from(StagingRow).where(
-            StagingRow.project_id == p.id, StagingRow.entity == "student", StagingRow.planned_action.in_(["create", "update"]),
-            StagingRow.status.in_(["valid", "warning"])))
+            StagingRow.project_id == p.id, StagingRow.entity.in_(["student", "fee_history"]),
+            StagingRow.planned_action.in_(["create", "update"]), StagingRow.status.in_(["valid", "warning"])))
         job = db.get(Job, job_id)
         job.total = total
         run_label = str(job_id)[:8]
@@ -613,6 +742,13 @@ def execute(tenant_id, project_id, job_id, *, batch_size: int = DEFAULT_BATCH, m
                 StagingRow.project_id == p.id, StagingRow.entity == "student", StagingRow.row_no > last,
                 StagingRow.planned_action.in_(["create", "update"]), StagingRow.status.in_(["valid", "warning"]))
                 .order_by(StagingRow.row_no).limit(batch_size).with_for_update()))
+            phase = "student"
+            if not rows:  # students done: then past receipts/refunds, which need their students to exist
+                phase = "fee_history"
+                rows = list(db.scalars(select(StagingRow).where(
+                    StagingRow.project_id == p.id, StagingRow.entity == "fee_history",
+                    StagingRow.row_no > int(cp.get("fee_last_row_no", 0)), StagingRow.planned_action == "create",
+                    StagingRow.status == "valid").order_by(StagingRow.row_no).limit(batch_size).with_for_update()))
             if not rows:
                 p.status = "executed"
                 p.delta_watermark = datetime.now(UTC)
@@ -620,11 +756,14 @@ def execute(tenant_id, project_id, job_id, *, batch_size: int = DEFAULT_BATCH, m
                 return {**stats, "completed": True, "checkpoint": cp}
             batch_no = int(cp.get("batches", 0)) + 1
             for r in rows:
-                res = _import_row(db, p, r, batch_no)
+                res = _import_row(db, p, r, batch_no) if phase == "student" else _import_fee_row(db, p, r, batch_no)
                 stats[res] = stats.get(res, 0) + 1
             db.add(ImportBatch(tenant_id=tenant_id, project_id=p.id, batch_no=batch_no, run_label=run_label,
                                status="committed", rows=len(rows), first_row_no=rows[0].row_no, last_row_no=rows[-1].row_no))
-            p.checkpoint = {"phase": "student", "last_row_no": rows[-1].row_no, "batches": batch_no}
+            if phase == "student":
+                p.checkpoint = {**cp, "phase": "student", "last_row_no": rows[-1].row_no, "batches": batch_no}
+            else:
+                p.checkpoint = {**cp, "phase": "fee_history", "fee_last_row_no": rows[-1].row_no, "batches": batch_no}
             job = db.get(Job, job_id)
             job.progress = (job.progress or 0) + len(rows)
         batches_run += 1
@@ -674,10 +813,45 @@ def reconcile(db: Session, p: MigrationProject) -> dict:
         OpeningBalance.source_ref.in_([f"{p.source_system}:{s}" for s in expected_ids] or [""]))))
     posted, waiting = _ledger_posted(db, obs)
     data["opening_balance_ledger_minor"], data["opening_balances_not_posted"] = posted, waiting
-    # V4-24.04.01: balanced only when counts match AND the ledger holds exactly the imported opening balances
-    data["balanced"] = (data["expected_students"] == data["mapped_students"] and int(exp_bal) == int(act_bal)
-                        and posted == int(act_bal) and waiting == 0)
+    targets = list(db.scalars(select(SourceIdMap.target_id).where(SourceIdMap.source_system == p.source_system,
+                                                                  SourceIdMap.entity == "student",
+                                                                  SourceIdMap.source_id.in_(expected_ids or {""}))))
+    data["enrolled_students"] = db.scalar(select(func.count(func.distinct(Enrollment.student_id))).where(
+        Enrollment.student_id.in_(targets or [uuid.uuid4()]))) or 0
+    fees = _reconcile_fees(db, p)
+    data["fee_history"] = fees
+    # V4-24.04.01: balanced only when counts and enrolments match, the ledger holds exactly the imported opening
+    # balances, and every past receipt/refund arrived with the same totals and its receipt reference
+    data["balanced"] = (data["expected_students"] == data["mapped_students"] == data["enrolled_students"]
+                        and int(exp_bal) == int(act_bal) and posted == int(act_bal) and waiting == 0
+                        and fees["matches"])
     return data
+
+
+def _reconcile_fees(db: Session, p: MigrationProject) -> dict:
+    staged = [r for r in db.scalars(select(StagingRow).where(StagingRow.project_id == p.id,
+                                                             StagingRow.entity == "fee_history"))
+              if r.status in ("imported", "skipped")]
+    refs = {r.source_id for r in staged}
+    src = {"payment": [0, 0], "refund": [0, 0]}
+    for r in staged:
+        k = src[(r.normalized or {}).get("kind") or "payment"]
+        k[0] += 1
+        k[1] += int((r.normalized or {}).get("amount_minor") or 0)
+    got = {"payment": [0, 0], "refund": [0, 0]}
+    present: set[str] = set()
+    for h in db.scalars(select(LegacyFeeHistory).where(LegacyFeeHistory.source_system == p.source_system,
+                                                       LegacyFeeHistory.legacy_receipt_no.in_(refs or {""}))):
+        got[h.kind][0] += 1
+        got[h.kind][1] += h.amount_minor
+        present.add(h.legacy_receipt_no)
+    out = {"source_payments": src["payment"][0], "source_payments_minor": src["payment"][1],
+           "imported_payments": got["payment"][0], "imported_payments_minor": got["payment"][1],
+           "source_refunds": src["refund"][0], "source_refunds_minor": src["refund"][1],
+           "imported_refunds": got["refund"][0], "imported_refunds_minor": got["refund"][1],
+           "missing_receipt_refs": sorted(refs - present)[:50]}
+    out["matches"] = src == got and not out["missing_receipt_refs"]
+    return out
 
 
 def rollback_preview(db: Session, p: MigrationProject) -> dict:
@@ -695,6 +869,7 @@ def rollback_preview(db: Session, p: MigrationProject) -> dict:
         elif lin.entity == "guardian":
             out["guardians"]["created"] += 1
     out["opening_balances"] = db.scalar(select(func.count()).select_from(OpeningBalance).where(OpeningBalance.project_id == p.id))
+    out["fee_history"] = db.scalar(select(func.count()).select_from(LegacyFeeHistory).where(LegacyFeeHistory.project_id == p.id))
     out["enrollments"] = db.scalar(select(func.count()).select_from(Enrollment).where(
         Enrollment.source == "migration", Enrollment.student_id.in_(
             select(ImportLineage.target_id).where(ImportLineage.project_id == p.id, ImportLineage.entity == "student"))))

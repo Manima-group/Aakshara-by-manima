@@ -16,6 +16,7 @@ from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.scope import STAFF_WIDE_ROLES, get_student, student_scope
 from ...core.storage import storage
+from ...core.text import clean_plain
 from ...core.uploads import accept_upload
 from ..academics.models import AcademicYear, Enrollment, Program, Section, Subject, TeachingAssignment
 from ..academics.ops_models import AttendanceRecord, AttendanceSession, Room
@@ -26,6 +27,7 @@ from . import vault
 from .models import (
     AttainmentRun,
     CoMapping,
+    ExamDeskMovement,
     ExamIncident,
     ExamPaper,
     ExamRegistration,
@@ -369,8 +371,8 @@ def seating_plan(paper_id: uuid.UUID, ctx: Ctx = access(FE, "exams.exam.read")):
             "seats": [{"room": rooms[x.room_id].code if x.room_id in rooms else None, "seat_no": x.seat_no,
                        "student_id": str(x.student_id), "full_name": sts[x.student_id].full_name if x.student_id in sts else None,
                        "admission_no": sts[x.student_id].admission_no if x.student_id in sts else None} for x in seats],
-            "invigilators": [{"room": rooms[i.room_id].code if i.room_id in rooms else None, "name": names.get(i.user_id)}
-                             for i in inv]}
+            "invigilators": [{"room": rooms[i.room_id].code if i.room_id in rooms else None, "room_id": str(i.room_id),
+                              "user_id": str(i.user_id), "name": names.get(i.user_id)} for i in inv]}
 
 
 class InvigIn(BaseModel):
@@ -413,6 +415,136 @@ def incident(paper_id: uuid.UUID, body: IncidentIn, ctx: Ctx = access(FE, "exams
     ctx.db.flush()
     ctx.audit("exam.incident", "exam_incident", i.id, after={"kind": body.kind})
     return {"id": str(i.id)}
+
+
+# ----------------------------------------------------------------------------------------- exam desk ledger
+DESK_ITEMS = ("question_paper", "answer_booklet")
+
+
+class DeskMoveIn(BaseModel):
+    item: str = Field(pattern=r"^(question_paper|answer_booklet)$")
+    action: str = Field(pattern=r"^(stock_in|issue|return_used|return_unused|spoiled)$")
+    quantity: int = Field(ge=1, le=5000)
+    room_id: uuid.UUID | None = None
+    handed_to: uuid.UUID | None = None
+    serial_from: str | None = Field(default=None, max_length=40)
+    serial_to: str | None = Field(default=None, max_length=40)
+    note: str | None = Field(default=None, max_length=300)
+
+
+class DeskCloseIn(BaseModel):
+    explanation: str | None = Field(default=None, min_length=5, max_length=1000)
+
+
+def _desk(ctx: Ctx, p: ExamPaper) -> dict:
+    """Balances per room and at the desk, computed from the append-only movements."""
+    moves = list(ctx.db.scalars(select(ExamDeskMovement).where(ExamDeskMovement.paper_id == p.id)
+                                .order_by(ExamDeskMovement.created_at)))
+    seated = dict(ctx.db.execute(select(Seating.room_id, func.count()).where(Seating.paper_id == p.id)
+                                 .group_by(Seating.room_id)).all())
+    rooms = {r.id: r.code for r in ctx.db.scalars(select(Room).where(Room.id.in_(set(seated) | {m.room_id for m in moves})))}
+    desk = {i: 0 for i in DESK_ITEMS}
+    per: dict = {}
+    for m in moves:
+        if m.action == "stock_in":
+            desk[m.item] += m.quantity
+            continue
+        r = per.setdefault(m.room_id, {i: {"issued": 0, "return_used": 0, "return_unused": 0, "spoiled": 0} for i in DESK_ITEMS})
+        if m.action == "issue":
+            r[m.item]["issued"] += m.quantity
+            desk[m.item] -= m.quantity
+        else:
+            r[m.item][m.action] += m.quantity
+            if m.action == "return_unused":
+                desk[m.item] += m.quantity
+    out_rooms = []
+    for rid in sorted(set(seated) | set(per), key=lambda x: rooms.get(x, "")):
+        r = per.get(rid) or {i: {"issued": 0, "return_used": 0, "return_unused": 0, "spoiled": 0} for i in DESK_ITEMS}
+        bal = {i: r[i]["issued"] - r[i]["return_used"] - r[i]["return_unused"] - r[i]["spoiled"] for i in DESK_ITEMS}
+        out_rooms.append({"room_id": str(rid), "room": rooms.get(rid), "seated": seated.get(rid, 0), **{
+            i: {**r[i], "outstanding": bal[i]} for i in DESK_ITEMS}})
+    unaccounted = [x["room"] for x in out_rooms if any(x[i]["outstanding"] for i in DESK_ITEMS)]
+    return {"paper_id": str(p.id), "on_date": p.on_date.isoformat(), "desk_stock": desk, "rooms": out_rooms,
+            "unaccounted_rooms": unaccounted, "closed_at": p.desk_closed_at.isoformat() if p.desk_closed_at else None,
+            "movements": [{"item": m.item, "action": m.action, "quantity": m.quantity, "room": rooms.get(m.room_id),
+                           "serial_from": m.serial_from, "serial_to": m.serial_to, "at": m.created_at.isoformat()}
+                          for m in moves]}
+
+
+@router.get("/exams/papers/{paper_id}/desk")
+def exam_desk(paper_id: uuid.UUID, ctx: Ctx = access(FE, "exams.exam.administer")):
+    p = ctx.db.get(ExamPaper, paper_id)
+    if p is None:
+        raise NotFound("Paper not found")
+    return _desk(ctx, p)
+
+
+@router.post("/exams/papers/{paper_id}/desk/movements", status_code=201)
+def exam_desk_move(paper_id: uuid.UUID, body: DeskMoveIn, ctx: Ctx = access(FE, "exams.exam.administer")):
+    """Question papers leave the desk only on the exam day and only to a seated room's assigned invigilator; nothing
+    can come back from a room beyond what went there, and the desk cannot issue more than it holds."""
+    from aakshara.core.clock import institution_today
+
+    p = ctx.db.scalar(select(ExamPaper).where(ExamPaper.id == paper_id).with_for_update())
+    if p is None:
+        raise NotFound("Paper not found")
+    if p.desk_closed_at is not None:
+        raise Conflict("The exam desk for this paper is closed", code="desk_closed")
+    state = _desk(ctx, p)
+    if body.action != "stock_in":
+        if body.room_id is None:
+            raise Unprocessable("Choose the room", code="room_required")
+        room = next((r for r in state["rooms"] if r["room_id"] == str(body.room_id)), None)
+        if room is None or not room["seated"]:
+            raise Unprocessable("No students are seated in that room for this paper", code="room_not_seated")
+        if body.action == "issue":
+            if body.item == "question_paper" and p.on_date != institution_today():
+                raise Conflict("Question papers are released to rooms only on the exam day", code="not_exam_day")
+            if body.handed_to is None or not ctx.db.scalar(select(InvigilatorAssignment.id).where(
+                    InvigilatorAssignment.paper_id == p.id, InvigilatorAssignment.room_id == body.room_id,
+                    InvigilatorAssignment.user_id == body.handed_to)):
+                raise Unprocessable("Hand over only to the invigilator assigned to that room", code="not_room_invigilator")
+            if body.quantity > state["desk_stock"][body.item]:
+                raise Conflict("The desk does not hold that many", code="desk_stock_insufficient")
+        elif body.quantity > room[body.item]["outstanding"]:
+            raise Conflict("More than the room still holds", code="room_balance_exceeded")
+    m = ExamDeskMovement(tenant_id=ctx.tenant_id, paper_id=p.id, room_id=body.room_id, item=body.item,
+                         action=body.action, quantity=body.quantity, handed_to=body.handed_to,
+                         serial_from=clean_plain(body.serial_from) if body.serial_from else None,
+                         serial_to=clean_plain(body.serial_to) if body.serial_to else None,
+                         note=clean_plain(body.note) if body.note else None, created_by=ctx.user_id)
+    ctx.db.add(m)
+    ctx.db.flush()
+    ctx.audit("exam.desk_movement", "exam_desk_movement", m.id,
+              after={"item": body.item, "action": body.action, "quantity": body.quantity})
+    return _desk(ctx, p)
+
+
+@router.post("/exams/papers/{paper_id}/desk/close")
+def exam_desk_close(paper_id: uuid.UUID, body: DeskCloseIn, ctx: Ctx = access(FE, "exams.exam.administer")):
+    """Close the desk once every room has accounted for its papers and booklets. A shortfall can be closed only with
+    an explanation, which is recorded as a booklet incident for each room concerned."""
+    p = ctx.db.scalar(select(ExamPaper).where(ExamPaper.id == paper_id).with_for_update())
+    if p is None:
+        raise NotFound("Paper not found")
+    if p.desk_closed_at is not None:
+        raise Conflict("Already closed", code="desk_closed")
+    state = _desk(ctx, p)
+    if state["unaccounted_rooms"]:
+        if not body.explanation:
+            raise Conflict("Some rooms have not returned everything: " + ", ".join(r or "?" for r in state["unaccounted_rooms"]),
+                           code="desk_unaccounted")
+        for r in state["rooms"]:
+            if any(r[i]["outstanding"] for i in DESK_ITEMS):
+                parts = [f"{r[i]['outstanding']} {i.replace('_', ' ')}(s)" for i in DESK_ITEMS if r[i]["outstanding"]]
+                inc = ExamIncident(tenant_id=ctx.tenant_id, paper_id=p.id, kind="booklet", created_by=ctx.user_id,
+                                   detail=f"Room {r['room']}: not returned {', '.join(parts)}. {clean_plain(body.explanation)}")
+                ctx.db.add(inc)
+                ctx.db.flush()
+                ctx.audit("exam.incident", "exam_incident", inc.id, after={"kind": "booklet"})
+    p.desk_closed_at, p.desk_closed_by = datetime.now(UTC), ctx.user_id
+    ctx.audit("exam.desk_closed", "exam_paper", p.id, after={"unaccounted_rooms": state["unaccounted_rooms"]})
+    return _desk(ctx, p)
 
 
 # ----------------------------------------------------------------------------------------------- vault

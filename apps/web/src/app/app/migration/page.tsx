@@ -12,7 +12,7 @@ import { useApi } from "@/lib/useApi";
 type Project = { id: string; name: string; source_system: string; status: string; quality_score: number | null; requester: string | null; approver: string | null; requested_by_me: boolean; approved_mapping_version: number | null; checkpoint: { last_row_no?: number }; inventory: Record<string, number>; cutover_at: string | null; created_at: string | null };
 type Rule = { from: string; transform?: string[]; required?: boolean };
 type Job = { id: string; kind: string; status: string; progress: number | null; total: number | null; result: Record<string, unknown> | null; error: string | null; at: string | null };
-type Recon = { status: string; source_rows: number; expected_students: number; mapped_students: number; missing: string[]; opening_balance_expected_minor: number; opening_balance_imported_minor: number; rejected_rows: number; balanced: boolean; opening_balance_ledger_minor?: number; opening_balances_not_posted?: number };
+type Recon = { status: string; source_rows: number; expected_students: number; mapped_students: number; missing: string[]; opening_balance_expected_minor: number; opening_balance_imported_minor: number; rejected_rows: number; balanced: boolean; opening_balance_ledger_minor?: number; opening_balances_not_posted?: number; enrolled_students?: number; fee_history?: { source_payments: number; imported_payments: number; source_payments_minor: number; imported_payments_minor: number; source_refunds: number; imported_refunds: number; source_refunds_minor: number; imported_refunds_minor: number; missing_receipt_refs: string[] } };
 type Detail = Project & { mapping: { version_no: number; rules: { entity: string; source_id: string; fields: Record<string, Rule> } } | null; jobs: Job[]; reconciliation: Recon | null; issue_counts: Record<string, number>; files: { id: string; name: string; rows: number; batch_label: string }[]; batches: { batch_no: number; rows: number }[] };
 type Issue = { row: number; field: string | null; severity: string; message: string };
 type Preset = { key: string; label: string };
@@ -173,6 +173,12 @@ function ProjectView({ id, onChange }: { id: string; onChange: () => void }) {
             <li>Students: {p.reconciliation.mapped_students} imported of {p.reconciliation.expected_students} expected</li>
             <li>Opening balances: <MoneyText minor={p.reconciliation.opening_balance_imported_minor} /> imported of <MoneyText minor={p.reconciliation.opening_balance_expected_minor} /></li>
             {p.reconciliation.opening_balance_ledger_minor != null && <li>In the fee ledger: <MoneyText minor={p.reconciliation.opening_balance_ledger_minor} />{p.reconciliation.opening_balances_not_posted ? ` (${p.reconciliation.opening_balances_not_posted} still being posted: check again in a minute)` : ""}</li>}
+            {p.reconciliation.enrolled_students != null && <li>Enrolled in a class: {p.reconciliation.enrolled_students}</li>}
+            {p.reconciliation.fee_history && (p.reconciliation.fee_history.source_payments + p.reconciliation.fee_history.source_refunds > 0) && <>
+              <li>Past payments: {p.reconciliation.fee_history.imported_payments} of {p.reconciliation.fee_history.source_payments} (<MoneyText minor={p.reconciliation.fee_history.imported_payments_minor} /> of <MoneyText minor={p.reconciliation.fee_history.source_payments_minor} />)</li>
+              <li>Past refunds: {p.reconciliation.fee_history.imported_refunds} of {p.reconciliation.fee_history.source_refunds} (<MoneyText minor={p.reconciliation.fee_history.imported_refunds_minor} /> of <MoneyText minor={p.reconciliation.fee_history.source_refunds_minor} />)</li>
+              {p.reconciliation.fee_history.missing_receipt_refs.length > 0 && <li>Old receipt numbers missing: {p.reconciliation.fee_history.missing_receipt_refs.slice(0, 10).join(", ")}</li>}
+            </>}
             <li>Rows rejected: {p.reconciliation.rejected_rows}</li>
             {p.reconciliation.missing.length > 0 && <li>Missing: {p.reconciliation.missing.slice(0, 10).join(", ")}{p.reconciliation.missing.length > 10 ? "…" : ""}</li>}
           </ul>

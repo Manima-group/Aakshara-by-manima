@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ...db import TenantModel
@@ -120,6 +120,24 @@ class OpeningBalance(TenantModel):
     currency: Mapped[str] = mapped_column(String(3), default="INR")
     source_ref: Mapped[str] = mapped_column(String(120))
     __table_args__ = (UniqueConstraint("tenant_id", "student_id", "fee_head_code", "source_ref"),)
+
+
+class LegacyFeeHistory(TenantModel):
+    """Past payments and refunds from the old system, kept for reference and reconciliation (V4-24.04.01).
+    They never post to the ledger: the migrated opening balance is already the amount still due (D-MIG-03)."""
+
+    __tablename__ = "migration_fee_history"
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("migration_project.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    source_system: Mapped[str] = mapped_column(String(40))
+    legacy_receipt_no: Mapped[str] = mapped_column(String(80))
+    paid_on: Mapped[date]
+    kind: Mapped[str] = mapped_column(String(10))  # payment|refund
+    amount_minor: Mapped[int]
+    mode: Mapped[str | None] = mapped_column(String(30))
+    __table_args__ = (UniqueConstraint("tenant_id", "source_system", "legacy_receipt_no"),
+                      CheckConstraint("amount_minor > 0", name="fee_history_amount_positive"),
+                      CheckConstraint("kind IN ('payment','refund')", name="fee_history_kind"))
 
 
 class ReconciliationReport(TenantModel):

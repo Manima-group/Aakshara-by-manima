@@ -241,3 +241,23 @@ someone on the child's pickup list (required under 18). A different person with 
 3 hours after the leaving time, at the child's own campus, and only after the collector passes the same checks as an
 ordinary pickup (current entry, guardian link, last 4 phone digits or pass code). Anything else is sent to the
 office and logged. Assumption: these window lengths are reversible settings for Manima to confirm.
+
+## D-MIG-03 Past receipts and refunds in migration (2026-12-25)
+A migration project may include a past receipts file (recognised by its receipt number column). Each row needs a
+student in the same import (or migrated before), a unique receipt number, a real past date and a positive amount.
+Imported rows go to `migration_fee_history` for reference (staff Student 360 > Fees, "Earlier receipts") and never
+post to the ledger, because the migrated opening balance is already what remains due. Reconciliation is balanced only
+when student counts, enrolments, opening balances (table and ledger) and past payment/refund counts, totals and
+receipt numbers all match.
+
+## D-FAC-02 Equipment with bookings and approval (2026-12-25)
+A booking can include shared equipment; the room and equipment are reserved together or not at all, and cancelled
+together. A resource marked "needs approval" holds bookings as requests (which may overlap) until a facilities
+administrator other than the requester approves; approval re-checks clashes. Administrators' own bookings are
+confirmed directly, since they hold the approval right.
+
+## D-EXDESK-01 Exam desk ledger (2026-12-25)
+Question papers and answer booklets are tracked per paper in an append-only ledger (`exam_desk_movement`): received
+at the desk, handed to a seated room's assigned invigilator, returned used or unused, or spoiled. Question papers leave
+the desk only on the paper's date (institution day). Balances are computed, never edited. The desk closes only when
+every room has nothing outstanding, or with an explanation, which is recorded as a booklet incident per room.

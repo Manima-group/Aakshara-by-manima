@@ -4,7 +4,18 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, ForeignKey, Index, String, Text, UniqueConstraint, text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ...db import TenantModel
@@ -41,6 +52,8 @@ class ExamPaper(TenantModel):
     on_date: Mapped[date] = mapped_column(Date)
     start_period: Mapped[int] = mapped_column(default=1)
     duration_min: Mapped[int] = mapped_column(default=120)
+    desk_closed_at: Mapped[datetime | None]
+    desk_closed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
     __table_args__ = (UniqueConstraint("tenant_id", "session_id", "subject_id"),)
 
 
@@ -80,6 +93,23 @@ class ExamIncident(TenantModel):
     student_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("student.id"))
     kind: Mapped[str] = mapped_column(String(30))  # malpractice|booklet|disruption
     detail: Mapped[str] = mapped_column(Text)
+
+
+class ExamDeskMovement(TenantModel):
+    """Exam desk ledger (V4-09.01.05): question papers and answer booklets into stock, out to rooms, back, or spoiled.
+    Append-only; balances are always computed from the movements (D-EXDESK-01)."""
+
+    __tablename__ = "exam_desk_movement"
+    paper_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("exam_paper.id"), index=True)
+    room_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("room.id"))
+    item: Mapped[str] = mapped_column(String(20))  # question_paper|answer_booklet
+    action: Mapped[str] = mapped_column(String(20))  # stock_in|issue|return_used|return_unused|spoiled
+    quantity: Mapped[int]
+    handed_to: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))  # invigilator receiving / returning
+    serial_from: Mapped[str | None] = mapped_column(String(40))
+    serial_to: Mapped[str | None] = mapped_column(String(40))
+    note: Mapped[str | None] = mapped_column(String(300))
+    __table_args__ = (CheckConstraint("quantity > 0", name="desk_quantity_positive"),)
 
 
 class VaultQuestion(TenantModel):

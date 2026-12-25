@@ -1274,6 +1274,20 @@
         "title": "BookIn",
         "type": "object"
       },
+      "BookingDecisionIn": {
+        "properties": {
+          "decision": {
+            "pattern": "^(approve|reject)$",
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "BookingDecisionIn",
+        "type": "object"
+      },
       "BookmarkIn": {
         "properties": {
           "lesson_key": {
@@ -2414,6 +2428,112 @@
           "name"
         ],
         "title": "DesignationIn",
+        "type": "object"
+      },
+      "DeskCloseIn": {
+        "properties": {
+          "explanation": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          }
+        },
+        "title": "DeskCloseIn",
+        "type": "object"
+      },
+      "DeskMoveIn": {
+        "properties": {
+          "action": {
+            "pattern": "^(stock_in|issue|return_used|return_unused|spoiled)$",
+            "title": "Action",
+            "type": "string"
+          },
+          "handed_to": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed To"
+          },
+          "item": {
+            "pattern": "^(question_paper|answer_booklet)$",
+            "title": "Item",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "quantity": {
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "room_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Id"
+          },
+          "serial_from": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial From"
+          },
+          "serial_to": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial To"
+          }
+        },
+        "required": [
+          "item",
+          "action",
+          "quantity"
+        ],
+        "title": "DeskMoveIn",
         "type": "object"
       },
       "DeviceBatchIn": {
@@ -7248,6 +7368,11 @@
             "minLength": 2,
             "title": "Name",
             "type": "string"
+          },
+          "requires_approval": {
+            "default": false,
+            "title": "Requires Approval",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10345,6 +10470,15 @@
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
+          },
+          "with_resource_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "With Resource Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -20848,6 +20982,7 @@
         ]
       },
       "post": {
+        "description": "Reserve a room/field/lab and any shared equipment for the same slot (V4-17.01.01). Confirmed bookings never\noverlap (exclusion constraint + turnaround buffer); a resource that needs approval is held as a request until a\ndifferent person with facility admin rights confirms it.",
         "operationId": "book_api_v1_campus_facilities_bookings_post",
         "requestBody": {
           "content": {
@@ -20880,6 +21015,25 @@
           }
         },
         "summary": "Book",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
+    "/api/v1/campus/facilities/bookings/requests": {
+      "get": {
+        "operationId": "booking_requests_api_v1_campus_facilities_bookings_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Booking Requests",
         "tags": [
           "campus-facilities"
         ]
@@ -20921,6 +21075,58 @@
           }
         },
         "summary": "Cancel Booking",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
+    "/api/v1/campus/facilities/bookings/{booking_id}/decision": {
+      "post": {
+        "description": "Approve or decline a held request (with the rest of its equipment). Approval re-checks every item for clashes.",
+        "operationId": "decide_booking_api_v1_campus_facilities_bookings__booking_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "booking_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Booking Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Booking",
         "tags": [
           "campus-facilities"
         ]
@@ -28558,6 +28764,151 @@
         "summary": "Script File",
         "tags": [
           "exams-evaluation"
+        ]
+      }
+    },
+    "/api/v1/exams/papers/{paper_id}/desk": {
+      "get": {
+        "operationId": "exam_desk_api_v1_exams_papers__paper_id__desk_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Exam Desk",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/papers/{paper_id}/desk/close": {
+      "post": {
+        "description": "Close the desk once every room has accounted for its papers and booklets. A shortfall can be closed only with\nan explanation, which is recorded as a booklet incident for each room concerned.",
+        "operationId": "exam_desk_close_api_v1_exams_papers__paper_id__desk_close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskCloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Exam Desk Close",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/v1/exams/papers/{paper_id}/desk/movements": {
+      "post": {
+        "description": "Question papers leave the desk only on the exam day and only to a seated room's assigned invigilator; nothing\ncan come back from a room beyond what went there, and the desk cannot issue more than it holds.",
+        "operationId": "exam_desk_move_api_v1_exams_papers__paper_id__desk_movements_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeskMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Exam Desk Move",
+        "tags": [
+          "exams"
         ]
       }
     },
@@ -43427,6 +43778,47 @@
         "summary": "Invite Guardian",
         "tags": [
           "students"
+        ]
+      }
+    },
+    "/api/v1/students/{student_id}/legacy-fee-history": {
+      "get": {
+        "operationId": "legacy_fee_history_api_v1_students__student_id__legacy_fee_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Legacy Fee History",
+        "tags": [
+          "migration"
         ]
       }
     },

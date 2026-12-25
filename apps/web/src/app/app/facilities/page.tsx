@@ -9,7 +9,8 @@ import { formatDateTime, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
-type Resource = { id: string; name: string; kind: string; capacity: number };
+type Resource = { id: string; name: string; kind: string; capacity: number; requires_approval?: boolean };
+type BookingRequest = { id: string; resource: string; kind: string; starts_at: string; ends_at: string; purpose: string; attendees: number; booked_by: string | null; mine: boolean; series_id: string | null };
 type Booking = { id: string; resource_id: string; resource: string; starts_at: string; ends_at: string; purpose: string; attendees: number; booked_by: string | null; mine: boolean; can_cancel: boolean };
 type Job = { id: string; title: string; priority: string; status: string; sla_due_at: string; escalated: boolean; safety_incident: boolean; location: string | null; description: string | null; created_at: string; raised_by: string | null; assignee: string | null; assigned_to: string | null; mine: boolean };
 type Person = { user_id: string; name: string };
@@ -26,6 +27,7 @@ function Facilities() {
   const tabs = [
     ...(on("campus.facilities") && can("campus.facility.read") ? [{ id: "book", label: "Room bookings" }] : []),
     ...(on("campus.maintenance") && can("campus.maintenance.read") ? [{ id: "jobs", label: "Repairs & maintenance" }] : []),
+    ...(on("campus.facilities") && can("campus.facility.administer") ? [{ id: "requests", label: "Waiting for approval" }] : []),
     ...(on("campus.facilities") && can("campus.facility.administer") ? [{ id: "rooms", label: "Rooms & equipment" }] : []),
   ];
   const [tab, setTab] = useState(tabs[0]?.id ?? "book");
@@ -38,6 +40,7 @@ function Facilities() {
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="card stack">
         {tab === "book" && <Bookings canBook={can("campus.facility.book")} />}
         {tab === "jobs" && <Jobs canRaise={can("campus.maintenance.create")} admin={can("campus.maintenance.administer")} myId={me.user?.id} />}
+        {tab === "requests" && <Requests />}
         {tab === "rooms" && <Rooms />}
       </div>
     </>
@@ -49,13 +52,14 @@ function Bookings({ canBook }: { canBook: boolean }) {
   const [day, setDay] = useState(todayIST());
   const list = useApi<Booking[]>(`/campus/facilities/bookings?on_date=${day}`);
   const [f, setF] = useState({ resource_id: "", from: "09:00", to: "10:00", purpose: "", attendees: "" });
+  const [gear, setGear] = useState<string[]>([]);
   const [err, setErr] = useState<unknown>(null);
   const [msg, setMsg] = useState<string | null>(null);
   async function book(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setMsg(null);
     try {
-      await api("/campus/facilities/bookings", { body: { resource_id: f.resource_id, starts_at: `${day}T${f.from}:00+05:30`, ends_at: `${day}T${f.to}:00+05:30`, purpose: f.purpose, attendees: Number(f.attendees || 0) } });
-      setMsg("Booked."); setF({ ...f, purpose: "", attendees: "" }); list.reload();
+      const r = await api<{ status: string }>("/campus/facilities/bookings", { body: { resource_id: f.resource_id, starts_at: `${day}T${f.from}:00+05:30`, ends_at: `${day}T${f.to}:00+05:30`, purpose: f.purpose, attendees: Number(f.attendees || 0), with_resource_ids: gear.filter((g) => g !== f.resource_id) } });
+      setMsg(r.status === "requested" ? "Request sent. It is held until a facilities administrator approves it." : "Booked."); setF({ ...f, purpose: "", attendees: "" }); setGear([]); list.reload();
     } catch (x) { setErr(x); }
   }
   async function cancel(b: Booking) {
@@ -80,6 +84,11 @@ function Bookings({ canBook }: { canBook: boolean }) {
             <Field id="bk-to" label="To" required>{(a) => <input {...a} className="input" type="time" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />}</Field>
             <Field id="bk-att" label="People attending">{(a) => <input {...a} className="input" type="number" min={0} value={f.attendees} onChange={(e) => setF({ ...f, attendees: e.target.value })} />}</Field>
           </div>
+          {(res.data ?? []).some((r) => r.kind === "equipment" && r.id !== f.resource_id) && (
+            <fieldset className="stack"><legend className="meta">Equipment needed too (booked together, or not at all)</legend>
+              <div className="filter-bar">{(res.data ?? []).filter((r) => r.kind === "equipment" && r.id !== f.resource_id).map((r) => (
+                <label key={r.id}><input type="checkbox" checked={gear.includes(r.id)} onChange={(e) => setGear(e.target.checked ? [...gear, r.id] : gear.filter((g) => g !== r.id))} /> {r.name}</label>))}</div>
+            </fieldset>)}
           <div className="btn-row"><button type="submit" className="btn btn-primary btn-sm">Book</button></div>
         </form>
       )}
@@ -166,11 +175,11 @@ function Jobs({ canRaise, admin, myId }: { canRaise: boolean; admin: boolean; my
 
 function Rooms() {
   const list = useApi<Resource[]>("/campus/facilities/resources");
-  const [f, setF] = useState({ name: "", kind: "classroom", capacity: "", buffer: "" });
+  const [f, setF] = useState({ name: "", kind: "classroom", capacity: "", buffer: "", approval: false });
   const [err, setErr] = useState<unknown>(null);
   async function add(e: React.FormEvent) {
     e.preventDefault(); setErr(null);
-    try { await api("/campus/facilities/resources", { body: { name: f.name, kind: f.kind, capacity: Number(f.capacity || 0), buffer_minutes: Number(f.buffer || 0) } }); setF({ name: "", kind: "classroom", capacity: "", buffer: "" }); list.reload(); } catch (x) { setErr(x); }
+    try { await api("/campus/facilities/resources", { body: { name: f.name, kind: f.kind, capacity: Number(f.capacity || 0), buffer_minutes: Number(f.buffer || 0), requires_approval: f.approval } }); setF({ name: "", kind: "classroom", capacity: "", buffer: "", approval: false }); list.reload(); } catch (x) { setErr(x); }
   }
   return (
     <>
@@ -182,16 +191,45 @@ function Rooms() {
           <Field id="rm-cap" label="Seats">{(a) => <input {...a} className="input" type="number" min={0} value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} />}</Field>
           <Field id="rm-buf" label="Gap between bookings (minutes)" hint="Time to clean or set up between bookings.">{(a) => <input {...a} className="input" type="number" min={0} max={240} value={f.buffer} onChange={(e) => setF({ ...f, buffer: e.target.value })} />}</Field>
         </div>
+        <label><input type="checkbox" checked={f.approval} onChange={(e) => setF({ ...f, approval: e.target.checked })} /> Bookings need approval by a facilities administrator</label>
         {err ? <ApiErrorView error={err} /> : null}
         <div className="btn-row"><button type="submit" className="btn btn-primary btn-sm">Add</button></div>
       </form>
       {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} onRetry={list.reload} /> : !list.data?.length ? <EmptyState title="Nothing set up yet" /> : (
         <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Rooms and equipment</caption>
-          <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col" className="num">Seats</th></tr></thead>
-          <tbody>{list.data.map((r) => <tr key={r.id}><td>{r.name}</td><td>{humanize(r.kind)}</td><td className="num">{r.capacity || "—"}</td></tr>)}</tbody>
+          <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col" className="num">Seats</th><th scope="col">Approval</th></tr></thead>
+          <tbody>{list.data.map((r) => <tr key={r.id}><td>{r.name}</td><td>{humanize(r.kind)}</td><td className="num">{r.capacity || "—"}</td><td>{r.requires_approval ? "Needed" : "—"}</td></tr>)}</tbody>
         </table></div>
       )}
     </>
+  );
+}
+
+/** Requests for rooms that need approval. Someone other than the requester decides; approval re-checks clashes. */
+function Requests() {
+  const list = useApi<BookingRequest[]>("/campus/facilities/bookings/requests");
+  const [err, setErr] = useState<unknown>(null);
+  async function decide(b: BookingRequest, decision: "approve" | "reject") {
+    setErr(null);
+    try { await api(`/campus/facilities/bookings/${b.id}/decision`, { body: { decision } }); list.reload(); } catch (x) { setErr(x); }
+  }
+  if (list.loading) return <LoadingState />;
+  if (list.error) return <ApiErrorView error={list.error} onRetry={list.reload} />;
+  const seen = new Set<string>();
+  const rows = (list.data ?? []).filter((b) => !b.series_id || (seen.has(b.series_id) ? false : (seen.add(b.series_id), true)));
+  return (
+    <div className="stack">
+      {err ? <ApiErrorView error={err} /> : null}
+      {!rows.length ? <EmptyState title="No requests waiting" /> : (
+        <ul className="item-list">{rows.map((b) => (
+          <li key={b.id}><div style={{ flex: 1 }}><strong>{b.resource}</strong> {new Date(b.starts_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} {time(b.starts_at)}–{time(b.ends_at)} · {b.purpose}
+            <div className="meta">by {b.mine ? "you" : b.booked_by ?? "—"}{b.attendees ? ` · ${b.attendees} people` : ""}{b.series_id ? " · with equipment" : ""}</div></div>
+            {b.mine ? <span className="meta">Someone else approves your request.</span> : <>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => decide(b, "approve")}>Approve</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => decide(b, "reject")}>Decline</button></>}
+          </li>))}
+        </ul>)}
+    </div>
   );
 }
 

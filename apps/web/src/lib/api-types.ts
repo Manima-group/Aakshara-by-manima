@@ -2770,8 +2770,30 @@ export interface paths {
          */
         get: operations["list_bookings_api_v1_campus_facilities_bookings_get"];
         put?: never;
-        /** Book */
+        /**
+         * Book
+         * @description Reserve a room/field/lab and any shared equipment for the same slot (V4-17.01.01). Confirmed bookings never
+         *     overlap (exclusion constraint + turnaround buffer); a resource that needs approval is held as a request until a
+         *     different person with facility admin rights confirms it.
+         */
         post: operations["book_api_v1_campus_facilities_bookings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/facilities/bookings/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Booking Requests */
+        get: operations["booking_requests_api_v1_campus_facilities_bookings_requests_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2789,6 +2811,26 @@ export interface paths {
         put?: never;
         /** Cancel Booking */
         post: operations["cancel_booking_api_v1_campus_facilities_bookings__booking_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/facilities/bookings/{booking_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Booking
+         * @description Approve or decline a held request (with the rest of its equipment). Approval re-checks every item for clashes.
+         */
+        post: operations["decide_booking_api_v1_campus_facilities_bookings__booking_id__decision_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5617,6 +5659,65 @@ export interface paths {
         get: operations["script_file_api_v1_exams_my_scripts__script_id__file_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/papers/{paper_id}/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exam Desk */
+        get: operations["exam_desk_api_v1_exams_papers__paper_id__desk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/papers/{paper_id}/desk/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exam Desk Close
+         * @description Close the desk once every room has accounted for its papers and booklets. A shortfall can be closed only with
+         *     an explanation, which is recorded as a booklet incident for each room concerned.
+         */
+        post: operations["exam_desk_close_api_v1_exams_papers__paper_id__desk_close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/papers/{paper_id}/desk/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exam Desk Move
+         * @description Question papers leave the desk only on the exam day and only to a seated room's assigned invigilator; nothing
+         *     can come back from a room beyond what went there, and the desk cannot issue more than it holds.
+         */
+        post: operations["exam_desk_move_api_v1_exams_papers__paper_id__desk_movements_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11158,6 +11259,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/{student_id}/legacy-fee-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Legacy Fee History */
+        get: operations["legacy_fee_history_api_v1_students__student_id__legacy_fee_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students/{student_id}/lifecycle": {
         parameters: {
             query?: never;
@@ -12486,6 +12604,11 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** BookingDecisionIn */
+        BookingDecisionIn: {
+            /** Decision */
+            decision: string;
+        };
         /** BookmarkIn */
         BookmarkIn: {
             /** Lesson Key */
@@ -12887,6 +13010,30 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** DeskCloseIn */
+        DeskCloseIn: {
+            /** Explanation */
+            explanation?: string | null;
+        };
+        /** DeskMoveIn */
+        DeskMoveIn: {
+            /** Action */
+            action: string;
+            /** Handed To */
+            handed_to?: string | null;
+            /** Item */
+            item: string;
+            /** Note */
+            note?: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Room Id */
+            room_id?: string | null;
+            /** Serial From */
+            serial_from?: string | null;
+            /** Serial To */
+            serial_to?: string | null;
         };
         /** DeviceBatchIn */
         DeviceBatchIn: {
@@ -14771,6 +14918,11 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+            /**
+             * Requires Approval
+             * @default false
+             */
+            requires_approval: boolean;
         };
         /** RespondIn */
         RespondIn: {
@@ -15935,6 +16087,8 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+            /** With Resource Ids */
+            with_resource_ids?: string[];
         };
         /** CancelIn */
         aakshara__modules__campus__routes_facilities__CancelIn: {
@@ -22908,6 +23062,26 @@ export interface operations {
             };
         };
     };
+    booking_requests_api_v1_campus_facilities_bookings_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     cancel_booking_api_v1_campus_facilities_bookings__booking_id__cancel_post: {
         parameters: {
             query?: never;
@@ -22918,6 +23092,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_booking_api_v1_campus_facilities_bookings__booking_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingDecisionIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -28770,6 +28979,107 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exam_desk_api_v1_exams_papers__paper_id__desk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exam_desk_close_api_v1_exams_papers__paper_id__desk_close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskCloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exam_desk_move_api_v1_exams_papers__paper_id__desk_movements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39808,6 +40118,37 @@ export interface operations {
             path: {
                 student_id: string;
                 guardian_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    legacy_fee_history_api_v1_students__student_id__legacy_fee_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
             };
             cookie?: never;
         };

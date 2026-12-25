@@ -67,7 +67,7 @@ function Detail({ id }: { id: string }) {
 }
 
 type Reg = { id: string; student_id: string; full_name: string | null; admission_no: string | null; eligible: boolean; snapshot: { attendance_pct: string | null; min_pct: number } | null; exception_reason: string | null; hall_ticket_requested: boolean };
-type Plan = { rooms: { id: string; code: string; capacity: number; kind: string; busy: boolean }[]; seats: { room: string | null; seat_no: number; full_name: string | null; admission_no: string | null }[]; invigilators: { room: string | null; name: string | null }[] };
+type Plan = { rooms: { id: string; code: string; capacity: number; kind: string; busy: boolean }[]; seats: { room: string | null; seat_no: number; full_name: string | null; admission_no: string | null }[]; invigilators: { room: string | null; room_id?: string; user_id?: string; name: string | null }[] };
 
 function HallTab({ o, can }: { o: Overview; can: (p: string) => boolean }) {
   const admin = can("exams.exam.administer");
@@ -152,7 +152,63 @@ function SeatPlan({ paperId, need, admin }: { paperId: string; need: number; adm
         </table></div>
       )}
       {p.invigilators.length > 0 && <p className="meta">Invigilators: {p.invigilators.map((i) => `${i.name} (${i.room})`).join(", ")}</p>}
+      {admin && p.seats.length > 0 && <ExamDesk paperId={paperId} invigilators={p.invigilators} />}
     </div>
+  );
+}
+
+type DeskCount = { issued: number; return_used: number; return_unused: number; spoiled: number; outstanding: number };
+type Desk = { desk_stock: { question_paper: number; answer_booklet: number }; closed_at: string | null; unaccounted_rooms: string[];
+  rooms: { room_id: string; room: string; seated: number; question_paper: DeskCount; answer_booklet: DeskCount }[] };
+const DESK_ACTIONS: [string, string][] = [["stock_in", "Received at the desk"], ["issue", "Handed to room"], ["return_used", "Returned (used)"], ["return_unused", "Returned (unused)"], ["spoiled", "Spoiled"]];
+
+/** Exam desk: count papers and booklets in, out to each room's invigilator, and back. Closes when all are accounted for. */
+function ExamDesk({ paperId, invigilators }: { paperId: string; invigilators: { room: string | null; room_id?: string; user_id?: string; name: string | null }[] }) {
+  const desk = useApi<Desk>(`/exams/papers/${paperId}/desk`);
+  const [f, setF] = useState({ item: "answer_booklet", action: "stock_in", quantity: "", room_id: "", serial_from: "", serial_to: "" });
+  const [why, setWhy] = useState("");
+  const [err, setErr] = useState<unknown>(null);
+  const handedTo = invigilators.find((i) => i.room_id === f.room_id)?.user_id ?? null;
+  async function move(e: FormEvent) {
+    e.preventDefault(); setErr(null);
+    try {
+      await api(`/exams/papers/${paperId}/desk/movements`, { body: { item: f.item, action: f.action, quantity: Number(f.quantity), room_id: f.action === "stock_in" ? null : f.room_id || null, handed_to: f.action === "stock_in" || f.action === "spoiled" ? null : handedTo, serial_from: f.serial_from || null, serial_to: f.serial_to || null } });
+      setF({ ...f, quantity: "", serial_from: "", serial_to: "" }); desk.reload();
+    } catch (x) { setErr(x); }
+  }
+  async function close() {
+    setErr(null);
+    try { await api(`/exams/papers/${paperId}/desk/close`, { body: why ? { explanation: why } : {} }); desk.reload(); } catch (x) { setErr(x); }
+  }
+  if (desk.loading) return <LoadingState />;
+  if (desk.error) return <ApiErrorView error={desk.error} onRetry={desk.reload} />;
+  const d = desk.data!;
+  return (
+    <section className="card stack" aria-labelledby="dk-h">
+      <h3 id="dk-h" className="h4">Exam desk</h3>
+      <p className="meta">At the desk: {d.desk_stock.question_paper} question papers, {d.desk_stock.answer_booklet} answer booklets.{d.closed_at ? ` Closed ${formatDateTime(d.closed_at)}.` : ""}</p>
+      <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Room balances</caption>
+        <thead><tr><th scope="col">Room</th><th scope="col" className="num">Seated</th><th scope="col" className="num">Papers out</th><th scope="col" className="num">Booklets out</th><th scope="col" className="num">Booklets back</th><th scope="col" className="num">Spoiled</th><th scope="col" className="num">Still in room</th></tr></thead>
+        <tbody>{d.rooms.map((r) => <tr key={r.room_id} className={r.answer_booklet.outstanding || r.question_paper.outstanding ? "row-warn" : ""}><td>{r.room}</td><td className="num">{r.seated}</td><td className="num">{r.question_paper.issued}</td><td className="num">{r.answer_booklet.issued}</td><td className="num">{r.answer_booklet.return_used + r.answer_booklet.return_unused}</td><td className="num">{r.answer_booklet.spoiled}</td><td className="num">{r.answer_booklet.outstanding + r.question_paper.outstanding}</td></tr>)}</tbody>
+      </table></div>
+      {err ? <ApiErrorView error={err} /> : null}
+      {!d.closed_at && <>
+        <form className="filter-bar" onSubmit={move} aria-label="Record a desk movement">
+          <select className="select" aria-label="Item" value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })}><option value="answer_booklet">Answer booklets</option><option value="question_paper">Question papers</option></select>
+          <select className="select" aria-label="What happened" value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })}>{DESK_ACTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          {f.action !== "stock_in" && <select className="select" aria-label="Room" required value={f.room_id} onChange={(e) => setF({ ...f, room_id: e.target.value })}><option value="">Room…</option>{d.rooms.map((r) => <option key={r.room_id} value={r.room_id}>{r.room}</option>)}</select>}
+          <input className="input" style={{ maxWidth: 100 }} type="number" min={1} required aria-label="How many" placeholder="How many" value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} />
+          <input className="input" style={{ maxWidth: 120 }} aria-label="First serial" placeholder="Serial from" value={f.serial_from} onChange={(e) => setF({ ...f, serial_from: e.target.value })} />
+          <input className="input" style={{ maxWidth: 120 }} aria-label="Last serial" placeholder="Serial to" value={f.serial_to} onChange={(e) => setF({ ...f, serial_to: e.target.value })} />
+          <button type="submit" className="btn btn-primary btn-sm">Record</button>
+        </form>
+        {f.action === "issue" && f.room_id && !handedTo && <p className="meta">Assign an invigilator to this room first; papers are handed only to them.</p>}
+        <div className="filter-bar">
+          {d.unaccounted_rooms.length > 0 && <input className="input" style={{ maxWidth: 360 }} aria-label="Why items are missing" placeholder="Explain what is missing (recorded as an incident)" value={why} onChange={(e) => setWhy(e.target.value)} />}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={close}>Close the desk</button>
+        </div>
+      </>}
+    </section>
   );
 }
 

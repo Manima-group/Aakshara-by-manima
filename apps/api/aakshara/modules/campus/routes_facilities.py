@@ -37,6 +37,7 @@ class ResourceIn(BaseModel):
     kind: str = Field(pattern="^(classroom|auditorium|lab|field|equipment|room)$")
     capacity: int = Field(default=0, ge=0)
     buffer_minutes: int = Field(default=0, ge=0, le=240)
+    requires_approval: bool = False
 
 
 class BookingIn(BaseModel):
@@ -45,12 +46,18 @@ class BookingIn(BaseModel):
     ends_at: datetime
     purpose: str = Field(min_length=2, max_length=200)
     attendees: int = Field(default=0, ge=0)
+    # shared equipment needed with the room (projector, PA system...): all of it is reserved together or nothing is
+    with_resource_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
 
     @model_validator(mode="after")
     def _range(self):
         if aware(self.ends_at) <= aware(self.starts_at):
             raise ValueError("ends_at must be after starts_at")
         return self
+
+
+class BookingDecisionIn(BaseModel):
+    decision: str = Field(pattern=r"^(approve|reject)$")
 
 
 class TicketIn(BaseModel):
@@ -134,7 +141,7 @@ def add_resource(body: ResourceIn, ctx: Ctx = access("campus.facilities", "campu
     if body.campus_id and not campus_allowed(ctx, body.campus_id):
         raise NotFound("Campus not found")
     r = FacilityResource(campus_id=body.campus_id, name=clean_plain(body.name), kind=body.kind, capacity=body.capacity,
-                         buffer_minutes=body.buffer_minutes)
+                         buffer_minutes=body.buffer_minutes, requires_approval=body.requires_approval)
     ctx.db.add(r)
     ctx.db.flush()
     return {"id": str(r.id)}
@@ -142,34 +149,112 @@ def add_resource(body: ResourceIn, ctx: Ctx = access("campus.facilities", "campu
 
 @router.get("/facilities/resources")
 def list_resources(ctx: Ctx = access("campus.facilities", "campus.facility.read")):
-    return [{"id": str(r.id), "name": r.name, "kind": r.kind, "capacity": r.capacity}
+    return [{"id": str(r.id), "name": r.name, "kind": r.kind, "capacity": r.capacity,
+             "requires_approval": r.requires_approval}
             for r in ctx.db.scalars(select(FacilityResource).order_by(FacilityResource.name))
             if not r.campus_id or campus_allowed(ctx, r.campus_id)]
 
 
 @router.post("/facilities/bookings", status_code=201)
 def book(body: BookingIn, ctx: Ctx = access("campus.facilities", "campus.facility.book")):
-    r = get_or_404(ctx, FacilityResource, body.resource_id, "Resource")
+    """Reserve a room/field/lab and any shared equipment for the same slot (V4-17.01.01). Confirmed bookings never
+    overlap (exclusion constraint + turnaround buffer); a resource that needs approval is held as a request until a
+    different person with facility admin rights confirms it."""
+    main = _bookable(ctx, body.resource_id)
     starts, ends = aware(body.starts_at), aware(body.ends_at)
-    if r.capacity and body.attendees > r.capacity:
+    if main.capacity and body.attendees > main.capacity:
         raise Unprocessable("Attendees exceed resource capacity", code="capacity_exceeded")
-    buf = timedelta(minutes=r.buffer_minutes)
-    if buf:
-        clash = ctx.db.scalar(select(FacilityBooking.id).where(
-            FacilityBooking.resource_id == r.id, FacilityBooking.status == "confirmed",
-            FacilityBooking.starts_at < ends + buf, FacilityBooking.ends_at > starts - buf))
-        if clash:
-            raise Conflict("Resource is already booked (including turnaround buffer)", code="booking_overlap")
-    b = FacilityBooking(resource_id=r.id, starts_at=starts, ends_at=ends, purpose=clean_plain(body.purpose),
-                        attendees=body.attendees, status="confirmed")
+    extra = []
+    for rid in dict.fromkeys(body.with_resource_ids):
+        if rid == main.id:
+            continue
+        r = _bookable(ctx, rid)
+        if r.kind != "equipment":
+            raise Unprocessable("Only shared equipment can be added to a booking", code="not_equipment")
+        extra.append(r)
+    admin = ctx.principal.has("campus.facility.administer")
+    status = "requested" if any(r.requires_approval for r in [main, *extra]) and not admin else "confirmed"
+    series = uuid.uuid4() if extra else None
+    made = []
     try:
-        with ctx.db.begin_nested():
-            ctx.db.add(b)
-            ctx.db.flush()
+        with ctx.db.begin_nested():  # all or nothing: a clash on any item books none of them
+            for r in [main, *extra]:
+                if status == "confirmed":
+                    _check_clear(ctx, r, starts, ends)
+                b = FacilityBooking(resource_id=r.id, starts_at=starts, ends_at=ends, purpose=clean_plain(body.purpose),
+                                    attendees=body.attendees if r is main else 0, status=status, series_id=series)
+                ctx.db.add(b)
+                ctx.db.flush()
+                made.append(b)
     except IntegrityError as exc:  # ex_facility_booking_overlap: race-safe backstop
         raise Conflict("Resource is already booked for that time", code="booking_overlap") from exc
-    ctx.audit("facility.booked", "facility_booking", b.id, after={"resource": r.name})
-    return {"id": str(b.id), "status": b.status}
+    for b, r in zip(made, [main, *extra], strict=True):
+        ctx.audit("facility.booked" if status == "confirmed" else "facility.booking.requested", "facility_booking", b.id,
+                  after={"resource": r.name})
+    return {"id": str(made[0].id), "status": status,
+            "items": [{"id": str(b.id), "resource_id": str(b.resource_id)} for b in made]}
+
+
+def _bookable(ctx: Ctx, resource_id) -> FacilityResource:
+    r = get_or_404(ctx, FacilityResource, resource_id, "Resource")
+    if r.campus_id and not campus_allowed(ctx, r.campus_id):
+        raise NotFound("Resource not found")
+    return r
+
+
+def _check_clear(ctx: Ctx, r: FacilityResource, starts, ends, skip_id=None) -> None:
+    buf = timedelta(minutes=r.buffer_minutes)
+    q = select(FacilityBooking.id).where(FacilityBooking.resource_id == r.id, FacilityBooking.status == "confirmed",
+                                         FacilityBooking.starts_at < ends + buf, FacilityBooking.ends_at > starts - buf)
+    if skip_id is not None:
+        q = q.where(FacilityBooking.id != skip_id)
+    if ctx.db.scalar(q):
+        raise Conflict(f"{r.name} is already booked for that time (including turnaround)", code="booking_overlap")
+
+
+@router.get("/facilities/bookings/requests")
+def booking_requests(ctx: Ctx = access("campus.facilities", "campus.facility.administer")):
+    rows = ctx.db.execute(select(FacilityBooking, FacilityResource).join(
+        FacilityResource, FacilityResource.id == FacilityBooking.resource_id).where(FacilityBooking.status == "requested")
+        .order_by(FacilityBooking.starts_at)).all()
+    rows = [(b, r) for b, r in rows if not r.campus_id or campus_allowed(ctx, r.campus_id)]
+    names = _names(ctx, [b.created_by for b, _ in rows])
+    return [{"id": str(b.id), "resource": r.name, "kind": r.kind, "starts_at": b.starts_at.isoformat(),
+             "ends_at": b.ends_at.isoformat(), "purpose": b.purpose, "attendees": b.attendees,
+             "booked_by": names.get(b.created_by), "mine": b.created_by == ctx.user_id,
+             "series_id": str(b.series_id) if b.series_id else None} for b, r in rows]
+
+
+@router.post("/facilities/bookings/{booking_id}/decision")
+def decide_booking(booking_id: uuid.UUID, body: BookingDecisionIn,
+                   ctx: Ctx = access("campus.facilities", "campus.facility.administer")):
+    """Approve or decline a held request (with the rest of its equipment). Approval re-checks every item for clashes."""
+    first = get_or_404(ctx, FacilityBooking, booking_id, "Booking")
+    group = [first] if first.series_id is None else list(ctx.db.scalars(select(FacilityBooking).where(
+        FacilityBooking.series_id == first.series_id, FacilityBooking.status == "requested").with_for_update()))
+    if first.status != "requested":
+        raise Conflict("This booking was already decided", code="invalid_state")
+    if first.created_by == ctx.user_id:
+        raise Forbidden("Someone else must approve a booking you asked for", code="separation_of_duties")
+    res = {b.id: ctx.db.get(FacilityResource, b.resource_id) for b in group}
+    if any(r.campus_id and not campus_allowed(ctx, r.campus_id) for r in res.values()):
+        raise NotFound("Booking not found")
+    if body.decision == "reject":
+        for b in group:
+            b.status = "cancelled"
+            ctx.audit("facility.booking.rejected", "facility_booking", b.id)
+        return {"id": str(first.id), "status": "rejected"}
+    try:
+        with ctx.db.begin_nested():
+            for b in group:
+                _check_clear(ctx, res[b.id], b.starts_at, b.ends_at, skip_id=b.id)
+                b.status = "confirmed"
+                ctx.db.flush()
+    except IntegrityError as exc:
+        raise Conflict("Resource is already booked for that time", code="booking_overlap") from exc
+    for b in group:
+        ctx.audit("facility.booking.approved", "facility_booking", b.id, after={"resource": res[b.id].name})
+    return {"id": str(first.id), "status": "confirmed"}
 
 
 @router.get("/facilities/bookings")
@@ -196,9 +281,12 @@ def cancel_booking(booking_id: uuid.UUID, ctx: Ctx = access("campus.facilities",
     b = get_or_404(ctx, FacilityBooking, booking_id, "Booking")
     if b.created_by != ctx.user_id and "campus.facility.administer" not in ctx.principal.permissions:
         raise NotFound("Booking not found")
-    b.status = "cancelled"
-    ctx.audit("facility.booking.cancelled", "facility_booking", b.id)
-    return {"id": str(b.id), "status": b.status}
+    group = [b] if b.series_id is None else list(ctx.db.scalars(select(FacilityBooking).where(
+        FacilityBooking.series_id == b.series_id, FacilityBooking.status != "cancelled")))
+    for x in group:  # the room and the equipment booked with it are released together
+        x.status = "cancelled"
+        ctx.audit("facility.booking.cancelled", "facility_booking", x.id)
+    return {"id": str(b.id), "status": "cancelled", "released": len(group)}
 
 
 # ---------------- Maintenance ----------------
