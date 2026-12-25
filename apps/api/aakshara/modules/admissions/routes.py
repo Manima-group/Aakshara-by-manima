@@ -21,6 +21,7 @@ from ...security.captcha import verify_captcha
 from ..academics.models import AcademicYear
 from ..entitlements.resolver import resolve
 from ..tenancy.models import Tenant
+from . import funnel as funnel_cfg
 from . import service as svc
 from .models import (
     Application,
@@ -151,15 +152,18 @@ class ActivityIn(BaseModel):
     kind: Literal["call", "visit", "interview", "note", "follow_up"]
     note: str | None = Field(default=None, max_length=2000)
     scheduled_at: datetime | None = None
-    stage: Literal["new", "contacted", "visit", "applied", "won", "lost", "waitlisted"] | None = None
-    lost_reason: str | None = Field(default=None, max_length=500)
+    stage: str | None = Field(default=None, max_length=20)  # one of the institution's funnel stages
+    lost_reason: str | None = Field(default=None, max_length=500)  # reason for lost or waitlisted
 
 
 @router.post("/admissions/leads/{lead_id}/activities", status_code=201)
 def lead_activity(lead_id: uuid.UUID, body: ActivityIn, ctx: Ctx = access(CRM, "admissions.lead.update")):
     lead = _lead_for_update(ctx, lead_id)
-    if body.stage == "lost" and not body.lost_reason:
-        raise Unprocessable("Lost reason required", code="lost_reason_required")
+    reason = clean_plain(body.lost_reason) if body.lost_reason else None
+    if body.stage and body.stage != lead.stage:
+        if body.stage == "applied":
+            raise Unprocessable("A lead becomes Applied when an application is started", code="stage_system_only")
+        funnel_cfg.check_move(ctx.db, ctx.tenant_id, body.stage, reason)
     ctx.db.add(LeadActivity(tenant_id=ctx.tenant_id, lead_id=lead.id, kind=body.kind,
                             note=clean_plain(body.note) if body.note else None, scheduled_at=body.scheduled_at,
                             created_by=ctx.user_id))
@@ -167,9 +171,11 @@ def lead_activity(lead_id: uuid.UUID, body: ActivityIn, ctx: Ctx = access(CRM, "
         lead.next_follow_up = body.scheduled_at
     if body.stage and body.stage != lead.stage:
         before = lead.stage
-        lead.stage, lead.lost_reason = body.stage, body.lost_reason
+        lead.stage = body.stage
+        lead.lost_reason = reason if body.stage == "lost" else None
+        lead.waitlist_reason = reason if body.stage == "waitlisted" else None
         ctx.audit("lead.stage", "adm_lead", lead.id, before={"stage": before}, after={"stage": lead.stage},
-                  reason=body.lost_reason)
+                  reason=reason)
     return {"ok": True}
 
 
@@ -180,9 +186,36 @@ def funnel(ctx: Ctx = access(CRM, "admissions.lead.read")):
         select(Campaign.code, func.count(Lead.id)).select_from(Lead).outerjoin(Campaign, Campaign.id == Lead.campaign_id)
         .group_by(Campaign.code)).all()]
     apps = dict(ctx.db.execute(select(Application.status, func.count()).group_by(Application.status)).all())
-    return {"leads_by_stage": by_stage, "leads_by_campaign": by_campaign, "applications_by_status": apps,
+    cfg = funnel_cfg.config(ctx.db, ctx.tenant_id)
+    lost = [{"reason": r or "not given", "leads": n} for r, n in ctx.db.execute(
+        select(Lead.lost_reason, func.count()).where(Lead.stage == "lost").group_by(Lead.lost_reason)).all()]
+    waitlisted = [{"reason": r or "not given", "leads": n} for r, n in ctx.db.execute(
+        select(Lead.waitlist_reason, func.count()).where(Lead.stage == "waitlisted").group_by(Lead.waitlist_reason)).all()]
+    return {"stages": [{**st, "leads": by_stage.get(st["key"], 0)} for st in cfg["stages"]],
+            "lost_by_reason": lost, "waitlisted_by_reason": waitlisted, "leads_by_stage": by_stage, "leads_by_campaign": by_campaign, "applications_by_status": apps,
             "definition": "Counts of current records by stage/status; campaign attribution from lead.campaign_id",
             "as_of": datetime.now(UTC).isoformat()}
+
+
+class FunnelIn(BaseModel):
+    stages: list[dict] = Field(min_length=5, max_length=15)
+    lost_reasons: list[str] = Field(default_factory=list, max_length=20)
+    waitlist_reasons: list[str] = Field(default_factory=list, max_length=20)
+
+
+@router.get("/admissions/funnel-config")
+def get_funnel_config(ctx: Ctx = access(CRM, "admissions.lead.read")):
+    return {**funnel_cfg.config(ctx.db, ctx.tenant_id), "system_stages": list(funnel_cfg.SYSTEM)}
+
+
+@router.put("/admissions/funnel-config")
+def put_funnel_config(body: FunnelIn, ctx: Ctx = access(CRM, "admissions.lead.configure")):
+    clean = funnel_cfg.validate(ctx.db, ctx.tenant_id, body.model_dump())
+    t = ctx.db.get(Tenant, ctx.tenant_id, with_for_update=True)
+    before = (t.settings or {}).get("admissions_funnel")
+    t.settings = {**(t.settings or {}), "admissions_funnel": clean}
+    ctx.audit("admissions.funnel_configured", "tenant", t.id, before={"funnel": before}, after={"funnel": clean})
+    return {**clean, "system_stages": list(funnel_cfg.SYSTEM)}
 
 
 # ---------------- Seat pools ----------------

@@ -352,6 +352,61 @@ class PosOrder(TenantModel):
     __table_args__ = (UniqueConstraint("tenant_id", "idempotency_key"),)
 
 
+class MealPlan(TenantModel):
+    """A canteen meal plan sold for a period (V4-16.03.01): e.g. "Lunch, Term 1"."""
+
+    __tablename__ = "meal_plan"
+    code: Mapped[str] = mapped_column(String(30))
+    name: Mapped[str] = mapped_column(String(120))
+    meal: Mapped[str] = mapped_column(String(20))  # breakfast|lunch|snack|dinner
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    price_minor: Mapped[int]
+    valid_from: Mapped[date] = mapped_column(Date)
+    valid_to: Mapped[date] = mapped_column(Date)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    __table_args__ = (UniqueConstraint("tenant_id", "code"), CheckConstraint("price_minor >= 0", name="meal_price_nonneg"))
+
+
+class MealSubscription(TenantModel):
+    __tablename__ = "meal_subscription"
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meal_plan.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active|cancelled
+    charge_key: Mapped[str] = mapped_column(String(120))
+    cancelled_at: Mapped[datetime | None]
+    __table_args__ = (Index("uq_meal_subscription_active", "tenant_id", "plan_id", "student_id", unique=True,
+                            postgresql_where=text("status = 'active'")),)
+
+
+class MealToken(TenantModel):
+    """One meal served: at most one per student, meal and institution day."""
+
+    __tablename__ = "meal_token"
+    subscription_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meal_subscription.id"))
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    meal: Mapped[str] = mapped_column(String(20))
+    served_on: Mapped[date] = mapped_column(Date)
+    token_no: Mapped[int]
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    __table_args__ = (UniqueConstraint("tenant_id", "student_id", "meal", "served_on"),)
+
+
+class CanteenDayClose(TenantModel):
+    """Counter close for one institution day and campus: expected cash vs counted, tokens served."""
+
+    __tablename__ = "canteen_day_close"
+    day: Mapped[date] = mapped_column(Date)
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    totals: Mapped[dict] = mapped_column(JSON)
+    cash_expected_minor: Mapped[int]
+    cash_counted_minor: Mapped[int]
+    variance_minor: Mapped[int]
+    tokens_served: Mapped[int]
+    note: Mapped[str | None] = mapped_column(String(300))
+    scope: Mapped[str] = mapped_column(String(40))  # campus id, or "all" for counters without a campus
+    __table_args__ = (UniqueConstraint("tenant_id", "day", "scope"),)
+
+
 class Vendor(TenantModel):
     __tablename__ = "vendor"
     name: Mapped[str] = mapped_column(String(200))

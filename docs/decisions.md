@@ -261,3 +261,19 @@ Question papers and answer booklets are tracked per paper in an append-only ledg
 at the desk, handed to a seated room's assigned invigilator, returned used or unused, or spoiled. Question papers leave
 the desk only on the paper's date (institution day). Balances are computed, never edited. The desk closes only when
 every room has nothing outstanding, or with an explanation, which is recorded as a booklet incident per room.
+
+## D-FUNNEL-01 Institution enquiry stages (2026-12-25)
+Each institution keeps its own enquiry stages (names, order, extra working stages such as "Entrance test") in
+tenant settings. New enquiry (first), Applied (set only when an application starts), Enrolled, Lost and Waitlisted
+are fixed because the system relies on them. Lost and Waitlisted always need a reason; when the institution keeps a
+reasons list, the reason must come from it. A stage that still holds enquiries cannot be removed. Principals, campus
+admins and owners configure; counsellors only move enquiries.
+
+## D-MEAL-01 Meal plans, tokens and day close (2026-12-25)
+A meal plan is billed once to the family's account through finance (fee head CANTEEN, outbox charge); cancelling it
+cancels the unpaid part and sends any collected part to a refund request (D-CHG-01). The counter serves one token per
+student, meal and institution day, only while an active plan covers it, and shows the student's recorded allergen
+names (not severity or notes) so nothing unsafe is served. For this, the store manager role can look up students
+(masked like other operational roles). The day close compares cash sales with cash counted (a difference needs a
+note) and then that counter takes no more sales or tokens for the day. Spending a prepaid balance at the counter is
+not built yet: counter sales are cash or billed to the family's account.

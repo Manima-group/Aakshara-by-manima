@@ -26,13 +26,13 @@ const STATUS_TONE: Record<string, [string, string]> = {
 };
 
 /** Status label with text + icon; colour is never the only signal. */
-export function StatusBadge({ status }: { status: string | null | undefined }) {
+export function StatusBadge({ status, label }: { status: string | null | undefined; label?: string }) {
   const s = status ?? "unknown";
   const [cls, icon] = STATUS_TONE[s] ?? ["badge-info", "•"];
   return (
     <span className={`badge ${cls}`}>
       <span aria-hidden="true">{icon}</span>
-      {humanize(s)}
+      {label ?? humanize(s)}
     </span>
   );
 }

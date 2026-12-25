@@ -1668,6 +1668,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admissions/funnel-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Funnel Config */
+        get: operations["get_funnel_config_api_v1_admissions_funnel_config_get"];
+        /** Put Funnel Config */
+        put: operations["put_funnel_config_api_v1_admissions_funnel_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admissions/leads": {
         parameters: {
             query?: never;
@@ -2228,6 +2246,106 @@ export interface paths {
         put?: never;
         /** Move Asset */
         post: operations["move_asset_api_v1_campus_assets__asset_id__movements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/canteen/day-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Canteen Day Close
+         * @description Close today's counter: cash sales expected vs cash counted (variance kept), totals by payment mode, meal
+         *     tokens served. After closing, that counter takes no more sales or tokens for the day.
+         */
+        post: operations["canteen_day_close_api_v1_campus_canteen_day_close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/canteen/meal-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Meal Plans */
+        get: operations["list_meal_plans_api_v1_campus_canteen_meal_plans_get"];
+        put?: never;
+        /** Add Meal Plan */
+        post: operations["add_meal_plan_api_v1_campus_canteen_meal_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/canteen/meal-plans/{plan_id}/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe Meal
+         * @description Enrol a student; the plan price is billed to the family's account through finance (fee head CANTEEN).
+         */
+        post: operations["subscribe_meal_api_v1_campus_canteen_meal_plans__plan_id__subscriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/canteen/meal-subscriptions/{sub_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Meal
+         * @description Stop the plan: the unpaid part of the charge is cancelled; money already paid goes to a refund request.
+         */
+        post: operations["cancel_meal_api_v1_campus_canteen_meal_subscriptions__sub_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/canteen/meal-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue Meal Token
+         * @description Serve one meal: needs an active plan for this meal covering today; one token per student, meal and day.
+         *     The counter sees the student's recorded allergens (names only) so nothing unsafe is served.
+         */
+        post: operations["issue_meal_token_api_v1_campus_canteen_meal_tokens_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12114,7 +12232,7 @@ export interface components {
             /** Scheduled At */
             scheduled_at?: string | null;
             /** Stage */
-            stage?: ("new" | "contacted" | "visit" | "applied" | "won" | "lost" | "waitlisted") | null;
+            stage?: string | null;
         };
         /** AdjustIn */
         AdjustIn: {
@@ -12946,6 +13064,15 @@ export interface components {
              */
             note: string;
         };
+        /** DayCloseIn */
+        DayCloseIn: {
+            /** Campus Id */
+            campus_id?: string | null;
+            /** Cash Counted Minor */
+            cash_counted_minor: number;
+            /** Note */
+            note?: string | null;
+        };
         /** DelegationIn */
         DelegationIn: {
             /** Reason */
@@ -13461,6 +13588,17 @@ export interface components {
             /** Photo File Id */
             photo_file_id?: string | null;
         };
+        /** FunnelIn */
+        FunnelIn: {
+            /** Lost Reasons */
+            lost_reasons?: string[];
+            /** Stages */
+            stages: {
+                [key: string]: unknown;
+            }[];
+            /** Waitlist Reasons */
+            waitlist_reasons?: string[];
+        };
         /** GRNIn */
         GRNIn: {
             /** Lines */
@@ -13907,6 +14045,29 @@ export interface components {
              * Format: uuid
              */
             subject_id: string;
+        };
+        /** MealPlanIn */
+        MealPlanIn: {
+            /** Campus Id */
+            campus_id?: string | null;
+            /** Code */
+            code: string;
+            /** Meal */
+            meal: string;
+            /** Name */
+            name: string;
+            /** Price Minor */
+            price_minor: number;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+            /**
+             * Valid To
+             * Format: date
+             */
+            valid_to: string;
         };
         /** MedicationIn */
         MedicationIn: {
@@ -15348,6 +15509,14 @@ export interface components {
             /** Semester */
             semester?: number | null;
         };
+        /** SubscribeIn */
+        SubscribeIn: {
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+        };
         /** SwitchIn */
         SwitchIn: {
             /** Tenant Slug */
@@ -15490,6 +15659,18 @@ export interface components {
         TokenIn: {
             /** Token */
             token: string;
+        };
+        /** TokenIssueIn */
+        TokenIssueIn: {
+            /** Campus Id */
+            campus_id?: string | null;
+            /** Meal */
+            meal: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
         };
         /** TransferDecisionIn */
         TransferDecisionIn: {
@@ -20698,6 +20879,59 @@ export interface operations {
             };
         };
     };
+    get_funnel_config_api_v1_admissions_funnel_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    put_funnel_config_api_v1_admissions_funnel_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FunnelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_leads_api_v1_admissions_leads_get: {
         parameters: {
             query?: {
@@ -21777,6 +22011,191 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["aakshara__modules__campus__routes_assets__MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    canteen_day_close_api_v1_campus_canteen_day_close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayCloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_meal_plans_api_v1_campus_canteen_meal_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    add_meal_plan_api_v1_campus_canteen_meal_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscribe_meal_api_v1_campus_canteen_meal_plans__plan_id__subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscribeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_meal_api_v1_campus_canteen_meal_subscriptions__sub_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_meal_token_api_v1_campus_canteen_meal_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenIssueIn"];
             };
         };
         responses: {

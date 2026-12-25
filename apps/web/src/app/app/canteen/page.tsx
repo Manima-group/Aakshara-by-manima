@@ -100,9 +100,75 @@ function Counter() {
           </section>
         </div>
       </div>
+      <Meals canServe={canSell} admin={canCancel} />
       <ConfirmDialog open={!!cancel} title="Cancel this sale?" destructive confirmLabel="Cancel sale" onCancel={() => setCancel(null)} onConfirm={doCancel}
         body={<p>The items go back into stock. Refund any cash by hand; account charges are reversed by the accounts office.</p>} />
     </>
+  );
+}
+
+type MealPlan = { id: string; code: string; name: string; meal: string; price_minor: number; valid_from: string; valid_to: string; subscribers: number };
+type Token = { token_no: number; meal: string; student: string; allergens: string[] };
+const MEALS = ["breakfast", "lunch", "snack", "dinner"];
+
+/** Meal plans: families are billed once per plan; the counter serves one token per student and meal each day. */
+function Meals({ canServe, admin }: { canServe: boolean; admin: boolean }) {
+  const plans = useApi<MealPlan[]>("/campus/canteen/meal-plans");
+  const [student, setStudent] = useState<string | null>(null);
+  const [meal, setMeal] = useState("lunch");
+  const [token, setToken] = useState<Token | null>(null);
+  const [planFor, setPlanFor] = useState("");
+  const [f, setF] = useState({ code: "", name: "", meal: "lunch", price: "", from: "", to: "" });
+  const [cash, setCash] = useState("");
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState("");
+  async function run(fn: () => Promise<unknown>, done: string) {
+    setErr(null); setMsg("");
+    try { await fn(); if (done) setMsg(done); plans.reload(); } catch (x) { setErr(x); }
+  }
+  return (
+    <section className="card stack" aria-labelledby="ml-h">
+      <h2 id="ml-h" className="h3">Meals</h2>
+      {msg && <p role="status" className="next-step">{msg}</p>}
+      {err ? <ApiErrorView error={err} /> : null}
+      {canServe && (
+        <div className="stack">
+          <StudentFinder selected={student} onPick={setStudent} />
+          <div className="filter-bar">
+            <select className="select" aria-label="Meal" value={meal} onChange={(e) => setMeal(e.target.value)}>{MEALS.map((m) => <option key={m} value={m}>{humanize(m)}</option>)}</select>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!student} onClick={() => run(async () => setToken(await api<Token>("/campus/canteen/meal-tokens", { body: { student_id: student, meal } })), "Token issued.")}>Serve meal</button>
+            {admin && plans.data && plans.data.length > 0 && <>
+              <select className="select" aria-label="Meal plan" value={planFor} onChange={(e) => setPlanFor(e.target.value)}><option value="">Add to plan…</option>{plans.data.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatMinor(p.price_minor)})</option>)}</select>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={!student || !planFor} onClick={() => run(() => api(`/campus/canteen/meal-plans/${planFor}/subscriptions`, { body: { student_id: student } }), "Added to the plan. The price is billed to the family's account.")}>Add</button></>}
+          </div>
+          {token && <div className="card" role="status"><strong>Token {token.token_no}</strong> · {humanize(token.meal)} for {token.student}
+            {token.allergens.length > 0 && <div><span className="badge badge-warn">Allergies on record: {token.allergens.join(", ")}</span></div>}</div>}
+        </div>
+      )}
+      {plans.loading ? <LoadingState /> : plans.error ? <ApiErrorView error={plans.error} /> : !plans.data?.length ? <p className="meta">No meal plans yet.</p> : (
+        <ul className="item-list">{plans.data.map((p) => <li key={p.id}><strong>{p.name}</strong> <span className="meta">{humanize(p.meal)} · {formatMinor(p.price_minor)} · {p.valid_from} to {p.valid_to} · {p.subscribers} students</span></li>)}</ul>
+      )}
+      {admin && (
+        <form className="filter-bar" aria-label="New meal plan" onSubmit={(e) => { e.preventDefault(); run(() => api("/campus/canteen/meal-plans", { body: { code: f.code.toUpperCase(), name: f.name, meal: f.meal, price_minor: Math.round(Number(f.price) * 100), valid_from: f.from, valid_to: f.to } }), "Meal plan added."); }}>
+          <input className="input" style={{ maxWidth: 120 }} required aria-label="Code" placeholder="Code" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
+          <input className="input" style={{ maxWidth: 200 }} required aria-label="Name" placeholder="Name, e.g. Lunch Term 1" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <select className="select" aria-label="Meal" value={f.meal} onChange={(e) => setF({ ...f, meal: e.target.value })}>{MEALS.map((m) => <option key={m} value={m}>{humanize(m)}</option>)}</select>
+          <input className="input" style={{ maxWidth: 110 }} required type="number" min={0} step="0.01" aria-label="Price in rupees" placeholder="Price ₹" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
+          <input className="input" required type="date" aria-label="From" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
+          <input className="input" required type="date" aria-label="To" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
+          <button type="submit" className="btn btn-ghost btn-sm">Add plan</button>
+        </form>
+      )}
+      {admin && (
+        <form className="filter-bar" aria-label="Close today" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api<{ cash_expected_minor: number; variance_minor: number }>("/campus/canteen/day-close", { body: { cash_counted_minor: Math.round(Number(cash) * 100), note: note || null } }); setMsg(`Day closed. Cash expected ${formatMinor(r.cash_expected_minor)}, difference ${formatMinor(r.variance_minor)}.`); }, ""); }}>
+          <strong>Close today</strong>
+          <input className="input" style={{ maxWidth: 140 }} required type="number" min={0} step="0.01" aria-label="Cash counted in rupees" placeholder="Cash counted ₹" value={cash} onChange={(e) => setCash(e.target.value)} />
+          <input className="input" style={{ maxWidth: 260 }} aria-label="Note" placeholder="Note (needed if cash differs)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button type="submit" className="btn btn-ghost btn-sm">Close the day</button>
+        </form>
+      )}
+    </section>
   );
 }
 

@@ -2,21 +2,31 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
+from aakshara.core.clock import institution_today
 
 from ...core import idempotency
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from ...core.outbox import emit
-from ...core.scope import get_student
+from ...core.scope import campus_allowed, get_student, student_scope
 from ...core.text import clean_plain
+from ..students.models import Student
 from .common import get_or_404, insert_or_conflict
 from .models import (
+    Allergy,
+    CanteenDayClose,
     GoodsReceipt,
     InventoryItem,
+    MealPlan,
+    MealSubscription,
+    MealToken,
     PosOrder,
     PurchaseOrder,
     PurchaseRequest,
@@ -211,6 +221,8 @@ def pos_order(body: PosIn, ctx: Ctx = access(CANTEEN, "campus.canteen.operate"))
         return prior
     if body.payment_mode == "institution_account" and not body.student_id:
         raise Unprocessable("Student is required for account sales", code="student_required")
+    if _day_closed(ctx, institution_today(), body.campus_id):
+        raise Conflict("The canteen day is closed", code="day_closed")
     if body.student_id:
         get_student(ctx, body.student_id)
     items = _lock_items(ctx, sorted({ln.item_id for ln in body.lines}))
@@ -252,6 +264,188 @@ def cancel_order(order_id: uuid.UUID, ctx: Ctx = access(CANTEEN, "campus.canteen
     o.status = "cancelled"
     ctx.audit("canteen.order.cancelled", "pos_order", o.id)
     return {"id": str(o.id), "status": o.status}
+
+
+# ---------------- Meal plans, tokens and day close (V4-16.03.01, D-MEAL-01) ----------------
+
+class MealPlanIn(BaseModel):
+    code: str = Field(pattern=r"^[A-Z0-9][A-Z0-9_-]{1,29}$")
+    name: str = Field(min_length=2, max_length=120)
+    meal: str = Field(pattern=r"^(breakfast|lunch|snack|dinner)$")
+    campus_id: uuid.UUID | None = None
+    price_minor: int = Field(ge=0, le=10_000_000)
+    valid_from: date
+    valid_to: date
+
+    @model_validator(mode="after")
+    def _range(self):
+        if self.valid_to < self.valid_from:
+            raise ValueError("valid_to must be on or after valid_from")
+        return self
+
+
+class SubscribeIn(BaseModel):
+    student_id: uuid.UUID
+
+
+class TokenIssueIn(BaseModel):
+    student_id: uuid.UUID
+    meal: str = Field(pattern=r"^(breakfast|lunch|snack|dinner)$")
+    campus_id: uuid.UUID | None = None
+
+
+class DayCloseIn(BaseModel):
+    campus_id: uuid.UUID | None = None
+    cash_counted_minor: int = Field(ge=0)
+    note: str | None = Field(default=None, max_length=300)
+
+
+def _plan_out(p: MealPlan) -> dict:
+    return {"id": str(p.id), "code": p.code, "name": p.name, "meal": p.meal, "price_minor": p.price_minor,
+            "valid_from": p.valid_from.isoformat(), "valid_to": p.valid_to.isoformat(), "active": p.active,
+            "campus_id": str(p.campus_id) if p.campus_id else None}
+
+
+@router.post("/canteen/meal-plans", status_code=201)
+def add_meal_plan(body: MealPlanIn, ctx: Ctx = access(CANTEEN, "campus.canteen.administer")):
+    if body.campus_id and not campus_allowed(ctx, body.campus_id):
+        raise NotFound("Campus not found")
+    p = MealPlan(code=body.code, name=clean_plain(body.name), meal=body.meal, campus_id=body.campus_id,
+                 price_minor=body.price_minor, valid_from=body.valid_from, valid_to=body.valid_to)
+    insert_or_conflict(ctx, p, "meal_plan_exists", "A meal plan with this code already exists")
+    ctx.audit("canteen.meal_plan.created", "meal_plan", p.id, after={"code": p.code, "price_minor": p.price_minor})
+    return _plan_out(p)
+
+
+@router.get("/canteen/meal-plans")
+def list_meal_plans(ctx: Ctx = access(CANTEEN, "campus.canteen.read")):
+    rows = ctx.db.scalars(select(MealPlan).order_by(MealPlan.valid_from.desc(), MealPlan.code))
+    out = []
+    for p in rows:
+        if p.campus_id and not campus_allowed(ctx, p.campus_id):
+            continue
+        n = ctx.db.scalar(select(func.count()).select_from(MealSubscription).where(
+            MealSubscription.plan_id == p.id, MealSubscription.status == "active"))
+        out.append({**_plan_out(p), "subscribers": n})
+    return out
+
+
+@router.post("/canteen/meal-plans/{plan_id}/subscriptions", status_code=201)
+def subscribe_meal(plan_id: uuid.UUID, body: SubscribeIn, ctx: Ctx = access(CANTEEN, "campus.canteen.administer")):
+    """Enrol a student; the plan price is billed to the family's account through finance (fee head CANTEEN)."""
+    p = get_or_404(ctx, MealPlan, plan_id, "Meal plan")
+    s = get_student(ctx, body.student_id)
+    if not p.active or p.valid_to < institution_today():
+        raise Conflict("This meal plan has ended", code="meal_plan_closed")
+    if p.campus_id and p.campus_id != s.campus_id:
+        raise Unprocessable("This plan is for another campus", code="wrong_campus")
+    sub = MealSubscription(plan_id=p.id, student_id=s.id, charge_key="")
+    try:
+        with ctx.db.begin_nested():
+            ctx.db.add(sub)
+            ctx.db.flush()
+    except IntegrityError as exc:
+        raise Conflict("Already on this meal plan", code="already_subscribed") from exc
+    sub.charge_key = f"meal:{sub.id}"
+    if p.price_minor:
+        emit(ctx.db, "finance.charge_requested", sub.charge_key,
+             {"source_key": sub.charge_key, "student_id": str(s.id), "fee_head_code": "CANTEEN",
+              "amount_minor": p.price_minor, "currency": "INR", "module": "canteen",
+              "description": f"Meal plan: {p.name}", "source": {"type": "meal_subscription", "id": str(sub.id)}},
+             tenant_id=ctx.tenant_id)
+    ctx.audit("canteen.meal_subscribed", "meal_subscription", sub.id, after={"plan": p.code, "student_id": str(s.id)})
+    return {"id": str(sub.id), "status": sub.status, "charged_minor": p.price_minor}
+
+
+@router.post("/canteen/meal-subscriptions/{sub_id}/cancel")
+def cancel_meal(sub_id: uuid.UUID, ctx: Ctx = access(CANTEEN, "campus.canteen.administer")):
+    """Stop the plan: the unpaid part of the charge is cancelled; money already paid goes to a refund request."""
+    sub = ctx.db.scalar(select(MealSubscription).where(MealSubscription.id == sub_id).with_for_update())
+    if sub is None or sub.student_id not in set(ctx.db.scalars(select(Student.id).where(Student.id.in_(student_scope(ctx))))):
+        raise NotFound("Subscription not found")
+    if sub.status != "active":
+        raise Conflict("Already cancelled", code="invalid_state")
+    sub.status, sub.cancelled_at = "cancelled", datetime.now(UTC)
+    emit(ctx.db, "finance.charge_cancelled", f"{sub.charge_key}:cancel",
+         {"source_key": sub.charge_key, "reason": "Meal plan cancelled",
+          "source": {"type": "meal_subscription", "id": str(sub.id)}}, tenant_id=ctx.tenant_id)
+    ctx.audit("canteen.meal_cancelled", "meal_subscription", sub.id)
+    return {"id": str(sub.id), "status": sub.status}
+
+
+@router.post("/canteen/meal-tokens", status_code=201)
+def issue_meal_token(body: TokenIssueIn, ctx: Ctx = access(CANTEEN, "campus.canteen.operate")):
+    """Serve one meal: needs an active plan for this meal covering today; one token per student, meal and day.
+    The counter sees the student's recorded allergens (names only) so nothing unsafe is served."""
+    s = get_student(ctx, body.student_id)
+    today = institution_today()
+    sub = ctx.db.scalar(select(MealSubscription).join(MealPlan, MealPlan.id == MealSubscription.plan_id).where(
+        MealSubscription.student_id == s.id, MealSubscription.status == "active", MealPlan.meal == body.meal,
+        MealPlan.valid_from <= today, MealPlan.valid_to >= today))
+    if sub is None:
+        raise Conflict("No meal plan covers this meal today", code="no_meal_plan")
+    if _day_closed(ctx, today, body.campus_id):
+        raise Conflict("The canteen day is closed", code="day_closed")
+    n = (ctx.db.scalar(select(func.max(MealToken.token_no)).where(MealToken.served_on == today, MealToken.meal == body.meal))
+         or 0) + 1
+    t = MealToken(subscription_id=sub.id, student_id=s.id, meal=body.meal, served_on=today, token_no=n,
+                  campus_id=body.campus_id)
+    try:
+        with ctx.db.begin_nested():
+            ctx.db.add(t)
+            ctx.db.flush()
+    except IntegrityError as exc:
+        raise Conflict("This meal was already served today", code="meal_already_served") from exc
+    allergens = list(ctx.db.scalars(select(Allergy.allergen).where(Allergy.student_id == s.id)))
+    return {"token_no": n, "meal": body.meal, "student": f"{s.first_name} {s.last_name[:1]}".strip(),
+            "allergens": sorted(set(allergens))}
+
+
+def _scope(campus_id) -> str:
+    return str(campus_id) if campus_id else "all"
+
+
+def _day_closed(ctx: Ctx, day, campus_id) -> bool:
+    return ctx.db.scalar(select(CanteenDayClose.id).where(CanteenDayClose.day == day,
+                                                          CanteenDayClose.scope == _scope(campus_id))) is not None
+
+
+@router.post("/canteen/day-close", status_code=201)
+def canteen_day_close(body: DayCloseIn, ctx: Ctx = access(CANTEEN, "campus.canteen.administer")):
+    """Close today's counter: cash sales expected vs cash counted (variance kept), totals by payment mode, meal
+    tokens served. After closing, that counter takes no more sales or tokens for the day."""
+    from datetime import time, timedelta
+
+    from aakshara.core.clock import INSTITUTION_TZ
+
+    if body.campus_id and not campus_allowed(ctx, body.campus_id):
+        raise NotFound("Campus not found")
+    today = institution_today()
+    if _day_closed(ctx, today, body.campus_id):
+        raise Conflict("Today is already closed for this counter", code="day_closed")
+    start = datetime.combine(today, time.min, tzinfo=INSTITUTION_TZ)
+    orders = ctx.db.scalars(select(PosOrder).where(PosOrder.created_at >= start, PosOrder.created_at < start + timedelta(days=1),
+                                                   PosOrder.status.notin_(["cancelled", "refunded"]),
+                                                   (PosOrder.campus_id == body.campus_id) if body.campus_id
+                                                   else PosOrder.campus_id.is_(None)))
+    totals: dict[str, int] = {}
+    for o in orders:
+        totals[o.payment_mode] = totals.get(o.payment_mode, 0) + o.total_minor
+    tokens = ctx.db.scalar(select(func.count()).select_from(MealToken).where(
+        MealToken.served_on == today, (MealToken.campus_id == body.campus_id) if body.campus_id
+        else MealToken.campus_id.is_(None))) or 0
+    expected = totals.get("cash", 0)
+    c = CanteenDayClose(day=today, campus_id=body.campus_id, scope=_scope(body.campus_id), totals=totals,
+                        cash_expected_minor=expected, cash_counted_minor=body.cash_counted_minor,
+                        variance_minor=body.cash_counted_minor - expected, tokens_served=tokens,
+                        note=clean_plain(body.note) if body.note else None)
+    if c.variance_minor and not body.note:
+        raise Unprocessable("Explain the cash difference", code="variance_note_required")
+    insert_or_conflict(ctx, c, "day_closed", "Today is already closed for this counter")
+    ctx.audit("canteen.day_closed", "canteen_day_close", c.id,
+              after={"cash_expected_minor": expected, "cash_counted_minor": body.cash_counted_minor})
+    return {"id": str(c.id), "day": today.isoformat(), "totals_minor": totals, "cash_expected_minor": expected,
+            "cash_counted_minor": body.cash_counted_minor, "variance_minor": c.variance_minor, "tokens_served": tokens}
 
 
 # ---------------- Procurement ----------------

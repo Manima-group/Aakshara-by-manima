@@ -94,15 +94,7 @@
           "stage": {
             "anyOf": [
               {
-                "enum": [
-                  "new",
-                  "contacted",
-                  "visit",
-                  "applied",
-                  "won",
-                  "lost",
-                  "waitlisted"
-                ],
+                "maxLength": 20,
                 "type": "string"
               },
               {
@@ -2236,6 +2228,44 @@
         "title": "CutoverIn",
         "type": "object"
       },
+      "DayCloseIn": {
+        "properties": {
+          "campus_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campus Id"
+          },
+          "cash_counted_minor": {
+            "minimum": 0.0,
+            "title": "Cash Counted Minor",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "cash_counted_minor"
+        ],
+        "title": "DayCloseIn",
+        "type": "object"
+      },
       "DelegationIn": {
         "properties": {
           "reason": {
@@ -3728,6 +3758,41 @@
         "title": "FoundIn",
         "type": "object"
       },
+      "FunnelIn": {
+        "properties": {
+          "lost_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Lost Reasons",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 15,
+            "minItems": 5,
+            "title": "Stages",
+            "type": "array"
+          },
+          "waitlist_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Waitlist Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages"
+        ],
+        "title": "FunnelIn",
+        "type": "object"
+      },
       "GRNIn": {
         "properties": {
           "lines": {
@@ -4832,6 +4897,64 @@
           "subject_id"
         ],
         "title": "MarksCsvIn",
+        "type": "object"
+      },
+      "MealPlanIn": {
+        "properties": {
+          "campus_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campus Id"
+          },
+          "code": {
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{1,29}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "meal": {
+            "pattern": "^(breakfast|lunch|snack|dinner)$",
+            "title": "Meal",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "price_minor": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Price Minor",
+            "type": "integer"
+          },
+          "valid_from": {
+            "format": "date",
+            "title": "Valid From",
+            "type": "string"
+          },
+          "valid_to": {
+            "format": "date",
+            "title": "Valid To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "meal",
+          "price_minor",
+          "valid_from",
+          "valid_to"
+        ],
+        "title": "MealPlanIn",
         "type": "object"
       },
       "MedicationIn": {
@@ -8603,6 +8726,20 @@
         "title": "SubjectIn",
         "type": "object"
       },
+      "SubscribeIn": {
+        "properties": {
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id"
+        ],
+        "title": "SubscribeIn",
+        "type": "object"
+      },
       "SwitchIn": {
         "properties": {
           "tenant_slug": {
@@ -8899,6 +9036,38 @@
           "token"
         ],
         "title": "TokenIn",
+        "type": "object"
+      },
+      "TokenIssueIn": {
+        "properties": {
+          "campus_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campus Id"
+          },
+          "meal": {
+            "pattern": "^(breakfast|lunch|snack|dinner)$",
+            "title": "Meal",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "meal"
+        ],
+        "title": "TokenIssueIn",
         "type": "object"
       },
       "TransferDecisionIn": {
@@ -17905,6 +18074,62 @@
         ]
       }
     },
+    "/api/v1/admissions/funnel-config": {
+      "get": {
+        "operationId": "get_funnel_config_api_v1_admissions_funnel_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Funnel Config",
+        "tags": [
+          "admissions"
+        ]
+      },
+      "put": {
+        "operationId": "put_funnel_config_api_v1_admissions_funnel_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FunnelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Funnel Config",
+        "tags": [
+          "admissions"
+        ]
+      }
+    },
     "/api/v1/admissions/leads": {
       "get": {
         "operationId": "list_leads_api_v1_admissions_leads_get",
@@ -19352,6 +19577,236 @@
         "summary": "Move Asset",
         "tags": [
           "campus-assets"
+        ]
+      }
+    },
+    "/api/v1/campus/canteen/day-close": {
+      "post": {
+        "description": "Close today's counter: cash sales expected vs cash counted (variance kept), totals by payment mode, meal\ntokens served. After closing, that counter takes no more sales or tokens for the day.",
+        "operationId": "canteen_day_close_api_v1_campus_canteen_day_close_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DayCloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Canteen Day Close",
+        "tags": [
+          "campus-stores"
+        ]
+      }
+    },
+    "/api/v1/campus/canteen/meal-plans": {
+      "get": {
+        "operationId": "list_meal_plans_api_v1_campus_canteen_meal_plans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Meal Plans",
+        "tags": [
+          "campus-stores"
+        ]
+      },
+      "post": {
+        "operationId": "add_meal_plan_api_v1_campus_canteen_meal_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Meal Plan",
+        "tags": [
+          "campus-stores"
+        ]
+      }
+    },
+    "/api/v1/campus/canteen/meal-plans/{plan_id}/subscriptions": {
+      "post": {
+        "description": "Enrol a student; the plan price is billed to the family's account through finance (fee head CANTEEN).",
+        "operationId": "subscribe_meal_api_v1_campus_canteen_meal_plans__plan_id__subscriptions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscribeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Subscribe Meal",
+        "tags": [
+          "campus-stores"
+        ]
+      }
+    },
+    "/api/v1/campus/canteen/meal-subscriptions/{sub_id}/cancel": {
+      "post": {
+        "description": "Stop the plan: the unpaid part of the charge is cancelled; money already paid goes to a refund request.",
+        "operationId": "cancel_meal_api_v1_campus_canteen_meal_subscriptions__sub_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sub_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sub Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Meal",
+        "tags": [
+          "campus-stores"
+        ]
+      }
+    },
+    "/api/v1/campus/canteen/meal-tokens": {
+      "post": {
+        "description": "Serve one meal: needs an active plan for this meal covering today; one token per student, meal and day.\nThe counter sees the student's recorded allergens (names only) so nothing unsafe is served.",
+        "operationId": "issue_meal_token_api_v1_campus_canteen_meal_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenIssueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Meal Token",
+        "tags": [
+          "campus-stores"
         ]
       }
     },

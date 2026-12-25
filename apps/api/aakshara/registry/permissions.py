@@ -44,7 +44,7 @@ RESOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "checkup": ("read",),  # a family's own checkup results (published campaigns only)
     },
     "admissions": {
-        "lead": ("read", "create", "update", "export"),
+        "lead": ("read", "create", "update", "export", "configure"),
         "application": ("read", "create", "update", "review", "approve"),
         "seat": ("read", "administer", "reserve"),
         "offer": ("read", "create", "approve"),
@@ -220,7 +220,8 @@ TENANT_ROLES: dict[str, list[str]] = {
     "hr": ["people.employee.*", "people.recruit.*", "people.leave.*", "people.attendance.*", "people.self.*",
            "documents.issue.create"],
     "payroll": ["people.salary.*", "people.payroll.*", "people.employee.read"],
-    "admission_counsellor": ["admissions.lead.*", "admissions.application.read", "admissions.application.create",
+    "admission_counsellor": ["admissions.lead.read", "admissions.lead.create", "admissions.lead.update", "admissions.lead.export",
+                             "admissions.application.read", "admissions.application.create",
                              "admissions.application.update", "admissions.seat.read", "admissions.offer.read"],
     # V4-06.04.03: reviewers assess applications and documents; they neither run leads nor approve seats/offers
     "admission_reviewer": ["admissions.application.read", "admissions.application.review", "admissions.seat.read",
@@ -314,6 +315,8 @@ TENANT_ROLES["hod"] += ["students.discipline.create"]
 TENANT_ROLES["faculty"] += ["campus.gate.pass_request"]
 TENANT_ROLES["guardian"] += ["campus.gate.pass_request"]
 TENANT_ROLES["principal"] += ["campus.gate.pass_request", "campus.gate.pass_approve"]
+# Canteen counter serves meal tokens and account sales to named students (D-MEAL-01; masked like other operational roles).
+TENANT_ROLES["store_manager"] += ["students.student.read"]
 
 
 def expand(patterns: list[str]) -> frozenset[str]:

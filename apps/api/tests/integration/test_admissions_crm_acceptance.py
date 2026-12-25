@@ -43,7 +43,10 @@ def test_enquiries_counsellors_follow_ups_and_lost_reasons(login, owner_db):
                                                          "stage": "contacted"}).status_code == 201
     r = c.post(f"{L}/leads/{lead}/activities", json={"kind": "note", "stage": "lost"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "lost_reason_required"
-    assert c.post(f"{L}/leads/{ids['website']}/activities", json={"kind": "note", "stage": "waitlisted"}).status_code == 201
+    w = c.post(f"{L}/leads/{ids['website']}/activities", json={"kind": "note", "stage": "waitlisted"})
+    assert w.status_code == 422 and w.json()["error"]["code"] == "waitlist_reason_required"
+    assert c.post(f"{L}/leads/{ids['website']}/activities", json={"kind": "note", "stage": "waitlisted",
+                                                                  "lost_reason": "Class full"}).status_code == 201
     assert c.post(f"{L}/leads/{lead}/activities", json={"kind": "note", "stage": "lost",
                                                          "lost_reason": "Chose a school nearer home"}).status_code == 201
     row = owner_db.execute(text("SELECT stage, lost_reason, next_follow_up IS NOT NULL FROM adm_lead WHERE id = :i"),

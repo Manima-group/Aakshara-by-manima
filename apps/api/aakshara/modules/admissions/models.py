@@ -31,8 +31,9 @@ class Lead(TenantModel):
     student_dob: Mapped[str | None] = mapped_column(String(10))
     interested_in: Mapped[str | None] = mapped_column(String(100))
     counsellor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
-    stage: Mapped[str] = mapped_column(String(20), default="new")  # new|contacted|visit|applied|won|lost|waitlisted
+    stage: Mapped[str] = mapped_column(String(20), default="new")  # institution funnel (admissions/funnel.py)
     lost_reason: Mapped[str | None] = mapped_column(Text)
+    waitlist_reason: Mapped[str | None] = mapped_column(Text)
     consent_contact: Mapped[bool] = mapped_column(Boolean, default=False)
     dedupe_key: Mapped[str | None] = mapped_column(String(200))
     next_follow_up: Mapped[datetime | None]

@@ -22,6 +22,7 @@ function Admissions() {
     { id: "applications", label: "Applications" },
     ...(can("admissions.lead.read") ? [{ id: "enquiries", label: "Enquiries" }] : []),
     ...(can("admissions.seat.read") ? [{ id: "seats", label: "Seats" }] : []),
+    ...(can("admissions.lead.configure") ? [{ id: "funnel", label: "Enquiry stages" }] : []),
   ];
   return (
     <>
@@ -31,7 +32,8 @@ function Admissions() {
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Admissions sections" />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="card">
         {tab === "applications" && <Applications canCreate={can("admissions.application.create")} />}
-        {tab === "enquiries" && <Enquiries canCreate={can("admissions.lead.create")} canApply={can("admissions.application.create")} />}
+        {tab === "enquiries" && <Enquiries canCreate={can("admissions.lead.create")} canApply={can("admissions.application.create")} canMove={can("admissions.lead.update")} />}
+        {tab === "funnel" && <FunnelSetup />}
         {tab === "seats" && <Seats />}
       </div>
     </>
@@ -107,8 +109,22 @@ export function NewApplication({ onDone, lead }: { onDone: () => void; lead?: Le
   );
 }
 
-function Enquiries({ canCreate, canApply }: { canCreate: boolean; canApply: boolean }) {
+type FunnelCfg = { stages: { key: string; label: string }[]; lost_reasons: string[]; waitlist_reasons: string[]; system_stages: string[] };
+type Funnel = { stages: { key: string; label: string; leads: number }[]; lost_by_reason: { reason: string; leads: number }[]; waitlisted_by_reason: { reason: string; leads: number }[] };
+
+function Enquiries({ canCreate, canApply, canMove }: { canCreate: boolean; canApply: boolean; canMove: boolean }) {
   const leads = useApi<Lead[]>("/admissions/leads");
+  const cfg = useApi<FunnelCfg>("/admissions/funnel-config");
+  const funnel = useApi<Funnel>("/admissions/funnel");
+  const [moving, setMoving] = useState<{ lead: Lead; stage: string; reason: string } | null>(null);
+  const label = (k: string) => cfg.data?.stages.find((x) => x.key === k)?.label ?? humanize(k);
+  async function move(e: FormEvent) {
+    e.preventDefault(); if (!moving) return; setErr(null);
+    try {
+      await api(`/admissions/leads/${moving.lead.id}/activities`, { body: { kind: "note", note: `Moved to ${label(moving.stage)}`, stage: moving.stage, lost_reason: moving.reason || null } });
+      setMsg(`${moving.lead.student_name}: ${label(moving.stage)}.`); setMoving(null); leads.reload(); funnel.reload();
+    } catch (x) { setErr(x); }
+  }
   const [f, setF] = useState({ contact_name: "", contact_phone: "", contact_email: "", student_name: "", source: "walk_in", interested_in: "" });
   const [applyFor, setApplyFor] = useState<Lead | null>(null);
   const [err, setErr] = useState<unknown>(null);
@@ -123,12 +139,32 @@ function Enquiries({ canCreate, canApply }: { canCreate: boolean; canApply: bool
   return (
     <div className="stack">
       {applyFor && <NewApplication lead={applyFor} onDone={() => setApplyFor(null)} />}
+      {funnel.data && (
+        <ol className="filter-bar" aria-label="Enquiries by stage" style={{ listStyle: "none", paddingLeft: 0 }}>
+          {funnel.data.stages.map((st) => <li key={st.key} className="badge">{st.label}: {st.leads}</li>)}
+        </ol>
+      )}
+      {funnel.data && funnel.data.lost_by_reason.length > 0 && <p className="meta">Lost because: {funnel.data.lost_by_reason.map((x) => `${x.reason} (${x.leads})`).join(", ")}</p>}
+      {moving && (
+        <form className="card filter-bar" onSubmit={move} aria-label={`Move ${moving.lead.student_name}`}>
+          <strong>{moving.lead.student_name}</strong>
+          <select className="select" aria-label="New stage" value={moving.stage} onChange={(e) => setMoving({ ...moving, stage: e.target.value, reason: "" })}>
+            {(cfg.data?.stages ?? []).filter((x) => x.key !== "applied" && x.key !== moving.lead.stage).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+          </select>
+          {(moving.stage === "lost" || moving.stage === "waitlisted") && ((moving.stage === "lost" ? cfg.data?.lost_reasons : cfg.data?.waitlist_reasons)?.length
+            ? <select className="select" aria-label="Reason" required value={moving.reason} onChange={(e) => setMoving({ ...moving, reason: e.target.value })}><option value="">Reason…</option>{(moving.stage === "lost" ? cfg.data!.lost_reasons : cfg.data!.waitlist_reasons).map((r) => <option key={r} value={r}>{r}</option>)}</select>
+            : <input className="input" aria-label="Reason" required minLength={2} placeholder="Reason" value={moving.reason} onChange={(e) => setMoving({ ...moving, reason: e.target.value })} />)}
+          <button type="submit" className="btn btn-primary btn-sm">Move</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMoving(null)}>Cancel</button>
+        </form>
+      )}
       {leads.loading ? <LoadingState /> : leads.error ? <ApiErrorView error={leads.error} onRetry={leads.reload} /> : !leads.data?.length ? <EmptyState title="No enquiries yet" /> : (
         <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Enquiries</caption>
-          <thead><tr><th scope="col">Student</th><th scope="col">Parent</th><th scope="col">Source</th><th scope="col">Stage</th><th scope="col">Received</th>{canApply && <th scope="col">Next step</th>}</tr></thead>
+          <thead><tr><th scope="col">Student</th><th scope="col">Parent</th><th scope="col">Source</th><th scope="col">Stage</th><th scope="col">Received</th>{(canApply || canMove) && <th scope="col">Next step</th>}</tr></thead>
           <tbody>{leads.data.map((l) => (
-            <tr key={l.id}><td>{l.student_name}</td><td>{l.contact_name}</td><td>{humanize(l.source)}</td><td><StatusBadge status={l.stage} /></td><td>{formatDate(l.created_at)}</td>
-              {canApply && <td>{["applied", "won", "lost"].includes(l.stage) ? "—" : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setApplyFor(l)}>Start application</button>}</td>}</tr>))}
+            <tr key={l.id}><td>{l.student_name}</td><td>{l.contact_name}</td><td>{humanize(l.source)}</td><td><StatusBadge status={l.stage} label={label(l.stage)} /></td><td>{formatDate(l.created_at)}</td>
+              {(canApply || canMove) && <td className="btn-row">{canApply && !["applied", "won", "lost"].includes(l.stage) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setApplyFor(l)}>Start application</button>}
+                {canMove && !["won"].includes(l.stage) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMoving({ lead: l, stage: cfg.data?.stages.find((x) => x.key !== "applied" && x.key !== l.stage)?.key ?? "lost", reason: "" })}>Change stage</button>}</td>}</tr>))}
           </tbody></table></div>
       )}
       {canCreate && (
@@ -161,6 +197,44 @@ function Seats() {
       <thead><tr><th scope="col">Seat</th><th scope="col">Capacity</th><th scope="col">Held</th><th scope="col">Filled</th><th scope="col">Free</th><th scope="col">Application fee</th><th scope="col">Seat deposit</th></tr></thead>
       <tbody>{pools.data.map((p) => <tr key={p.id}><td>{label(p.id)}</td><td>{p.capacity}</td><td>{p.reserved}</td><td>{p.filled}</td><td><strong>{p.available}</strong></td><td>{formatMinor(p.application_fee_minor)}</td><td>{formatMinor(p.deposit_minor)}</td></tr>)}</tbody>
     </table></div>
+  );
+}
+
+/** Each institution names and orders its own enquiry stages; the system stages stay. Reasons lists are optional. */
+function FunnelSetup() {
+  const cfg = useApi<FunnelCfg>("/admissions/funnel-config");
+  const [draft, setDraft] = useState<FunnelCfg | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState("");
+  if (cfg.loading) return <LoadingState />;
+  if (cfg.error) return <ApiErrorView error={cfg.error} onRetry={cfg.reload} />;
+  const d = draft ?? cfg.data!;
+  const set = (x: Partial<FunnelCfg>) => setDraft({ ...d, ...x });
+  const moveStage = (i: number, by: number) => { const st = [...d.stages]; const j = i + by; if (j < 1 || j >= st.length) return; [st[i], st[j]] = [st[j], st[i]]; set({ stages: st }); };
+  async function save() {
+    setErr(null); setMsg("");
+    try { await api("/admissions/funnel-config", { method: "PUT", body: { stages: d.stages, lost_reasons: d.lost_reasons, waitlist_reasons: d.waitlist_reasons } }); setDraft(null); cfg.reload(); setMsg("Saved."); } catch (x) { setErr(x); }
+  }
+  return (
+    <div className="stack">
+      <p className="meta">Name and order your stages. New enquiry, Applied, Enrolled, Lost and Waitlisted are needed by the system and cannot be removed. A stage that still has enquiries cannot be removed.</p>
+      <ol className="item-list">{d.stages.map((st, i) => (
+        <li key={st.key}><input className="input" style={{ maxWidth: 240 }} aria-label={`Name for ${st.key}`} value={st.label} onChange={(e) => set({ stages: d.stages.map((x, k) => k === i ? { ...x, label: e.target.value } : x) })} />
+          <span className="meta">{st.key}</span>
+          {i > 0 && <><button type="button" className="btn btn-ghost btn-sm" aria-label={`Move ${st.label} up`} onClick={() => moveStage(i, -1)}>↑</button><button type="button" className="btn btn-ghost btn-sm" aria-label={`Move ${st.label} down`} onClick={() => moveStage(i, 1)}>↓</button></>}
+          {!d.system_stages.includes(st.key) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ stages: d.stages.filter((_, k) => k !== i) })}>Remove</button>}
+        </li>))}
+      </ol>
+      <form className="filter-bar" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const name = String(f.get("nm") || "").trim(); const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 20); if (key.length >= 2 && !d.stages.some((x) => x.key === key)) { const st = [...d.stages]; st.splice(Math.max(1, st.findIndex((x) => x.key === "applied")), 0, { key: /^[a-z]/.test(key) ? key : `s_${key}`.slice(0, 20), label: name }); set({ stages: st }); } e.currentTarget.reset(); }}>
+        <input name="nm" className="input" style={{ maxWidth: 240 }} aria-label="New stage name" placeholder="Add a stage, e.g. Entrance test" />
+        <button type="submit" className="btn btn-ghost btn-sm">Add stage</button>
+      </form>
+      <Field id="fn-lost" label="Reasons for lost enquiries (one per line, optional)">{(a) => <textarea {...a} className="input" rows={3} value={d.lost_reasons.join("\n")} onChange={(e) => set({ lost_reasons: e.target.value.split("\n") })} />}</Field>
+      <Field id="fn-wait" label="Reasons for waitlisting (one per line, optional)">{(a) => <textarea {...a} className="input" rows={3} value={d.waitlist_reasons.join("\n")} onChange={(e) => set({ waitlist_reasons: e.target.value.split("\n") })} />}</Field>
+      {err ? <ApiErrorView error={err} /> : null}
+      {msg && <p role="status" className="badge badge-ok">{msg}</p>}
+      <div className="btn-row"><button type="button" className="btn btn-primary btn-sm" onClick={save}>Save stages</button></div>
+    </div>
   );
 }
 

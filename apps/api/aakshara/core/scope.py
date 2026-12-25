@@ -18,7 +18,7 @@ from .errors import NotFound
 STAFF_WIDE_ROLES = {"institution_owner", "principal", "campus_admin", "accountant", "cashier", "auditor",
                     "exam_controller", "admission_counsellor", "migration_admin", "hod", "lms_coordinator",
                     "transport_manager", "librarian", "hostel_warden", "placement_officer", "clinic", "counsellor",
-                    "gate_security", "hr", "studio_admin"}
+                    "gate_security", "hr", "studio_admin", "store_manager"}
 
 
 def student_scope(ctx: Ctx) -> Select:
@@ -94,7 +94,7 @@ SENSITIVE_READERS = {"institution_owner", "principal", "campus_admin", "clinic"}
 # Minimum necessary (V4-30.11): clinic sees health-relevant fields but not the home address; operational roles never
 # see institution-defined custom fields, which may hold anything.
 FIELD_READERS = {"address": SENSITIVE_READERS - {"clinic"}}
-OPERATIONAL_ROLES = {"clinic", "gate_security", "transport_manager", "librarian", "driver", "hostel_warden"}
+OPERATIONAL_ROLES = {"clinic", "gate_security", "transport_manager", "librarian", "driver", "hostel_warden", "store_manager"}
 
 
 def mask_student(ctx: Ctx, data: dict) -> dict:

@@ -1,6 +1,6 @@
 # Entity relationship diagram (generated)
 
-Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 305 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
+Generated from SQLAlchemy metadata by `scripts/docs/generate.py`: 309 tables. Every tenant-owned table carries `tenant_id` and is protected by PostgreSQL RLS (see SEC-01 tests). One diagram per domain; cross-domain foreign keys are listed under each diagram.
 
 ## academics
 
@@ -581,6 +581,7 @@ erDiagram
         UUID counsellor_user_id FK
         VARCHAR stage
         TEXT lost_reason
+        TEXT waitlist_reason
         BOOLEAN consent_contact
         VARCHAR dedupe_key
         DATETIME next_follow_up
@@ -840,6 +841,21 @@ erDiagram
         VARCHAR currency
         VARCHAR status
         BOOLEAN requires_permission
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    canteen_day_close {
+        DATE day
+        UUID campus_id FK
+        JSON totals
+        BIGINT cash_expected_minor
+        BIGINT cash_counted_minor
+        BIGINT variance_minor
+        BIGINT tokens_served
+        VARCHAR note
+        VARCHAR scope
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -1279,6 +1295,45 @@ erDiagram
         DATETIME created_at
         UUID created_by
     }
+    meal_plan {
+        VARCHAR code
+        VARCHAR name
+        VARCHAR meal
+        UUID campus_id FK
+        BIGINT price_minor
+        DATE valid_from
+        DATE valid_to
+        BOOLEAN active
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    meal_subscription {
+        UUID plan_id FK
+        UUID student_id FK
+        VARCHAR status
+        VARCHAR charge_key
+        DATETIME cancelled_at
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    meal_plan ||--o{ meal_subscription : "plan_id"
+    meal_token {
+        UUID subscription_id FK
+        UUID student_id FK
+        VARCHAR meal
+        DATE served_on
+        BIGINT token_no
+        UUID campus_id FK
+        UUID id PK
+        UUID tenant_id
+        DATETIME created_at
+        UUID created_by
+    }
+    meal_subscription ||--o{ meal_token : "subscription_id"
     medication_authorization {
         UUID student_id FK
         VARCHAR medication
@@ -1534,7 +1589,7 @@ erDiagram
     }
 ```
 
-Cross-domain references: `boarding_event.student_id` → `student`, `cctv_camera.campus_id` → `campus`, `cctv_footage_request.decided_by` → `app_user`, `checkup_result.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `fixed_asset.campus_id` → `campus`, `fixed_asset.disposal_requested_by` → `app_user`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `lab.campus_id` → `campus`, `lab_booking.section_id` → `section`, `lab_movement.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `postal_entry.campus_id` → `campus`, `purchase_request.budget_id` → `budget`, `student_allergy.student_id` → `student`, `student_gate_pass.campus_id` → `campus`, `student_gate_pass.decided_by` → `app_user`, `student_gate_pass.pickup_id` → `authorized_pickup`, `student_gate_pass.requested_by` → `app_user`, `student_gate_pass.student_id` → `student`, `student_gate_pass.used_by_operator` → `app_user`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
+Cross-domain references: `boarding_event.student_id` → `student`, `canteen_day_close.campus_id` → `campus`, `cctv_camera.campus_id` → `campus`, `cctv_footage_request.decided_by` → `app_user`, `checkup_result.student_id` → `student`, `clinic_visit.student_id` → `student`, `club_member.student_id` → `student`, `counselling_note.student_id` → `student`, `driver.user_id` → `app_user`, `event_registration.student_id` → `student`, `facility_resource.campus_id` → `campus`, `fixed_asset.campus_id` → `campus`, `fixed_asset.disposal_requested_by` → `app_user`, `hostel_allocation.student_id` → `student`, `hostel_leave.student_id` → `student`, `hostel_night_attendance.student_id` → `student`, `lab.campus_id` → `campus`, `lab_booking.section_id` → `section`, `lab_movement.student_id` → `student`, `library_copy.campus_id` → `campus`, `maintenance_ticket.campus_id` → `campus`, `meal_plan.campus_id` → `campus`, `meal_subscription.student_id` → `student`, `meal_token.campus_id` → `campus`, `meal_token.student_id` → `student`, `medication_authorization.student_id` → `student`, `mess_subscription.student_id` → `student`, `pos_order.campus_id` → `campus`, `pos_order.student_id` → `student`, `postal_entry.campus_id` → `campus`, `purchase_request.budget_id` → `budget`, `student_allergy.student_id` → `student`, `student_gate_pass.campus_id` → `campus`, `student_gate_pass.decided_by` → `app_user`, `student_gate_pass.pickup_id` → `authorized_pickup`, `student_gate_pass.requested_by` → `app_user`, `student_gate_pass.student_id` → `student`, `student_gate_pass.used_by_operator` → `app_user`, `transport_allocation.student_id` → `student`, `transport_route.campus_id` → `campus`, `visitor_pass.campus_id` → `campus`
 
 ## career
 
