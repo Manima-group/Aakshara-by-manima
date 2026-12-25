@@ -7,6 +7,8 @@ import { signIn } from "./helpers";
  * the page renders without API 5xx/4xx errors and without serious/critical axe violations.
  */
 test.describe.configure({ mode: "serial" });
+// One test opens every module page (about 70 per institution and growing), each with an axe scan.
+test.setTimeout(240_000);
 
 async function sweep(page: Page, tenant: string) {
   const bad: string[] = [];
