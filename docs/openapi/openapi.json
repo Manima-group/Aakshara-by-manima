@@ -5688,6 +5688,35 @@
         "title": "PaperVersionIn",
         "type": "object"
       },
+      "PartIn": {
+        "properties": {
+          "cost_minor": {
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Cost Minor",
+            "type": "integer"
+          },
+          "item": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Item",
+            "type": "string"
+          },
+          "qty": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Qty",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item",
+          "qty",
+          "cost_minor"
+        ],
+        "title": "PartIn",
+        "type": "object"
+      },
       "PassIn": {
         "properties": {
           "campus_id": {
@@ -9062,10 +9091,61 @@
             ],
             "title": "Assigned To"
           },
+          "inspection_result": {
+            "anyOf": [
+              {
+                "pattern": "^(pass|fail)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Result"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PartIn"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
           "status": {
             "pattern": "^(assigned|in_progress|resolved|closed)$",
             "title": "Status",
             "type": "string"
+          },
+          "vendor_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Name"
           }
         },
         "required": [
@@ -10842,8 +10922,96 @@
         "title": "EventIn",
         "type": "object"
       },
+      "aakshara__modules__campus__routes_facilities__PlanIn": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "campus_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campus Id"
+          },
+          "every_days": {
+            "maximum": 730.0,
+            "minimum": 1.0,
+            "title": "Every Days",
+            "type": "integer"
+          },
+          "first_due_on": {
+            "format": "date",
+            "title": "First Due On",
+            "type": "string"
+          },
+          "kind": {
+            "pattern": "^(preventive|inspection)$",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "priority": {
+            "default": "p3",
+            "pattern": "^p[1-4]$",
+            "title": "Priority",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "every_days",
+          "first_due_on"
+        ],
+        "title": "PlanIn",
+        "type": "object"
+      },
       "aakshara__modules__campus__routes_facilities__TicketIn": {
         "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
           "campus_id": {
             "anyOf": [
               {
@@ -24498,6 +24666,48 @@
         ]
       }
     },
+    "/api/v1/campus/maintenance/assets/{asset_id}/history": {
+      "get": {
+        "description": "Every job on one asset, with vendors, parts and their cost.",
+        "operationId": "asset_history_api_v1_campus_maintenance_assets__asset_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Asset History",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
     "/api/v1/campus/maintenance/assignees": {
       "get": {
         "description": "Active staff (no guardians or students) a maintenance job can be given to.",
@@ -24533,6 +24743,81 @@
           }
         },
         "summary": "Escalate",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
+    "/api/v1/campus/maintenance/plans": {
+      "get": {
+        "operationId": "list_plans_api_v1_campus_maintenance_plans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Plans",
+        "tags": [
+          "campus-facilities"
+        ]
+      },
+      "post": {
+        "operationId": "add_plan_api_v1_campus_maintenance_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_facilities__PlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Plan",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
+    "/api/v1/campus/maintenance/plans/open-due": {
+      "post": {
+        "operationId": "run_due_plans_api_v1_campus_maintenance_plans_open_due_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Due Plans",
         "tags": [
           "campus-facilities"
         ]

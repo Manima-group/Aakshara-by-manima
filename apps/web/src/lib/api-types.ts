@@ -3918,6 +3918,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/maintenance/assets/{asset_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset History
+         * @description Every job on one asset, with vendors, parts and their cost.
+         */
+        get: operations["asset_history_api_v1_campus_maintenance_assets__asset_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/maintenance/assignees": {
         parameters: {
             query?: never;
@@ -3952,6 +3972,41 @@ export interface paths {
          * @description SLA sweep (also callable by scheduler): overdue unresolved tickets are escalated once.
          */
         post: operations["escalate_api_v1_campus_maintenance_escalate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/maintenance/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Plans */
+        get: operations["list_plans_api_v1_campus_maintenance_plans_get"];
+        put?: never;
+        /** Add Plan */
+        post: operations["add_plan_api_v1_campus_maintenance_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/maintenance/plans/open-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Due Plans */
+        post: operations["run_due_plans_api_v1_campus_maintenance_plans_open_due_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14532,6 +14587,15 @@ export interface components {
             /** Question Ids */
             question_ids: string[];
         };
+        /** PartIn */
+        PartIn: {
+            /** Cost Minor */
+            cost_minor: number;
+            /** Item */
+            item: string;
+            /** Qty */
+            qty: number;
+        };
         /** PassIn */
         PassIn: {
             /** Campus Id */
@@ -15843,8 +15907,16 @@ export interface components {
         TicketUpdateIn: {
             /** Assigned To */
             assigned_to?: string | null;
+            /** Inspection Result */
+            inspection_result?: string | null;
+            /** Parts */
+            parts?: components["schemas"]["PartIn"][] | null;
+            /** Resolution Note */
+            resolution_note?: string | null;
             /** Status */
             status: string;
+            /** Vendor Name */
+            vendor_name?: string | null;
         };
         /** TokenIn */
         TokenIn: {
@@ -16521,8 +16593,35 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PlanIn */
+        aakshara__modules__campus__routes_facilities__PlanIn: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Campus Id */
+            campus_id?: string | null;
+            /** Every Days */
+            every_days: number;
+            /**
+             * First Due On
+             * Format: date
+             */
+            first_due_on: string;
+            /** Kind */
+            kind: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Priority
+             * @default p3
+             */
+            priority: string;
+            /** Title */
+            title: string;
+        };
         /** TicketIn */
         aakshara__modules__campus__routes_facilities__TicketIn: {
+            /** Asset Id */
+            asset_id?: string | null;
             /** Campus Id */
             campus_id?: string | null;
             /** Description */
@@ -25858,6 +25957,37 @@ export interface operations {
             };
         };
     };
+    asset_history_api_v1_campus_maintenance_assets__asset_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     maintenance_assignees_api_v1_campus_maintenance_assignees_get: {
         parameters: {
             query?: never;
@@ -25879,6 +26009,79 @@ export interface operations {
         };
     };
     escalate_api_v1_campus_maintenance_escalate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_plans_api_v1_campus_maintenance_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    add_plan_api_v1_campus_maintenance_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_facilities__PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_due_plans_api_v1_campus_maintenance_plans_open_due_post: {
         parameters: {
             query?: never;
             header?: never;

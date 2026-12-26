@@ -80,7 +80,15 @@ def escalate_maintenance(tenant_id: uuid.UUID, db) -> int:
     return len(rows)
 
 
-SWEEPS = {"connect.helpdesk": escalate_helpdesk, "campus.maintenance": escalate_maintenance}
+def maintenance_sweep(tenant_id: uuid.UUID, db) -> int:
+    """Open preventive/inspection jobs that fell due, then escalate overdue jobs."""
+    from ..core.clock import institution_today
+    from ..modules.campus.routes_facilities import open_due_plans
+
+    return open_due_plans(db, institution_today()) + escalate_maintenance(tenant_id, db)
+
+
+SWEEPS = {"connect.helpdesk": escalate_helpdesk, "campus.maintenance": maintenance_sweep}
 
 
 def sla_sweeps() -> dict:

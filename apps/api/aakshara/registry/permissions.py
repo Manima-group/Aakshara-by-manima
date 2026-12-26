@@ -314,6 +314,8 @@ TENANT_ROLES["faculty"] += ["students.discipline.create"]
 # Lost & found (D-LOST-01): anyone in the school community can see found items and claim one; staff verify
 for _r in ("faculty", "guardian", "student", "principal"):
     TENANT_ROLES[_r] += ["campus.lost_found.read", "campus.lost_found.create"]
+# Maintenance (D-MAINT-01): students report problems too and see their own reports
+TENANT_ROLES["student"] += ["campus.maintenance.read", "campus.maintenance.create"]
 TENANT_ROLES["hod"] += ["students.discipline.create"]
 # Student gate passes (V4-15.02.02): teachers and families ask, the principal/campus admin approves (D-GATEPASS-01).
 TENANT_ROLES["faculty"] += ["campus.gate.pass_request"]

@@ -20,13 +20,16 @@ from ...core.text import clean_plain
 from ...core.uploads import accept_upload, require_clean
 from .common import aware, get_or_404, insert_or_conflict, now
 from .models import (
+    AssetMovement,
     CampusEvent,
     Club,
     ClubMember,
     EventRegistration,
     FacilityBooking,
     FacilityResource,
+    FixedAsset,
     LostItem,
+    MaintenancePlan,
     MaintenanceTicket,
 )
 
@@ -73,11 +76,33 @@ class TicketIn(BaseModel):
     location: str | None = Field(default=None, max_length=200)
     priority: str = Field(default="p3", pattern="^p[1-4]$")
     safety_incident: bool = False
+    asset_id: uuid.UUID | None = None
+
+
+class PartIn(BaseModel):
+    item: str = Field(min_length=2, max_length=120)
+    qty: int = Field(ge=1, le=1000)
+    cost_minor: int = Field(ge=0, le=100_000_000)  # total for this line
 
 
 class TicketUpdateIn(BaseModel):
     status: str = Field(pattern="^(assigned|in_progress|resolved|closed)$")
     assigned_to: uuid.UUID | None = None
+    vendor_name: str | None = Field(default=None, max_length=200)
+    parts: list[PartIn] | None = Field(default=None, max_length=50)
+    resolution_note: str | None = Field(default=None, max_length=1000)
+    inspection_result: str | None = Field(default=None, pattern="^(pass|fail)$")
+
+
+class PlanIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    kind: str = Field(pattern="^(preventive|inspection)$")
+    asset_id: uuid.UUID | None = None
+    campus_id: uuid.UUID | None = None
+    location: str | None = Field(default=None, max_length=200)
+    every_days: int = Field(ge=1, le=730)
+    first_due_on: date
+    priority: str = Field(default="p3", pattern="^p[1-4]$")
 
 
 class EventIn(BaseModel):
@@ -362,19 +387,48 @@ def facility_usage(from_date: date, to_date: date, ctx: Ctx = access("campus.fac
 # ---------------- Maintenance ----------------
 
 def _ticket_out(t: MaintenanceTicket) -> dict:
-    return {"id": str(t.id), "title": t.title, "priority": t.priority, "status": t.status,
-            "sla_due_at": t.sla_due_at.isoformat(), "escalated": t.escalated, "safety_incident": t.safety_incident}
+    return {"id": str(t.id), "title": t.title, "priority": t.priority, "status": t.status, "kind": t.kind,
+            "sla_due_at": t.sla_due_at.isoformat(), "escalated": t.escalated, "safety_incident": t.safety_incident,
+            "asset_id": str(t.asset_id) if t.asset_id else None, "vendor_name": t.vendor_name, "parts": t.parts or [],
+            "parts_cost_minor": t.parts_cost_minor, "resolution_note": t.resolution_note,
+            "inspection_result": t.inspection_result}
+
+
+def _asset(ctx: Ctx, asset_id) -> FixedAsset:
+    a = ctx.db.get(FixedAsset, asset_id)
+    if a is None or (a.campus_id and not campus_allowed(ctx, a.campus_id)):
+        raise Unprocessable("Choose an asset from the register", code="asset_invalid")
+    return a
+
+
+def open_ticket(db, *, title, kind="repair", priority="p3", campus_id=None, location=None, description=None,
+                safety_incident=False, asset_id=None, plan_id=None, created_by=None) -> MaintenanceTicket:
+    prio = "p1" if safety_incident else priority
+    t = MaintenanceTicket(campus_id=campus_id, title=title, description=description, location=location, priority=prio,
+                          safety_incident=safety_incident, kind=kind, asset_id=asset_id, plan_id=plan_id,
+                          sla_due_at=now() + timedelta(hours=SLA_HOURS[prio]), created_by=created_by)
+    db.add(t)
+    db.flush()
+    if safety_incident:  # D-MAINT-01: reaches the principal and campus administrators at once, not at SLA breach
+        for audience in ("campus_admins", "safety_officers"):
+            emit(db, "connect.notification_requested", f"safety-incident:{t.id}:{audience}",
+                 {"template": "safety_incident_reported", "ticket_id": str(t.id), "priority": t.priority,
+                  "audience": audience, "location": location or ""})
+    return t
 
 
 @router.post("/maintenance/tickets", status_code=201)
 def raise_ticket(body: TicketIn, ctx: Ctx = access("campus.maintenance", "campus.maintenance.create")):
-    prio = "p1" if body.safety_incident else body.priority
-    t = MaintenanceTicket(campus_id=body.campus_id, title=clean_plain(body.title),
-                          description=clean_plain(body.description) if body.description else None,
-                          location=body.location, priority=prio, safety_incident=body.safety_incident,
-                          sla_due_at=now() + timedelta(hours=SLA_HOURS[prio]))
-    ctx.db.add(t)
-    ctx.db.flush()
+    if body.campus_id and not campus_allowed(ctx, body.campus_id):
+        raise NotFound("Campus not found")
+    if body.asset_id:
+        _asset(ctx, body.asset_id)
+    t = open_ticket(ctx.db, title=clean_plain(body.title), priority=body.priority, campus_id=body.campus_id,
+                    location=clean_plain(body.location) if body.location else None,
+                    description=clean_plain(body.description) if body.description else None,
+                    safety_incident=body.safety_incident, asset_id=body.asset_id, created_by=ctx.user_id)
+    ctx.audit("maintenance.safety_reported" if t.safety_incident else "maintenance.raised", "maintenance_ticket", t.id,
+              after={"priority": t.priority})
     return _ticket_out(t)
 
 
@@ -382,7 +436,10 @@ def raise_ticket(body: TicketIn, ctx: Ctx = access("campus.maintenance", "campus
 def list_tickets(ctx: Ctx = access("campus.maintenance", "campus.maintenance.read")):
     stmt = select(MaintenanceTicket).order_by(MaintenanceTicket.sla_due_at)
     if "campus.maintenance.administer" not in ctx.principal.permissions:
-        stmt = stmt.where(or_(MaintenanceTicket.created_by == ctx.user_id, MaintenanceTicket.assigned_to == ctx.user_id))
+        mine = or_(MaintenanceTicket.created_by == ctx.user_id, MaintenanceTicket.assigned_to == ctx.user_id)
+        if ctx.principal.has_role("principal"):  # safety incidents are the head of institution's to see
+            mine = or_(mine, MaintenanceTicket.safety_incident.is_(True))
+        stmt = stmt.where(mine)
     rows = [t for t in ctx.db.scalars(stmt) if not t.campus_id or campus_allowed(ctx, t.campus_id)]
     names = _names(ctx, [t.created_by for t in rows] + [t.assigned_to for t in rows])
     return [{**_ticket_out(t), "location": t.location, "description": t.description, "created_at": t.created_at.isoformat(),
@@ -411,14 +468,92 @@ def update_ticket(ticket_id: uuid.UUID, body: TicketUpdateIn,
             raise NotFound("Ticket not found")
         if body.status not in ("in_progress", "resolved") or body.assigned_to:
             raise Forbidden("Only an administrator can reassign or close a job", code="permission_denied")
+    if t.status == "closed":
+        raise Conflict("This job is closed", code="invalid_state")
+    if body.status == "resolved" and t.kind == "inspection" and not body.inspection_result:
+        raise Unprocessable("Record whether the inspection passed or failed", code="inspection_result_required")
     before = t.status
     t.status = body.status
     if body.assigned_to:
         t.assigned_to = body.assigned_to
+    if body.vendor_name is not None:
+        t.vendor_name = clean_plain(body.vendor_name) or None
+    if body.parts is not None:
+        t.parts = [{"item": clean_plain(p.item), "qty": p.qty, "cost_minor": p.cost_minor} for p in body.parts]
+        t.parts_cost_minor = sum(p.cost_minor for p in body.parts)
+    if body.resolution_note:
+        t.resolution_note = clean_plain(body.resolution_note)
+    if body.inspection_result and t.kind == "inspection":
+        t.inspection_result = body.inspection_result
     if body.status == "resolved":
         t.resolved_at = now()
-    ctx.audit("maintenance.updated", "maintenance_ticket", t.id, before={"status": before}, after={"status": t.status})
+    if t.asset_id and before != t.status:
+        a = ctx.db.get(FixedAsset, t.asset_id, with_for_update=True)
+        if t.status == "in_progress" and t.kind == "repair" and a.status == "in_use":
+            a.status = "repair"
+            ctx.db.add(AssetMovement(asset_id=a.id, kind="repair", note=f"Maintenance: {t.title}"[:500]))
+        elif t.status in ("resolved", "closed") and a.status == "repair":
+            a.status = "in_use"
+            ctx.db.add(AssetMovement(asset_id=a.id, kind="returned", note=f"Repaired: {t.title}"[:500]))
+    ctx.audit("maintenance.updated", "maintenance_ticket", t.id, before={"status": before},
+              after={"status": t.status, "parts_cost_minor": t.parts_cost_minor, "vendor": t.vendor_name,
+                     "inspection_result": t.inspection_result})
     return _ticket_out(t)
+
+
+@router.post("/maintenance/plans", status_code=201)
+def add_plan(body: PlanIn, ctx: Ctx = access("campus.maintenance", "campus.maintenance.administer")):
+    if body.asset_id:
+        _asset(ctx, body.asset_id)
+    if body.campus_id and not campus_allowed(ctx, body.campus_id):
+        raise NotFound("Campus not found")
+    p = MaintenancePlan(title=clean_plain(body.title), kind=body.kind, asset_id=body.asset_id, campus_id=body.campus_id,
+                        location=clean_plain(body.location) if body.location else None, every_days=body.every_days,
+                        next_due_on=body.first_due_on, priority=body.priority)
+    ctx.db.add(p)
+    ctx.db.flush()
+    ctx.audit("maintenance.plan_added", "maintenance_plan", p.id, after={"every_days": p.every_days, "kind": p.kind})
+    return {"id": str(p.id), "next_due_on": p.next_due_on.isoformat()}
+
+
+@router.get("/maintenance/plans")
+def list_plans(ctx: Ctx = access("campus.maintenance", "campus.maintenance.administer")):
+    return [{"id": str(p.id), "title": p.title, "kind": p.kind, "every_days": p.every_days, "location": p.location,
+             "asset_id": str(p.asset_id) if p.asset_id else None, "next_due_on": p.next_due_on.isoformat(), "active": p.active}
+            for p in ctx.db.scalars(select(MaintenancePlan).order_by(MaintenancePlan.next_due_on))
+            if not p.campus_id or campus_allowed(ctx, p.campus_id)]
+
+
+def open_due_plans(db, today: date) -> int:
+    """Open one job per plan that has fallen due, then move the plan to its next date (scheduler and admins)."""
+    n = 0
+    for p in db.scalars(select(MaintenancePlan).where(MaintenancePlan.active.is_(True), MaintenancePlan.next_due_on <= today)
+                        .with_for_update(skip_locked=True)):
+        open_ticket(db, title=p.title, kind=p.kind, priority=p.priority, campus_id=p.campus_id, location=p.location,
+                    asset_id=p.asset_id, plan_id=p.id, created_by=p.created_by)
+        while p.next_due_on <= today:
+            p.next_due_on += timedelta(days=p.every_days)
+        n += 1
+    return n
+
+
+@router.post("/maintenance/plans/open-due")
+def run_due_plans(ctx: Ctx = access("campus.maintenance", "campus.maintenance.administer")):
+    from ...core.clock import institution_today
+
+    return {"opened": open_due_plans(ctx.db, institution_today())}
+
+
+@router.get("/maintenance/assets/{asset_id}/history")
+def asset_history(asset_id: uuid.UUID, ctx: Ctx = access("campus.maintenance", "campus.maintenance.administer")):
+    """Every job on one asset, with vendors, parts and their cost."""
+    a = _asset(ctx, asset_id)
+    jobs = list(ctx.db.scalars(select(MaintenanceTicket).where(MaintenanceTicket.asset_id == a.id)
+                               .order_by(MaintenanceTicket.created_at.desc())))
+    return {"asset": {"id": str(a.id), "tag": a.tag, "name": a.name, "status": a.status},
+            "jobs": [{**_ticket_out(t), "created_at": t.created_at.isoformat(),
+                      "resolved_at": t.resolved_at.isoformat() if t.resolved_at else None} for t in jobs],
+            "total_parts_cost_minor": sum(t.parts_cost_minor for t in jobs)}
 
 
 @router.post("/maintenance/escalate")

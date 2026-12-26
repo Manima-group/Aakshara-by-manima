@@ -15,7 +15,8 @@ from ...core.models import OutboxEvent
 from ...core.outbox import handler
 from . import service
 
-ADMIN_AUDIENCE_ROLE = {"campus_admins": "principal", "helpdesk_admins": "principal", "finance": "accountant"}
+ADMIN_AUDIENCE_ROLE = {"campus_admins": "principal", "helpdesk_admins": "principal", "finance": "accountant",
+                       "safety_officers": "campus_admin"}
 
 
 def _key(db, payload: dict, *fallback: str) -> str:

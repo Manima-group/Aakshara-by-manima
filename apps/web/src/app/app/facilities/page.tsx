@@ -14,7 +14,8 @@ type Resource = { id: string; name: string; kind: string; capacity: number; requ
 type Usage = { resource_id: string; resource: string; kind: string; bookings: number; hours: number; cancelled: number; requested: number; fees_minor: number; utilisation_pct: number };
 type BookingRequest = { id: string; resource: string; kind: string; starts_at: string; ends_at: string; purpose: string; attendees: number; booked_by: string | null; mine: boolean; series_id: string | null };
 type Booking = { id: string; resource_id: string; resource: string; starts_at: string; ends_at: string; purpose: string; attendees: number; booked_by: string | null; mine: boolean; can_cancel: boolean };
-type Job = { id: string; title: string; priority: string; status: string; sla_due_at: string; escalated: boolean; safety_incident: boolean; location: string | null; description: string | null; created_at: string; raised_by: string | null; assignee: string | null; assigned_to: string | null; mine: boolean };
+type Job = { id: string; title: string; priority: string; status: string; sla_due_at: string; escalated: boolean; safety_incident: boolean; location: string | null; description: string | null; created_at: string; raised_by: string | null; assignee: string | null; assigned_to: string | null; mine: boolean; kind?: string; vendor_name?: string | null; parts_cost_minor?: number; inspection_result?: string | null };
+type Plan = { id: string; title: string; kind: string; every_days: number; location: string | null; next_due_on: string; active: boolean };
 type Person = { user_id: string; name: string };
 
 const PRIORITY: Record<string, string> = { p1: "Urgent (4 hours)", p2: "High (1 day)", p3: "Normal (3 days)", p4: "Low (1 week)" };
@@ -33,6 +34,7 @@ function Facilities() {
     ...(on("campus.facilities") && can("campus.facility.administer") ? [{ id: "rooms", label: "Rooms & equipment" }] : []),
     ...(on("campus.facilities") && can("campus.facility.administer") ? [{ id: "usage", label: "Usage" }] : []),
     ...(on("campus.lost_found") && can("campus.lost_found.read") ? [{ id: "lost", label: "Lost & found" }] : []),
+    ...(on("campus.maintenance") && can("campus.maintenance.administer") ? [{ id: "plans", label: "Planned maintenance" }] : []),
   ];
   const [tab, setTab] = useState(tabs[0]?.id ?? "book");
   return (
@@ -47,6 +49,7 @@ function Facilities() {
         {tab === "requests" && <Requests />}
         {tab === "rooms" && <Rooms />}
         {tab === "usage" && <UsageReport />}
+        {tab === "plans" && <Plans />}
         {tab === "lost" && <LostFound desk={can("campus.lost_found.administer")} canClaim={can("campus.lost_found.create")} />}
       </div>
     </>
@@ -128,6 +131,7 @@ function Jobs({ canRaise, admin, myId }: { canRaise: boolean; admin: boolean; my
   const [now] = useState(() => Date.now());
   const [err, setErr] = useState<unknown>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [fixing, setFixing] = useState<Job | null>(null);
   const run = async (fn: () => Promise<unknown>, done: string) => { setErr(null); setMsg(null); try { await fn(); setMsg(done); list.reload(); } catch (x) { setErr(x); } };
   const rows = (list.data ?? []).filter((j) => show === "all" || !["resolved", "closed"].includes(j.status));
   return (
@@ -153,6 +157,7 @@ function Jobs({ canRaise, admin, myId }: { canRaise: boolean; admin: boolean; my
       )}
       {msg && <p role="status" className="card next-step">{msg}</p>}
       {err ? <ApiErrorView error={err} /> : null}
+      {fixing && <FixForm job={fixing} onDone={(m) => { setFixing(null); if (m) setMsg(m); list.reload(); }} />}
       {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} onRetry={list.reload} /> : !rows.length ? <EmptyState title="Nothing to fix" /> : (
         <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Maintenance jobs</caption>
           <thead><tr><th scope="col">Problem</th><th scope="col">Priority</th><th scope="col">Due</th><th scope="col">Handled by</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
@@ -161,7 +166,7 @@ function Jobs({ canRaise, admin, myId }: { canRaise: boolean; admin: boolean; my
             const mineToDo = j.assigned_to === myId;
             return (
               <tr key={j.id} className={late || j.safety_incident ? "row-warn" : undefined}>
-                <td>{j.safety_incident ? "⚠ " : ""}{j.title}<div className="meta">{j.location ?? ""}{j.location ? " · " : ""}reported by {j.mine ? "you" : j.raised_by ?? "—"} · {formatDateTime(j.created_at)}</div></td>
+                <td>{j.safety_incident ? "⚠ " : ""}{j.title}{j.kind && j.kind !== "repair" ? ` (${humanize(j.kind)})` : ""}<div className="meta">{j.vendor_name ? `Vendor: ${j.vendor_name} · ` : ""}{j.parts_cost_minor ? `Parts ${formatMinor(j.parts_cost_minor)} · ` : ""}{j.inspection_result ? `Inspection ${j.inspection_result} · ` : ""}{j.location ?? ""}{j.location ? " · " : ""}reported by {j.mine ? "you" : j.raised_by ?? "—"} · {formatDateTime(j.created_at)}</div></td>
                 <td>{PRIORITY[j.priority] ?? j.priority}</td>
                 <td>{formatDateTime(j.sla_due_at)}{late ? <div className="meta">overdue{j.escalated ? " · escalated" : ""}</div> : null}</td>
                 <td>{admin && !["resolved", "closed"].includes(j.status) ? (
@@ -171,7 +176,7 @@ function Jobs({ canRaise, admin, myId }: { canRaise: boolean; admin: boolean; my
                 <td><StatusBadge status={j.status} /></td>
                 <td><div className="btn-row">
                   {(admin || mineToDo) && ["assigned", "open"].includes(j.status) && (admin || mineToDo) && j.assigned_to && <button type="button" className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/campus/maintenance/tickets/${j.id}`, { body: { status: "in_progress" } }), "Marked as started.")}>Start</button>}
-                  {(admin || mineToDo) && ["assigned", "in_progress"].includes(j.status) && <button type="button" className="btn btn-primary btn-sm" onClick={() => run(() => api(`/campus/maintenance/tickets/${j.id}`, { body: { status: "resolved" } }), "Marked as fixed.")}>Fixed</button>}
+                  {(admin || mineToDo) && ["assigned", "in_progress"].includes(j.status) && <button type="button" className="btn btn-primary btn-sm" onClick={() => setFixing(j)}>{j.kind === "inspection" ? "Record result" : "Fixed"}</button>}
                   {admin && j.status === "resolved" && <button type="button" className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/campus/maintenance/tickets/${j.id}`, { body: { status: "closed" } }), "Job closed.")}>Close</button>}
                 </div></td>
               </tr>);
@@ -262,6 +267,69 @@ function UsageReport() {
           <thead><tr><th scope="col">Room or equipment</th><th scope="col" className="num">Bookings</th><th scope="col" className="num">Hours</th><th scope="col" className="num">Use of an 8-hour day</th><th scope="col" className="num">Cancelled</th><th scope="col" className="num">Hire charges</th></tr></thead>
           <tbody>{r.data.resources.map((u) => <tr key={u.resource_id}><td>{u.resource}<div className="meta">{humanize(u.kind)}</div></td><td className="num">{u.bookings}</td><td className="num">{u.hours}</td><td className="num">{u.utilisation_pct}%</td><td className="num">{u.cancelled}</td><td className="num">{u.fees_minor ? formatMinor(u.fees_minor) : "—"}</td></tr>)}</tbody>
         </table></div>
+      )}
+    </>
+  );
+}
+
+function FixForm({ job, onDone }: { job: Job; onDone: (m?: string) => void }) {
+  const [f, setF] = useState({ note: "", vendor: job.vendor_name ?? "", item: "", qty: "1", cost: "", result: "pass" });
+  const [err, setErr] = useState<unknown>(null);
+  async function send(e: React.FormEvent) {
+    e.preventDefault(); setErr(null);
+    const parts = f.item ? [{ item: f.item, qty: Number(f.qty || 1), cost_minor: Math.round(Number(f.cost || 0) * 100) }] : undefined;
+    try {
+      await api(`/campus/maintenance/tickets/${job.id}`, { body: { status: "resolved", resolution_note: f.note || null, vendor_name: f.vendor || null, parts, inspection_result: job.kind === "inspection" ? f.result : null } });
+      onDone(job.kind === "inspection" ? "Inspection recorded." : "Marked as fixed.");
+    } catch (x) { setErr(x); }
+  }
+  return (
+    <form className="card stack" onSubmit={send} aria-labelledby="fx-h">
+      <h2 id="fx-h" style={{ fontSize: 16 }}>{job.title}</h2>
+      {err ? <ApiErrorView error={err} /> : null}
+      <div className="grid-2">
+        {job.kind === "inspection" && <Field id="fx-res" label="Result" required>{(a) => <select {...a} className="input" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}><option value="pass">Passed</option><option value="fail">Failed</option></select>}</Field>}
+        <Field id="fx-note" label="What was done">{(a) => <input {...a} className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />}</Field>
+        <Field id="fx-vendor" label="Vendor (if outside help)">{(a) => <input {...a} className="input" value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })} />}</Field>
+        <Field id="fx-item" label="Spare part used">{(a) => <input {...a} className="input" value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })} />}</Field>
+        <Field id="fx-qty" label="Quantity">{(a) => <input {...a} className="input" type="number" min={1} value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} />}</Field>
+        <Field id="fx-cost" label="Parts cost (₹)">{(a) => <input {...a} className="input" type="number" min={0} step="0.01" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} />}</Field>
+      </div>
+      <div className="btn-row"><button type="submit" className="btn btn-primary btn-sm">Save</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => onDone()}>Cancel</button></div>
+    </form>
+  );
+}
+
+function Plans() {
+  const list = useApi<Plan[]>("/campus/maintenance/plans");
+  const [f, setF] = useState({ title: "", kind: "preventive", location: "", every: "30", first: todayIST() });
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); setErr(null); setMsg(null);
+    try { await api("/campus/maintenance/plans", { body: { title: f.title, kind: f.kind, location: f.location || null, every_days: Number(f.every), first_due_on: f.first } }); setF({ ...f, title: "", location: "" }); list.reload(); } catch (x) { setErr(x); }
+  }
+  async function openDue() {
+    setErr(null);
+    try { const r = await api<{ opened: number }>("/campus/maintenance/plans/open-due", { body: {} }); setMsg(`${r.opened} job(s) opened.`); list.reload(); } catch (x) { setErr(x); }
+  }
+  return (
+    <>
+      <form className="card stack" onSubmit={add} aria-labelledby="pl-h">
+        <h2 id="pl-h" style={{ fontSize: 16 }}>Add planned maintenance or an inspection</h2>
+        <div className="grid-2">
+          <Field id="pl-title" label="What" required>{(a) => <input {...a} className="input" minLength={3} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field>
+          <Field id="pl-kind" label="Kind">{(a) => <select {...a} className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="preventive">Preventive maintenance</option><option value="inspection">Inspection (pass or fail)</option></select>}</Field>
+          <Field id="pl-loc" label="Where">{(a) => <input {...a} className="input" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} />}</Field>
+          <Field id="pl-every" label="Every (days)" required>{(a) => <input {...a} className="input" type="number" min={1} max={730} value={f.every} onChange={(e) => setF({ ...f, every: e.target.value })} />}</Field>
+          <Field id="pl-first" label="First due" required>{(a) => <input {...a} className="input" type="date" value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} />}</Field>
+        </div>
+        <div className="btn-row"><button type="submit" className="btn btn-primary btn-sm">Add</button><button type="button" className="btn btn-ghost btn-sm" onClick={openDue}>Open jobs that are due now</button></div>
+      </form>
+      {msg && <p role="status" className="card next-step">{msg}</p>}
+      {err ? <ApiErrorView error={err} /> : null}
+      {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} onRetry={list.reload} /> : !list.data?.length ? <EmptyState title="No planned maintenance yet" /> : (
+        <ul className="item-list">{list.data.map((p) => <li key={p.id}><div style={{ flex: 1 }}><strong>{p.title}</strong><div className="meta">{humanize(p.kind)} every {p.every_days} days{p.location ? ` · ${p.location}` : ""} · next {p.next_due_on}</div></div></li>)}</ul>
       )}
     </>
   );

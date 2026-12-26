@@ -505,6 +505,29 @@ class MaintenanceTicket(TenantModel):
     escalated: Mapped[bool] = mapped_column(Boolean, default=False)
     safety_incident: Mapped[bool] = mapped_column(Boolean, default=False)
     resolved_at: Mapped[datetime | None]
+    kind: Mapped[str] = mapped_column(String(20), default="repair", server_default="repair")  # repair|preventive|inspection
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("fixed_asset.id"), index=True)
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("maintenance_plan.id"))
+    vendor_name: Mapped[str | None] = mapped_column(String(200))
+    parts: Mapped[list | None] = mapped_column(JSON)  # [{item, qty, cost_minor}]
+    parts_cost_minor: Mapped[int] = mapped_column(default=0, server_default="0")
+    resolution_note: Mapped[str | None] = mapped_column(String(1000))
+    inspection_result: Mapped[str | None] = mapped_column(String(10))  # pass|fail (inspections only)
+
+
+class MaintenancePlan(TenantModel):
+    """Preventive maintenance or inspection that repeats: a job is opened automatically when it falls due."""
+
+    __tablename__ = "maintenance_plan"
+    title: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(20))  # preventive|inspection
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("fixed_asset.id"))
+    campus_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("campus.id"))
+    location: Mapped[str | None] = mapped_column(String(200))
+    every_days: Mapped[int]
+    next_due_on: Mapped[date] = mapped_column(Date)
+    priority: Mapped[str] = mapped_column(String(5), default="p3")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 # ---------------- Events, sports, lost & found ----------------

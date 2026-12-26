@@ -316,3 +316,8 @@ not built yet: counter sales are cash or billed to the family's account.
 - A different desk person must check a claim than the one who made it. Collection records the name of the person collecting, whether ID was checked, and who handed it over.
 - Unclaimed items can be disposed of after 30 days with a reason (reversible assumption); the record is kept.
 - Screens: Facilities page "Lost & found" tab; parent/student portal tab.
+
+## D-MAINT-01 — Maintenance jobs, plans and safety incidents (V4-17.01.03, V4-17.01.04)
+- Students can now report problems and see their own reports (API; the student portal screen is still to come). Jobs can link to an asset in the register. Vendor, spare parts and their cost are recorded on the job, and the asset's history totals them. Starting a repair marks the asset "repair" and fixing it returns it to "in use", with asset movements.
+- Planned maintenance and inspections repeat every N days. The hourly sweep (and an admin button) opens a job when one falls due and moves the plan to its next date. An inspection cannot be closed without a pass/fail result.
+- Fault fixed: a safety incident used to reach anyone only when its 4-hour deadline passed, and the principal (read-only) could not see it at all. Now it notifies the principal and campus administrators the moment it is reported, and the principal sees every safety incident. Other staff and students still see only their own jobs.
