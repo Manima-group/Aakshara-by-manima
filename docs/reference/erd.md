@@ -995,6 +995,7 @@ erDiagram
         BIGINT attendees
         VARCHAR status
         UUID series_id
+        BIGINT fee_minor
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -1008,6 +1009,7 @@ erDiagram
         BIGINT capacity
         BIGINT buffer_minutes
         BOOLEAN requires_approval
+        BIGINT hourly_fee_minor
         UUID id PK
         UUID tenant_id
         DATETIME created_at
@@ -1273,6 +1275,11 @@ erDiagram
         TEXT claim_details
         UUID verified_by
         DATETIME collected_at
+        UUID claimed_by
+        UUID claim_file_id
+        VARCHAR collected_by_name
+        UUID handed_over_by
+        VARCHAR disposed_reason
         UUID id PK
         UUID tenant_id
         DATETIME created_at

@@ -2927,7 +2927,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel Booking */
+        /**
+         * Cancel Booking
+         * @description Cancel one slot (with the equipment booked alongside it), or every remaining week of a recurring booking.
+         *     Past slots are kept as history.
+         */
         post: operations["cancel_booking_api_v1_campus_facilities_bookings__booking_id__cancel_post"];
         delete?: never;
         options?: never;
@@ -2967,6 +2971,27 @@ export interface paths {
         put?: never;
         /** Add Resource */
         post: operations["add_resource_api_v1_campus_facilities_resources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/facilities/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Facility Usage
+         * @description Usage per resource for a date range: confirmed slots, hours booked, cancellations, hire charges recorded and
+         *     utilisation against an 8-hour institution day (reversible assumption, D-FAC-03).
+         */
+        get: operations["facility_usage_api_v1_campus_facilities_usage_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3771,6 +3796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/lost-found/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lost Upload */
+        post: operations["lost_upload_api_v1_campus_lost_found_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/lost-found/{item_id}/claim": {
         parameters: {
             query?: never;
@@ -3799,6 +3841,43 @@ export interface paths {
         put?: never;
         /** Collect */
         post: operations["collect_api_v1_campus_lost_found__item_id__collect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/lost-found/{item_id}/dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispose
+         * @description Unclaimed items may be donated or discarded after 30 days, with a reason; the record is kept.
+         */
+        post: operations["dispose_api_v1_campus_lost_found__item_id__dispose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/lost-found/{item_id}/files/{which}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lost File */
+        get: operations["lost_file_api_v1_campus_lost_found__item_id__files__which__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12735,6 +12814,14 @@ export interface components {
              */
             student_id: string;
         };
+        /** Body_lost_upload_api_v1_campus_lost_found_uploads_post */
+        Body_lost_upload_api_v1_campus_lost_found_uploads_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_submission_file_api_v1_lms_assignments__assignment_id__submission_file_post */
         Body_submission_file_api_v1_lms_assignments__assignment_id__submission_file_post: {
             /**
@@ -13023,6 +13110,8 @@ export interface components {
             claim_details: string;
             /** Claimant Name */
             claimant_name: string;
+            /** Proof File Id */
+            proof_file_id?: string | null;
         };
         /** ClubIn */
         ClubIn: {
@@ -13032,18 +13121,6 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
-        };
-        /** CollectIn */
-        CollectIn: {
-            /** Allocations */
-            allocations?: components["schemas"]["aakshara__modules__finance__routes__AllocIn"][] | null;
-            /**
-             * Student Id
-             * Format: uuid
-             */
-            student_id: string;
-            /** Tenders */
-            tenders: components["schemas"]["TenderIn"][];
         };
         /** CommitIn */
         CommitIn: {
@@ -13351,16 +13428,6 @@ export interface components {
              * @default false
              */
             verified: boolean;
-        };
-        /** DisposeIn */
-        DisposeIn: {
-            /**
-             * Approve
-             * @default true
-             */
-            approve: boolean;
-            /** On Date */
-            on_date?: string | null;
         };
         /** DisposeRequestIn */
         DisposeRequestIn: {
@@ -15194,6 +15261,11 @@ export interface components {
              * @default 0
              */
             capacity: number;
+            /**
+             * Hourly Fee Minor
+             * @default 0
+             */
+            hourly_fee_minor: number;
             /** Kind */
             kind: string;
             /** Name */
@@ -16321,6 +16393,16 @@ export interface components {
              */
             scheduled_at: string;
         };
+        /** DisposeIn */
+        aakshara__modules__campus__routes_assets__DisposeIn: {
+            /**
+             * Approve
+             * @default true
+             */
+            approve: boolean;
+            /** On Date */
+            on_date?: string | null;
+        };
         /** MoveIn */
         aakshara__modules__campus__routes_assets__MoveIn: {
             /** Custodian */
@@ -16378,6 +16460,11 @@ export interface components {
             /** Purpose */
             purpose: string;
             /**
+             * Repeat Weeks
+             * @default 0
+             */
+            repeat_weeks: number;
+            /**
              * Resource Id
              * Format: uuid
              */
@@ -16395,10 +16482,22 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** CollectIn */
+        aakshara__modules__campus__routes_facilities__CollectIn: {
+            /** Collected By Name */
+            collected_by_name: string;
+            /** Id Checked */
+            id_checked: boolean;
+        };
         /** ConsentIn */
         aakshara__modules__campus__routes_facilities__ConsentIn: {
             /** Decision */
             decision: string;
+        };
+        /** DisposeIn */
+        aakshara__modules__campus__routes_facilities__DisposeIn: {
+            /** Reason */
+            reason: string;
         };
         /** EventIn */
         aakshara__modules__campus__routes_facilities__EventIn: {
@@ -16445,6 +16544,8 @@ export interface components {
         };
         /** VerifyIn */
         aakshara__modules__campus__routes_facilities__VerifyIn: {
+            /** Note */
+            note?: string | null;
             /** Verified */
             verified: boolean;
         };
@@ -17075,6 +17176,18 @@ export interface components {
             lock: boolean;
             /** Reason */
             reason?: string | null;
+        };
+        /** CollectIn */
+        aakshara__modules__finance__routes__CollectIn: {
+            /** Allocations */
+            allocations?: components["schemas"]["aakshara__modules__finance__routes__AllocIn"][] | null;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Tenders */
+            tenders: components["schemas"]["TenderIn"][];
         };
         /** CreditIn */
         aakshara__modules__finance__routes__CreditIn: {
@@ -22066,7 +22179,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DisposeIn"];
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_assets__DisposeIn"];
             };
         };
         responses: {
@@ -23629,7 +23742,9 @@ export interface operations {
     };
     cancel_booking_api_v1_campus_facilities_bookings__booking_id__cancel_post: {
         parameters: {
-            query?: never;
+            query?: {
+                all_weeks?: boolean;
+            };
             header?: never;
             path: {
                 booking_id: string;
@@ -23728,6 +23843,38 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    facility_usage_api_v1_campus_facilities_usage_get: {
+        parameters: {
+            query: {
+                from_date: string;
+                to_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25475,6 +25622,39 @@ export interface operations {
             };
         };
     };
+    lost_upload_api_v1_campus_lost_found_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_lost_upload_api_v1_campus_lost_found_uploads_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     claim_api_v1_campus_lost_found__item_id__claim_post: {
         parameters: {
             query?: never;
@@ -25516,6 +25696,77 @@ export interface operations {
             header?: never;
             path: {
                 item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_facilities__CollectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dispose_api_v1_campus_lost_found__item_id__dispose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_facilities__DisposeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lost_file_api_v1_campus_lost_found__item_id__files__which__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                which: string;
             };
             cookie?: never;
         };
@@ -31386,7 +31637,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CollectIn"];
+                "application/json": components["schemas"]["aakshara__modules__finance__routes__CollectIn"];
             };
         };
         responses: {

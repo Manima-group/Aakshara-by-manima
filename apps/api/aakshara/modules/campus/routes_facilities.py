@@ -5,16 +5,19 @@ import uuid
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter
+from fastapi import APIRouter, File, UploadFile
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from ...core.access import Ctx, access
 from ...core.errors import Conflict, Forbidden, NotFound, Unprocessable
+from ...core.models import StoredFile
 from ...core.outbox import emit
 from ...core.scope import campus_allowed, get_student, student_scope
+from ...core.storage import storage
 from ...core.text import clean_plain
+from ...core.uploads import accept_upload, require_clean
 from .common import aware, get_or_404, insert_or_conflict, now
 from .models import (
     CampusEvent,
@@ -38,6 +41,7 @@ class ResourceIn(BaseModel):
     capacity: int = Field(default=0, ge=0)
     buffer_minutes: int = Field(default=0, ge=0, le=240)
     requires_approval: bool = False
+    hourly_fee_minor: int = Field(default=0, ge=0, le=10_000_000)
 
 
 class BookingIn(BaseModel):
@@ -48,6 +52,8 @@ class BookingIn(BaseModel):
     attendees: int = Field(default=0, ge=0)
     # shared equipment needed with the room (projector, PA system...): all of it is reserved together or nothing is
     with_resource_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+    # recurring reservation: the same slot this many further weeks (all weeks are booked together or none are)
+    repeat_weeks: int = Field(default=0, ge=0, le=30)
 
     @model_validator(mode="after")
     def _range(self):
@@ -116,10 +122,21 @@ class FoundIn(BaseModel):
 class ClaimIn(BaseModel):
     claimant_name: str = Field(min_length=2, max_length=200)
     claim_details: str = Field(min_length=5, max_length=2000)
+    proof_file_id: uuid.UUID | None = None
 
 
 class VerifyIn(BaseModel):
     verified: bool
+    note: str | None = Field(default=None, max_length=300)
+
+
+class CollectIn(BaseModel):
+    collected_by_name: str = Field(min_length=2, max_length=200)
+    id_checked: bool
+
+
+class DisposeIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=300)
 
 
 def _names(ctx: Ctx, ids) -> dict:
@@ -141,7 +158,8 @@ def add_resource(body: ResourceIn, ctx: Ctx = access("campus.facilities", "campu
     if body.campus_id and not campus_allowed(ctx, body.campus_id):
         raise NotFound("Campus not found")
     r = FacilityResource(campus_id=body.campus_id, name=clean_plain(body.name), kind=body.kind, capacity=body.capacity,
-                         buffer_minutes=body.buffer_minutes, requires_approval=body.requires_approval)
+                         buffer_minutes=body.buffer_minutes, requires_approval=body.requires_approval,
+                         hourly_fee_minor=body.hourly_fee_minor)
     ctx.db.add(r)
     ctx.db.flush()
     return {"id": str(r.id)}
@@ -150,7 +168,8 @@ def add_resource(body: ResourceIn, ctx: Ctx = access("campus.facilities", "campu
 @router.get("/facilities/resources")
 def list_resources(ctx: Ctx = access("campus.facilities", "campus.facility.read")):
     return [{"id": str(r.id), "name": r.name, "kind": r.kind, "capacity": r.capacity,
-             "requires_approval": r.requires_approval}
+             "requires_approval": r.requires_approval, "buffer_minutes": r.buffer_minutes,
+             "hourly_fee_minor": r.hourly_fee_minor}
             for r in ctx.db.scalars(select(FacilityResource).order_by(FacilityResource.name))
             if not r.campus_id or campus_allowed(ctx, r.campus_id)]
 
@@ -174,25 +193,36 @@ def book(body: BookingIn, ctx: Ctx = access("campus.facilities", "campus.facilit
         extra.append(r)
     admin = ctx.principal.has("campus.facility.administer")
     status = "requested" if any(r.requires_approval for r in [main, *extra]) and not admin else "confirmed"
-    series = uuid.uuid4() if extra else None
-    made = []
+    series = uuid.uuid4() if extra or body.repeat_weeks else None
+    made, items = [], []
+    slots = [(starts + timedelta(weeks=k), ends + timedelta(weeks=k)) for k in range(body.repeat_weeks + 1)]
     try:
-        with ctx.db.begin_nested():  # all or nothing: a clash on any item books none of them
-            for r in [main, *extra]:
-                if status == "confirmed":
-                    _check_clear(ctx, r, starts, ends)
-                b = FacilityBooking(resource_id=r.id, starts_at=starts, ends_at=ends, purpose=clean_plain(body.purpose),
-                                    attendees=body.attendees if r is main else 0, status=status, series_id=series)
-                ctx.db.add(b)
-                ctx.db.flush()
-                made.append(b)
+        with ctx.db.begin_nested():  # all or nothing: a clash on any item or week books none of them
+            for s_at, e_at in slots:
+                for r in [main, *extra]:
+                    if status == "confirmed":
+                        try:
+                            _check_clear(ctx, r, s_at, e_at)
+                        except Conflict as exc:
+                            exc.details = {"clash_on": s_at.isoformat(), "resource": r.name}
+                            raise
+                    fee = round(r.hourly_fee_minor * (e_at - s_at).total_seconds() / 3600)
+                    b = FacilityBooking(resource_id=r.id, starts_at=s_at, ends_at=e_at, purpose=clean_plain(body.purpose),
+                                        attendees=body.attendees if r is main else 0, status=status, series_id=series,
+                                        fee_minor=fee)
+                    ctx.db.add(b)
+                    ctx.db.flush()
+                    made.append(b)
+                    items.append(r)
     except IntegrityError as exc:  # ex_facility_booking_overlap: race-safe backstop
         raise Conflict("Resource is already booked for that time", code="booking_overlap") from exc
-    for b, r in zip(made, [main, *extra], strict=True):
+    for b, r in zip(made, items, strict=True):
         ctx.audit("facility.booked" if status == "confirmed" else "facility.booking.requested", "facility_booking", b.id,
-                  after={"resource": r.name})
-    return {"id": str(made[0].id), "status": status,
-            "items": [{"id": str(b.id), "resource_id": str(b.resource_id)} for b in made]}
+                  after={"resource": r.name, "starts_at": b.starts_at.isoformat(), "fee_minor": b.fee_minor})
+    return {"id": str(made[0].id), "status": status, "series_id": str(series) if series else None,
+            "occurrences": len(slots), "fee_minor": sum(b.fee_minor for b in made),
+            "items": [{"id": str(b.id), "resource_id": str(b.resource_id), "starts_at": b.starts_at.isoformat()}
+                      for b in made]}
 
 
 def _bookable(ctx: Ctx, resource_id) -> FacilityResource:
@@ -277,16 +307,56 @@ def list_bookings(on_date: date | None = None, resource_id: uuid.UUID | None = N
 
 
 @router.post("/facilities/bookings/{booking_id}/cancel")
-def cancel_booking(booking_id: uuid.UUID, ctx: Ctx = access("campus.facilities", "campus.facility.book")):
+def cancel_booking(booking_id: uuid.UUID, all_weeks: bool = False,
+                   ctx: Ctx = access("campus.facilities", "campus.facility.book")):
+    """Cancel one slot (with the equipment booked alongside it), or every remaining week of a recurring booking.
+    Past slots are kept as history."""
     b = get_or_404(ctx, FacilityBooking, booking_id, "Booking")
     if b.created_by != ctx.user_id and "campus.facility.administer" not in ctx.principal.permissions:
         raise NotFound("Booking not found")
-    group = [b] if b.series_id is None else list(ctx.db.scalars(select(FacilityBooking).where(
-        FacilityBooking.series_id == b.series_id, FacilityBooking.status != "cancelled")))
+    if b.status == "cancelled":
+        raise Conflict("Booking is already cancelled", code="invalid_state")
+    q = select(FacilityBooking).where(FacilityBooking.series_id == b.series_id, FacilityBooking.status != "cancelled")
+    q = q.where(FacilityBooking.ends_at > now()) if all_weeks else q.where(FacilityBooking.starts_at == b.starts_at)
+    group = [b] if b.series_id is None else list(ctx.db.scalars(q))
     for x in group:  # the room and the equipment booked with it are released together
         x.status = "cancelled"
         ctx.audit("facility.booking.cancelled", "facility_booking", x.id)
     return {"id": str(b.id), "status": "cancelled", "released": len(group)}
+
+
+@router.get("/facilities/usage")
+def facility_usage(from_date: date, to_date: date, ctx: Ctx = access("campus.facilities", "campus.facility.administer")):
+    """Usage per resource for a date range: confirmed slots, hours booked, cancellations, hire charges recorded and
+    utilisation against an 8-hour institution day (reversible assumption, D-FAC-03)."""
+    if to_date < from_date or (to_date - from_date).days > 366:
+        raise Unprocessable("Choose a range of up to one year", code="range_invalid")
+    start, _ = _ist_day(from_date)
+    _, end = _ist_day(to_date)
+    days = (to_date - from_date).days + 1
+    rows = ctx.db.execute(select(FacilityBooking, FacilityResource).join(
+        FacilityResource, FacilityResource.id == FacilityBooking.resource_id).where(
+        FacilityBooking.starts_at < end, FacilityBooking.ends_at > start)).all()
+    out: dict = {}
+    for r in ctx.db.scalars(select(FacilityResource).order_by(FacilityResource.name)):
+        if not r.campus_id or campus_allowed(ctx, r.campus_id):
+            out[r.id] = {"resource_id": str(r.id), "resource": r.name, "kind": r.kind, "bookings": 0, "hours": 0.0,
+                         "cancelled": 0, "requested": 0, "fees_minor": 0}
+    for b, r in rows:
+        u = out.get(r.id)
+        if u is None:
+            continue
+        if b.status == "confirmed":
+            u["bookings"] += 1
+            u["hours"] += (min(b.ends_at, end) - max(b.starts_at, start)).total_seconds() / 3600
+            u["fees_minor"] += b.fee_minor
+        else:
+            u[b.status] += 1
+    for u in out.values():
+        u["hours"] = round(u["hours"], 2)
+        u["utilisation_pct"] = round(100 * u["hours"] / (8 * days), 1)
+    return {"from": from_date.isoformat(), "to": to_date.isoformat(), "days": days, "day_hours": 8,
+            "resources": list(out.values())}
 
 
 # ---------------- Maintenance ----------------
@@ -586,24 +656,53 @@ def list_clubs(ctx: Ctx = access("campus.sports", "campus.event.read")):
 
 
 # ---------------- Lost & found ----------------
+# D-LOST-01: listings show only the item, place and date. Hidden marks, photos and claimant details are for the
+# lost & found desk; the claimant sees only their own claim. Photos and proof must be uploads scanned clean.
+LOST_UPLOAD = "lost_found_upload"
+
+
+def _own_upload(ctx: Ctx, file_id) -> StoredFile:
+    sf = ctx.db.scalar(select(StoredFile).where(StoredFile.id == file_id).with_for_update())
+    if sf is None or sf.owner_type != LOST_UPLOAD or sf.owner_id != ctx.user_id:
+        raise Unprocessable("Attach a file you uploaded here", code="file_invalid")
+    return require_clean(sf)
+
+
+@router.post("/lost-found/uploads", status_code=201)
+async def lost_upload(file: UploadFile = File(...), ctx: Ctx = access("campus.lost_found", "campus.lost_found.create")):
+    data = await file.read()
+    sf = accept_upload(ctx.db, ctx.tenant_id, purpose="evidence", filename=file.filename, content_type=file.content_type,
+                       data=data, owner_type=LOST_UPLOAD, owner_id=ctx.user_id)
+    require_clean(sf)
+    return {"file_id": str(sf.id), "scan_status": sf.scan_status}
+
 
 @router.post("/lost-found", status_code=201)
 def log_found(body: FoundIn, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
     it = LostItem(description=clean_plain(body.description), location=clean_plain(body.location),
-                  hidden_marks=clean_plain(body.hidden_marks) if body.hidden_marks else None,
-                  photo_file_id=body.photo_file_id)
+                  hidden_marks=clean_plain(body.hidden_marks) if body.hidden_marks else None)
     ctx.db.add(it)
     ctx.db.flush()
+    if body.photo_file_id:
+        sf = _own_upload(ctx, body.photo_file_id)
+        sf.owner_type, sf.owner_id, it.photo_file_id = "lost_item", it.id, sf.id
+    ctx.audit("lost_found.logged", "lost_item", it.id, after={"location": it.location})
     return {"id": str(it.id)}
 
 
 @router.get("/lost-found")
 def list_found(ctx: Ctx = access("campus.lost_found", "campus.lost_found.read")):
-    # hidden_marks are never listed: they are how a genuine owner proves the claim
-    return [{"id": str(i.id), "description": i.description, "location": i.location, "status": i.status,
-             "found_at": i.created_at.isoformat()}
-            for i in ctx.db.scalars(select(LostItem).where(LostItem.status.in_(("found", "claimed")))
-                                    .order_by(LostItem.created_at.desc()))]
+    desk = ctx.principal.has("campus.lost_found.administer")
+    q = select(LostItem).where(LostItem.status.in_(("found", "claimed", "verified")) if desk else
+                               (LostItem.status == "found") | (LostItem.claimed_by == ctx.user_id))
+    out = []
+    for i in ctx.db.scalars(q.order_by(LostItem.created_at.desc()).limit(300)):
+        row = {"id": str(i.id), "description": i.description, "location": i.location, "status": i.status,
+               "found_at": i.created_at.isoformat(), "my_claim": i.claimed_by == ctx.user_id}
+        if desk:  # hidden marks stay on the verification view
+            row |= {"has_photo": i.photo_file_id is not None, "claimant_name": i.claimant_name}
+        out.append(row)
+    return out
 
 
 @router.post("/lost-found/{item_id}/claim")
@@ -612,14 +711,34 @@ def claim(item_id: uuid.UUID, body: ClaimIn, ctx: Ctx = access("campus.lost_foun
     if it.status != "found":
         raise Conflict("Item already claimed", code="already_claimed")
     it.status, it.claimant_name, it.claim_details = "claimed", clean_plain(body.claimant_name), clean_plain(body.claim_details)
+    it.claimed_by = ctx.user_id
+    if body.proof_file_id:
+        sf = _own_upload(ctx, body.proof_file_id)
+        sf.owner_type, sf.owner_id, it.claim_file_id = "lost_item_claim", it.id, sf.id
+    ctx.audit("lost_found.claimed", "lost_item", it.id)
     return {"id": str(it.id), "status": it.status}
 
 
 @router.get("/lost-found/{item_id}/verification")
 def verification_view(item_id: uuid.UUID, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
     it = get_or_404(ctx, LostItem, item_id, "Item")
-    return {"id": str(it.id), "hidden_marks": it.hidden_marks, "claimant_name": it.claimant_name,
-            "claim_details": it.claim_details, "status": it.status}
+    names = _names(ctx, [it.claimed_by])
+    ctx.audit("lost_found.verification_viewed", "lost_item", it.id)
+    return {"id": str(it.id), "description": it.description, "hidden_marks": it.hidden_marks,
+            "claimant_name": it.claimant_name, "claim_details": it.claim_details, "status": it.status,
+            "claimed_by": names.get(it.claimed_by), "has_photo": it.photo_file_id is not None,
+            "has_proof": it.claim_file_id is not None}
+
+
+@router.get("/lost-found/{item_id}/files/{which}")
+def lost_file(item_id: uuid.UUID, which: str, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
+    it = get_or_404(ctx, LostItem, item_id, "Item")
+    fid = {"photo": it.photo_file_id, "proof": it.claim_file_id}.get(which)
+    if fid is None:
+        raise NotFound("File not found")
+    f = ctx.db.get(StoredFile, fid)
+    ctx.audit("lost_found.file_viewed", "lost_item", it.id, after={"file": which})
+    return {"url": storage().signed_url(f.object_key, 300, f.display_name, f.content_type)}
 
 
 @router.post("/lost-found/{item_id}/verify")
@@ -627,19 +746,37 @@ def verify_claim(item_id: uuid.UUID, body: VerifyIn, ctx: Ctx = access("campus.l
     it = get_or_404(ctx, LostItem, item_id, "Item", lock=True)
     if it.status != "claimed":
         raise Conflict("No pending claim", code="no_claim")
+    if it.claimed_by == ctx.user_id:
+        raise Forbidden("Someone else must check a claim you made", code="separation_of_duties")
     if body.verified:
         it.status, it.verified_by = "verified", ctx.user_id
     else:
-        it.status, it.claimant_name, it.claim_details = "found", None, None
-    ctx.audit("lost_found.claim_verified" if body.verified else "lost_found.claim_rejected", "lost_item", it.id)
+        it.status, it.claimant_name, it.claim_details, it.claimed_by = "found", None, None, None
+    ctx.audit("lost_found.claim_verified" if body.verified else "lost_found.claim_rejected", "lost_item", it.id,
+              reason=clean_plain(body.note) if body.note else None)
     return {"id": str(it.id), "status": it.status}
 
 
 @router.post("/lost-found/{item_id}/collect")
-def collect(item_id: uuid.UUID, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
+def collect(item_id: uuid.UUID, body: CollectIn, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
     it = get_or_404(ctx, LostItem, item_id, "Item", lock=True)
     if it.status != "verified":
         raise Conflict("Claim must be verified before collection", code="claim_not_verified")
     it.status, it.collected_at = "collected", now()
-    ctx.audit("lost_found.collected", "lost_item", it.id)
+    it.collected_by_name, it.handed_over_by = clean_plain(body.collected_by_name), ctx.user_id
+    ctx.audit("lost_found.collected", "lost_item", it.id, after={"collected_by": it.collected_by_name,
+                                                                 "id_checked": body.id_checked})
+    return {"id": str(it.id), "status": it.status}
+
+
+@router.post("/lost-found/{item_id}/dispose")
+def dispose(item_id: uuid.UUID, body: DisposeIn, ctx: Ctx = access("campus.lost_found", "campus.lost_found.administer")):
+    """Unclaimed items may be donated or discarded after 30 days, with a reason; the record is kept."""
+    it = get_or_404(ctx, LostItem, item_id, "Item", lock=True)
+    if it.status != "found":
+        raise Conflict("Only unclaimed items can be disposed of", code="invalid_state")
+    if aware(it.created_at) > now() - timedelta(days=30):
+        raise Unprocessable("Keep unclaimed items for at least 30 days", code="too_early")
+    it.status, it.disposed_reason = "disposed", clean_plain(body.reason)
+    ctx.audit("lost_found.disposed", "lost_item", it.id, reason=it.disposed_reason)
     return {"id": str(it.id), "status": it.status}

@@ -303,3 +303,16 @@ not built yet: counter sales are cash or billed to the family's account.
 ## D-DOC-04 — Receipts carry the academic year
 - Fault: every real receipt stored academic_year as blank, although the built-in layout prints it. Now taken from the learner's enrolment in the running year (draft next-year copies are ignored); corrected receipts take it the same way.
 - Which fields print is still decided by the institution's published layout.
+
+## D-FAC-03 — Recurring bookings, hire charges and usage (V4-17.01.02)
+- A booking can repeat weekly for up to 30 more weeks. Every week (with its equipment) is booked or none is; a clash names the week. Turnaround buffers apply to every week.
+- Cancelling a slot releases that week only (with its equipment); "all weeks" releases every remaining week. Past weeks stay as history.
+- Resources can carry an hourly hire charge. It is recorded on each slot and totalled in the usage report; it is not invoiced (reversible assumption: invoicing outside hirers needs a finance-approved fee head and customer record first).
+- Usage report (facility administrators): bookings, hours, cancellations, requests, charges, and use of an 8-hour institution day.
+
+## D-LOST-01 — Lost & found claims (V4-17.02.04)
+- Faults fixed: an item photo could point at any stored file (never checked), only administrators could claim (families and students had no access), claims were not tied to the person making them, and nobody recorded who collected an item.
+- Now: photos and claim proof are uploads scanned clean and bound to the item. Faculty, guardians, students and the principal can see found items and claim one. The list shows only item, place and date (a claimant also sees their own claim). Hidden marks, photos, proof and claimant details are for the desk, and every look at them is audited.
+- A different desk person must check a claim than the one who made it. Collection records the name of the person collecting, whether ID was checked, and who handed it over.
+- Unclaimed items can be disposed of after 30 days with a reason (reversible assumption); the record is kept.
+- Screens: Facilities page "Lost & found" tab; parent/student portal tab.

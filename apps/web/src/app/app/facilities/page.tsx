@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { ModuleGate } from "@/components/app/ModuleGate";
 import { Field, PageHead, StatusBadge, Tabs } from "@/design/components";
+import { LostFound } from "@/components/app/LostFound";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api } from "@/lib/api";
-import { formatDateTime, humanize } from "@/lib/format";
+import { formatDateTime, formatMinor, humanize } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
-type Resource = { id: string; name: string; kind: string; capacity: number; requires_approval?: boolean };
+type Resource = { id: string; name: string; kind: string; capacity: number; requires_approval?: boolean; buffer_minutes?: number; hourly_fee_minor?: number };
+type Usage = { resource_id: string; resource: string; kind: string; bookings: number; hours: number; cancelled: number; requested: number; fees_minor: number; utilisation_pct: number };
 type BookingRequest = { id: string; resource: string; kind: string; starts_at: string; ends_at: string; purpose: string; attendees: number; booked_by: string | null; mine: boolean; series_id: string | null };
 type Booking = { id: string; resource_id: string; resource: string; starts_at: string; ends_at: string; purpose: string; attendees: number; booked_by: string | null; mine: boolean; can_cancel: boolean };
 type Job = { id: string; title: string; priority: string; status: string; sla_due_at: string; escalated: boolean; safety_incident: boolean; location: string | null; description: string | null; created_at: string; raised_by: string | null; assignee: string | null; assigned_to: string | null; mine: boolean };
@@ -29,6 +31,8 @@ function Facilities() {
     ...(on("campus.maintenance") && can("campus.maintenance.read") ? [{ id: "jobs", label: "Repairs & maintenance" }] : []),
     ...(on("campus.facilities") && can("campus.facility.administer") ? [{ id: "requests", label: "Waiting for approval" }] : []),
     ...(on("campus.facilities") && can("campus.facility.administer") ? [{ id: "rooms", label: "Rooms & equipment" }] : []),
+    ...(on("campus.facilities") && can("campus.facility.administer") ? [{ id: "usage", label: "Usage" }] : []),
+    ...(on("campus.lost_found") && can("campus.lost_found.read") ? [{ id: "lost", label: "Lost & found" }] : []),
   ];
   const [tab, setTab] = useState(tabs[0]?.id ?? "book");
   return (
@@ -42,6 +46,8 @@ function Facilities() {
         {tab === "jobs" && <Jobs canRaise={can("campus.maintenance.create")} admin={can("campus.maintenance.administer")} myId={me.user?.id} />}
         {tab === "requests" && <Requests />}
         {tab === "rooms" && <Rooms />}
+        {tab === "usage" && <UsageReport />}
+        {tab === "lost" && <LostFound desk={can("campus.lost_found.administer")} canClaim={can("campus.lost_found.create")} />}
       </div>
     </>
   );
@@ -51,20 +57,22 @@ function Bookings({ canBook }: { canBook: boolean }) {
   const res = useApi<Resource[]>("/campus/facilities/resources");
   const [day, setDay] = useState(todayIST());
   const list = useApi<Booking[]>(`/campus/facilities/bookings?on_date=${day}`);
-  const [f, setF] = useState({ resource_id: "", from: "09:00", to: "10:00", purpose: "", attendees: "" });
+  const [f, setF] = useState({ resource_id: "", from: "09:00", to: "10:00", purpose: "", attendees: "", weeks: "" });
   const [gear, setGear] = useState<string[]>([]);
   const [err, setErr] = useState<unknown>(null);
   const [msg, setMsg] = useState<string | null>(null);
   async function book(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setMsg(null);
     try {
-      const r = await api<{ status: string }>("/campus/facilities/bookings", { body: { resource_id: f.resource_id, starts_at: `${day}T${f.from}:00+05:30`, ends_at: `${day}T${f.to}:00+05:30`, purpose: f.purpose, attendees: Number(f.attendees || 0), with_resource_ids: gear.filter((g) => g !== f.resource_id) } });
-      setMsg(r.status === "requested" ? "Request sent. It is held until a facilities administrator approves it." : "Booked."); setF({ ...f, purpose: "", attendees: "" }); setGear([]); list.reload();
+      const r = await api<{ status: string; occurrences: number; fee_minor: number }>("/campus/facilities/bookings", { body: { resource_id: f.resource_id, starts_at: `${day}T${f.from}:00+05:30`, ends_at: `${day}T${f.to}:00+05:30`, purpose: f.purpose, attendees: Number(f.attendees || 0), with_resource_ids: gear.filter((g) => g !== f.resource_id), repeat_weeks: Number(f.weeks || 0) } });
+      const weeks = r.occurrences > 1 ? ` for ${r.occurrences} weeks` : "";
+      const fee = r.fee_minor ? ` Hire charge recorded: ${formatMinor(r.fee_minor)}.` : "";
+      setMsg((r.status === "requested" ? `Request sent${weeks}. It is held until a facilities administrator approves it.` : `Booked${weeks}.`) + fee); setF({ ...f, purpose: "", attendees: "", weeks: "" }); setGear([]); list.reload();
     } catch (x) { setErr(x); }
   }
   async function cancel(b: Booking) {
     setErr(null);
-    try { await api(`/campus/facilities/bookings/${b.id}/cancel`, { body: {} }); setMsg(`Booking of ${b.resource} cancelled.`); list.reload(); } catch (x) { setErr(x); }
+    try { await api(`/campus/facilities/bookings/${b.id}/cancel`, { body: {} }); setMsg(`Booking of ${b.resource} on this day cancelled. Other weeks of a repeating booking are kept.`); list.reload(); } catch (x) { setErr(x); }
   }
   const byRes = new Map<string, Booking[]>();
   for (const b of list.data ?? []) byRes.set(b.resource_id, [...(byRes.get(b.resource_id) ?? []), b]);
@@ -83,6 +91,7 @@ function Bookings({ canBook }: { canBook: boolean }) {
             <Field id="bk-from" label="From" required>{(a) => <input {...a} className="input" type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />}</Field>
             <Field id="bk-to" label="To" required>{(a) => <input {...a} className="input" type="time" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />}</Field>
             <Field id="bk-att" label="People attending">{(a) => <input {...a} className="input" type="number" min={0} value={f.attendees} onChange={(e) => setF({ ...f, attendees: e.target.value })} />}</Field>
+            <Field id="bk-weeks" label="Repeat for more weeks" hint="Same day and time each week. Every week is booked, or none if any week clashes.">{(a) => <input {...a} className="input" type="number" min={0} max={30} value={f.weeks} onChange={(e) => setF({ ...f, weeks: e.target.value })} />}</Field>
           </div>
           {(res.data ?? []).some((r) => r.kind === "equipment" && r.id !== f.resource_id) && (
             <fieldset className="stack"><legend className="meta">Equipment needed too (booked together, or not at all)</legend>
@@ -175,11 +184,11 @@ function Jobs({ canRaise, admin, myId }: { canRaise: boolean; admin: boolean; my
 
 function Rooms() {
   const list = useApi<Resource[]>("/campus/facilities/resources");
-  const [f, setF] = useState({ name: "", kind: "classroom", capacity: "", buffer: "", approval: false });
+  const [f, setF] = useState({ name: "", kind: "classroom", capacity: "", buffer: "", fee: "", approval: false });
   const [err, setErr] = useState<unknown>(null);
   async function add(e: React.FormEvent) {
     e.preventDefault(); setErr(null);
-    try { await api("/campus/facilities/resources", { body: { name: f.name, kind: f.kind, capacity: Number(f.capacity || 0), buffer_minutes: Number(f.buffer || 0), requires_approval: f.approval } }); setF({ name: "", kind: "classroom", capacity: "", buffer: "", approval: false }); list.reload(); } catch (x) { setErr(x); }
+    try { await api("/campus/facilities/resources", { body: { name: f.name, kind: f.kind, capacity: Number(f.capacity || 0), buffer_minutes: Number(f.buffer || 0), requires_approval: f.approval, hourly_fee_minor: Math.round(Number(f.fee || 0) * 100) } }); setF({ name: "", kind: "classroom", capacity: "", buffer: "", fee: "", approval: false }); list.reload(); } catch (x) { setErr(x); }
   }
   return (
     <>
@@ -189,6 +198,7 @@ function Rooms() {
           <Field id="rm-name" label="Name" required>{(a) => <input {...a} className="input" minLength={2} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>
           <Field id="rm-kind" label="Kind">{(a) => <select {...a} className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{KINDS.map((k) => <option key={k} value={k}>{humanize(k)}</option>)}</select>}</Field>
           <Field id="rm-cap" label="Seats">{(a) => <input {...a} className="input" type="number" min={0} value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} />}</Field>
+          <Field id="rm-fee" label="Hire charge per hour (₹)" hint="Recorded on each booking and shown in the usage report.">{(a) => <input {...a} className="input" type="number" min={0} step="0.01" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} />}</Field>
           <Field id="rm-buf" label="Gap between bookings (minutes)" hint="Time to clean or set up between bookings.">{(a) => <input {...a} className="input" type="number" min={0} max={240} value={f.buffer} onChange={(e) => setF({ ...f, buffer: e.target.value })} />}</Field>
         </div>
         <label><input type="checkbox" checked={f.approval} onChange={(e) => setF({ ...f, approval: e.target.checked })} /> Bookings need approval by a facilities administrator</label>
@@ -235,4 +245,24 @@ function Requests() {
 
 export default function Page() {
   return <ModuleGate slug="facilities"><Facilities /></ModuleGate>;
+}
+
+function UsageReport() {
+  const [from, setFrom] = useState(todayIST().slice(0, 8) + "01");
+  const [to, setTo] = useState(todayIST());
+  const r = useApi<{ days: number; resources: Usage[] }>(`/campus/facilities/usage?from_date=${from}&to_date=${to}`);
+  return (
+    <>
+      <div className="filter-bar">
+        <label htmlFor="us-from">From</label><input id="us-from" className="input" style={{ maxWidth: 170 }} type="date" value={from} onChange={(e) => setFrom(e.target.value || from)} />
+        <label htmlFor="us-to">To</label><input id="us-to" className="input" style={{ maxWidth: 170 }} type="date" value={to} onChange={(e) => setTo(e.target.value || to)} />
+      </div>
+      {r.loading ? <LoadingState /> : r.error ? <ApiErrorView error={r.error} onRetry={r.reload} /> : !r.data?.resources.length ? <EmptyState title="Nothing set up yet" /> : (
+        <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Usage from {from} to {to}</caption>
+          <thead><tr><th scope="col">Room or equipment</th><th scope="col" className="num">Bookings</th><th scope="col" className="num">Hours</th><th scope="col" className="num">Use of an 8-hour day</th><th scope="col" className="num">Cancelled</th><th scope="col" className="num">Hire charges</th></tr></thead>
+          <tbody>{r.data.resources.map((u) => <tr key={u.resource_id}><td>{u.resource}<div className="meta">{humanize(u.kind)}</div></td><td className="num">{u.bookings}</td><td className="num">{u.hours}</td><td className="num">{u.utilisation_pct}%</td><td className="num">{u.cancelled}</td><td className="num">{u.fees_minor ? formatMinor(u.fees_minor) : "—"}</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </>
+  );
 }

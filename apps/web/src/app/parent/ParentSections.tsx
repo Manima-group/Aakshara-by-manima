@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { PortalForms } from "@/components/app/FormFill";
 import { KbReader } from "@/components/app/KbReader";
+import { LostFound } from "@/components/app/LostFound";
 import { AchievementsTab, CheckInTab, EventsTab, GatePassTab, HealthTab } from "./ParentExtras";
 import { Field, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
@@ -33,6 +34,7 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
     ...(on("studio.forms") && can("studio.form.respond") ? [{ id: "forms", label: "Surveys" }] : []),
     ...(on("student.health") && can("students.checkup.read") ? [{ id: "health", label: "Health checkups" }] : []),
     ...(on("student.portfolio") && can("students.portfolio.read") ? [{ id: "achievements", label: "Achievements" }] : []),
+    ...(on("campus.lost_found") && can("campus.lost_found.read") ? [{ id: "lost", label: "Lost & found" }] : []),
     { id: "messages", label: "Messages" },
     ...(on("connect.kb") && can("connect.kb.read") ? [{ id: "help", label: "Help" }] : []),
   ];
@@ -54,6 +56,7 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
         {tab === "health" && <HealthTab studentId={studentId} />}
         {tab === "achievements" && <AchievementsTab studentId={studentId} />}
         {tab === "help" && <KbReader />}
+        {tab === "lost" && <LostFound desk={false} canClaim={can("campus.lost_found.create")} />}
         {tab === "messages" && <Messages />}
       </div>
     </section>

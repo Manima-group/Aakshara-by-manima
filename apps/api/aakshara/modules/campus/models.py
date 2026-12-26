@@ -475,6 +475,7 @@ class FacilityResource(TenantModel):
     capacity: Mapped[int] = mapped_column(default=0)
     buffer_minutes: Mapped[int] = mapped_column(default=0)
     requires_approval: Mapped[bool] = mapped_column(Boolean, default=False)
+    hourly_fee_minor: Mapped[int] = mapped_column(default=0, server_default="0")  # hire charge, INR minor units
 
 
 class FacilityBooking(TenantModel):
@@ -488,6 +489,7 @@ class FacilityBooking(TenantModel):
     attendees: Mapped[int] = mapped_column(default=0)
     status: Mapped[str] = mapped_column(String(20), default="confirmed")  # requested|confirmed|cancelled
     series_id: Mapped[uuid.UUID | None]
+    fee_minor: Mapped[int] = mapped_column(default=0, server_default="0")  # hire charge for this slot (recorded)
 
 
 class MaintenanceTicket(TenantModel):
@@ -560,6 +562,11 @@ class LostItem(TenantModel):
     claim_details: Mapped[str | None] = mapped_column(Text)
     verified_by: Mapped[uuid.UUID | None]
     collected_at: Mapped[datetime | None]
+    claimed_by: Mapped[uuid.UUID | None]  # the signed-in person who made the claim
+    claim_file_id: Mapped[uuid.UUID | None]  # optional proof (receipt, photo) attached by the claimant
+    collected_by_name: Mapped[str | None] = mapped_column(String(200))  # who took it away, checked at the counter
+    handed_over_by: Mapped[uuid.UUID | None]
+    disposed_reason: Mapped[str | None] = mapped_column(String(300))
 
 
 # ---------------- Actor stamping ----------------

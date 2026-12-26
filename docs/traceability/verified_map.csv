@@ -416,3 +416,5 @@ V4-13.01.03,full,test_receipt_shows_institution_learner_class_year_and_each_fee_
 V4-13.01.04,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,transport fee line with amount
 V4-13.01.06,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,exam/library line with amount
 V4-13.01.07,full,test_receipt_shows_institution_learner_class_year_and_each_fee_head,emailed copy only to a verified guardian on record (202 + job id)
+V4-17.01.02,full,test_recurring_bookings_buffer_cancellation_fee_and_usage,"weekly recurring all-or-nothing, buffers, per-week or all-week cancellation, hire charge recorded, usage report"
+V4-17.02.04,full,test_claims_are_checked_by_a_second_person_and_listings_stay_minimal,"scanned photo and proof, minimal listing, second-person claim check against hidden marks, collection audit with collector and hander, 30-day disposal"

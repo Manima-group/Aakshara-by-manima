@@ -1097,6 +1097,21 @@
         "title": "BoardingIn",
         "type": "object"
       },
+      "Body_lost_upload_api_v1_campus_lost_found_uploads_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_lost_upload_api_v1_campus_lost_found_uploads_post",
+        "type": "object"
+      },
       "Body_submission_file_api_v1_lms_assignments__assignment_id__submission_file_post": {
         "properties": {
           "file": {
@@ -1889,6 +1904,18 @@
             "minLength": 2,
             "title": "Claimant Name",
             "type": "string"
+          },
+          "proof_file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof File Id"
           }
         },
         "required": [
@@ -1929,45 +1956,6 @@
           "name"
         ],
         "title": "ClubIn",
-        "type": "object"
-      },
-      "CollectIn": {
-        "properties": {
-          "allocations": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/aakshara__modules__finance__routes__AllocIn"
-                },
-                "maxItems": 50,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Allocations"
-          },
-          "student_id": {
-            "format": "uuid",
-            "title": "Student Id",
-            "type": "string"
-          },
-          "tenders": {
-            "items": {
-              "$ref": "#/components/schemas/TenderIn"
-            },
-            "maxItems": 5,
-            "minItems": 1,
-            "title": "Tenders",
-            "type": "array"
-          }
-        },
-        "required": [
-          "student_id",
-          "tenders"
-        ],
-        "title": "CollectIn",
         "type": "object"
       },
       "CommitIn": {
@@ -2829,29 +2817,6 @@
           "reference"
         ],
         "title": "DisbursementIn",
-        "type": "object"
-      },
-      "DisposeIn": {
-        "properties": {
-          "approve": {
-            "default": true,
-            "title": "Approve",
-            "type": "boolean"
-          },
-          "on_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "On Date"
-          }
-        },
-        "title": "DisposeIn",
         "type": "object"
       },
       "DisposeRequestIn": {
@@ -7560,6 +7525,13 @@
             "title": "Capacity",
             "type": "integer"
           },
+          "hourly_fee_minor": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Hourly Fee Minor",
+            "type": "integer"
+          },
           "kind": {
             "pattern": "^(classroom|auditorium|lab|field|equipment|room)$",
             "title": "Kind",
@@ -10518,6 +10490,29 @@
         "title": "SlotIn",
         "type": "object"
       },
+      "aakshara__modules__campus__routes_assets__DisposeIn": {
+        "properties": {
+          "approve": {
+            "default": true,
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "on_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Date"
+          }
+        },
+        "title": "DisposeIn",
+        "type": "object"
+      },
       "aakshara__modules__campus__routes_assets__MoveIn": {
         "properties": {
           "custodian": {
@@ -10709,6 +10704,13 @@
             "title": "Purpose",
             "type": "string"
           },
+          "repeat_weeks": {
+            "default": 0,
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Repeat Weeks",
+            "type": "integer"
+          },
           "resource_id": {
             "format": "uuid",
             "title": "Resource Id",
@@ -10753,6 +10755,26 @@
         "title": "CancelIn",
         "type": "object"
       },
+      "aakshara__modules__campus__routes_facilities__CollectIn": {
+        "properties": {
+          "collected_by_name": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Collected By Name",
+            "type": "string"
+          },
+          "id_checked": {
+            "title": "Id Checked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "collected_by_name",
+          "id_checked"
+        ],
+        "title": "CollectIn",
+        "type": "object"
+      },
       "aakshara__modules__campus__routes_facilities__ConsentIn": {
         "properties": {
           "decision": {
@@ -10765,6 +10787,21 @@
           "decision"
         ],
         "title": "ConsentIn",
+        "type": "object"
+      },
+      "aakshara__modules__campus__routes_facilities__DisposeIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "DisposeIn",
         "type": "object"
       },
       "aakshara__modules__campus__routes_facilities__EventIn": {
@@ -10869,6 +10906,18 @@
       },
       "aakshara__modules__campus__routes_facilities__VerifyIn": {
         "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "verified": {
             "title": "Verified",
             "type": "boolean"
@@ -12399,6 +12448,45 @@
           }
         },
         "title": "CloseIn",
+        "type": "object"
+      },
+      "aakshara__modules__finance__routes__CollectIn": {
+        "properties": {
+          "allocations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/aakshara__modules__finance__routes__AllocIn"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocations"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "tenders": {
+            "items": {
+              "$ref": "#/components/schemas/TenderIn"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Tenders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "student_id",
+          "tenders"
+        ],
+        "title": "CollectIn",
         "type": "object"
       },
       "aakshara__modules__finance__routes__CreditIn": {
@@ -19550,7 +19638,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DisposeIn"
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_assets__DisposeIn"
               }
             }
           },
@@ -21601,6 +21689,7 @@
     },
     "/api/v1/campus/facilities/bookings/{booking_id}/cancel": {
       "post": {
+        "description": "Cancel one slot (with the equipment booked alongside it), or every remaining week of a recurring booking.\nPast slots are kept as history.",
         "operationId": "cancel_booking_api_v1_campus_facilities_bookings__booking_id__cancel_post",
         "parameters": [
           {
@@ -21611,6 +21700,16 @@
               "format": "uuid",
               "title": "Booking Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "all_weeks",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "All Weeks",
+              "type": "boolean"
             }
           }
         ],
@@ -21743,6 +21842,58 @@
           }
         },
         "summary": "Add Resource",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
+    "/api/v1/campus/facilities/usage": {
+      "get": {
+        "description": "Usage per resource for a date range: confirmed slots, hours booked, cancellations, hire charges recorded and\nutilisation against an 8-hour institution day (reversible assumption, D-FAC-03).",
+        "operationId": "facility_usage_api_v1_campus_facilities_usage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Facility Usage",
         "tags": [
           "campus-facilities"
         ]
@@ -24012,6 +24163,45 @@
         ]
       }
     },
+    "/api/v1/campus/lost-found/uploads": {
+      "post": {
+        "operationId": "lost_upload_api_v1_campus_lost_found_uploads_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_lost_upload_api_v1_campus_lost_found_uploads_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lost Upload",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
     "/api/v1/campus/lost-found/{item_id}/claim": {
       "post": {
         "operationId": "claim_api_v1_campus_lost_found__item_id__claim_post",
@@ -24078,6 +24268,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_facilities__CollectIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -24099,6 +24299,108 @@
           }
         },
         "summary": "Collect",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
+    "/api/v1/campus/lost-found/{item_id}/dispose": {
+      "post": {
+        "description": "Unclaimed items may be donated or discarded after 30 days, with a reason; the record is kept.",
+        "operationId": "dispose_api_v1_campus_lost_found__item_id__dispose_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/aakshara__modules__campus__routes_facilities__DisposeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dispose",
+        "tags": [
+          "campus-facilities"
+        ]
+      }
+    },
+    "/api/v1/campus/lost-found/{item_id}/files/{which}": {
+      "get": {
+        "operationId": "lost_file_api_v1_campus_lost_found__item_id__files__which__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "which",
+            "required": true,
+            "schema": {
+              "title": "Which",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lost File",
         "tags": [
           "campus-facilities"
         ]
@@ -31871,7 +32173,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CollectIn"
+                "$ref": "#/components/schemas/aakshara__modules__finance__routes__CollectIn"
               }
             }
           },

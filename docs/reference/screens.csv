@@ -50,7 +50,7 @@ web,/app/canteen,Canteen counter,Campus,campus.canteen,campus.canteen.read,,both
 web,/app/inventory,Inventory & procurement,Campus,campus.inventory,campus.inventory.read,/campus/inventory/items,both,generic workspace
 web,/app/labs,Labs,Campus,campus.labs,campus.lab.read,,both,dedicated
 web,/app/assets,Asset register,Campus,campus.inventory,campus.inventory.read,,both,dedicated
-web,/app/facilities,Facilities & maintenance,Campus,campus.facilities;campus.maintenance,campus.facility.read;campus.maintenance.read,/campus/facilities/resources,both,generic workspace
+web,/app/facilities,Facilities & maintenance,Campus,campus.facilities;campus.maintenance;campus.lost_found,campus.facility.read;campus.maintenance.read;campus.lost_found.read,/campus/facilities/resources,both,generic workspace
 web,/app/events,Events & sports,Campus,campus.events;campus.sports,campus.event.read,/campus/events,both,generic workspace
 web,/app/placements,Placements,Career,career.placements,career.placement.read,/career/drives,college,generic workspace
 web,/app/research,Research & OBE,Career,career.research;academics.obe,career.research.read;academics.obe.read,/career/research,college,generic workspace
