@@ -2773,6 +2773,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/campus/clubs/{club_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_api_v1_campus_clubs__club_id__sessions_get"];
+        put?: never;
+        /** Add Session */
+        post: operations["add_session_api_v1_campus_clubs__club_id__sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campus/events": {
         parameters: {
             query?: never;
@@ -4278,6 +4296,97 @@ export interface paths {
         put?: never;
         /** Add Vendor */
         post: operations["add_vendor_api_v1_campus_procurement_vendors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/sessions/for-student/{student_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sessions For Student
+         * @description Upcoming training and fixtures for one child, with the travel decision still needed (family view).
+         */
+        get: operations["sessions_for_student_api_v1_campus_sessions_for_student__student_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_api_v1_campus_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/sessions/{session_id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Attendance */
+        post: operations["mark_attendance_api_v1_campus_sessions__session_id__attendance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/sessions/{session_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Result
+         * @description Record the result; each award becomes a portfolio achievement waiting for a second person to verify.
+         */
+        post: operations["record_result_api_v1_campus_sessions__session_id__result_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/campus/sessions/{session_id}/travel-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Travel Consent */
+        post: operations["travel_consent_api_v1_campus_sessions__session_id__travel_consent_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12749,13 +12858,6 @@ export interface components {
              */
             threshold_pct: number;
         };
-        /** AttendanceIn */
-        AttendanceIn: {
-            /** Correction Reason */
-            correction_reason?: string | null;
-            /** Rows */
-            rows: components["schemas"]["AttendanceRow"][];
-        };
         /** AttendanceRow */
         AttendanceRow: {
             /**
@@ -12784,6 +12886,18 @@ export interface components {
             };
             /** Version */
             version: number;
+        };
+        /** Award */
+        Award: {
+            /** Level */
+            level: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Title */
+            title: string;
         };
         /** BankChangeIn */
         BankChangeIn: {
@@ -14267,6 +14381,16 @@ export interface components {
              */
             course_id: string;
         };
+        /** Mark */
+        Mark: {
+            /** Status */
+            status: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+        };
         /** MarksCsvIn */
         MarksCsvIn: {
             /** Csv */
@@ -15346,30 +15470,6 @@ export interface components {
             accept: boolean;
             /** Reason */
             reason?: string | null;
-        };
-        /** ResultIn */
-        ResultIn: {
-            /** Dental */
-            dental?: string | null;
-            /** Findings */
-            findings?: string | null;
-            /** Hearing */
-            hearing?: string | null;
-            /** Height Mm */
-            height_mm?: number | null;
-            /** Referral */
-            referral?: string | null;
-            /**
-             * Student Id
-             * Format: uuid
-             */
-            student_id: string;
-            /** Vision Left */
-            vision_left?: string | null;
-            /** Vision Right */
-            vision_right?: string | null;
-            /** Weight G */
-            weight_g?: number | null;
         };
         /** ReturnDocIn */
         ReturnDocIn: {
@@ -16505,6 +16605,30 @@ export interface components {
             /** Tracking No */
             tracking_no?: string | null;
         };
+        /** ResultIn */
+        aakshara__modules__campus__routes_assets__ResultIn: {
+            /** Dental */
+            dental?: string | null;
+            /** Findings */
+            findings?: string | null;
+            /** Hearing */
+            hearing?: string | null;
+            /** Height Mm */
+            height_mm?: number | null;
+            /** Referral */
+            referral?: string | null;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Vision Left */
+            vision_left?: string | null;
+            /** Vision Right */
+            vision_right?: string | null;
+            /** Weight G */
+            weight_g?: number | null;
+        };
         /** CloseIn */
         aakshara__modules__campus__routes_cctv__CloseIn: {
             /** Outcome */
@@ -16860,6 +16984,51 @@ export interface components {
              * @default pc
              */
             unit: string;
+        };
+        /** AttendanceIn */
+        aakshara__modules__campus__routes_teams__AttendanceIn: {
+            /** Marks */
+            marks: components["schemas"]["Mark"][];
+        };
+        /** ConsentIn */
+        aakshara__modules__campus__routes_teams__ConsentIn: {
+            /** Decision */
+            decision: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+        };
+        /** ResultIn */
+        aakshara__modules__campus__routes_teams__ResultIn: {
+            /** Achievements */
+            achievements?: components["schemas"]["Award"][];
+            /** Result */
+            result: string;
+        };
+        /** SessionIn */
+        aakshara__modules__campus__routes_teams__SessionIn: {
+            /**
+             * Away
+             * @default false
+             */
+            away: boolean;
+            /** Competition */
+            competition?: string | null;
+            /** Kind */
+            kind: string;
+            /** Opponent */
+            opponent?: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+            /** Venue */
+            venue: string;
         };
         /** StopIn */
         aakshara__modules__campus__routes_transport__StopIn: {
@@ -17452,6 +17621,13 @@ export interface components {
             rules: {
                 [key: string]: unknown;
             };
+        };
+        /** AttendanceIn */
+        aakshara__modules__people__routes__AttendanceIn: {
+            /** Correction Reason */
+            correction_reason?: string | null;
+            /** Rows */
+            rows: components["schemas"]["AttendanceRow"][];
         };
         /** DecisionIn */
         aakshara__modules__people__routes__DecisionIn: {
@@ -23095,7 +23271,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ResultIn"];
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_assets__ResultIn"];
             };
         };
         responses: {
@@ -23515,6 +23691,72 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_v1_campus_clubs__club_id__sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                club_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_session_api_v1_campus_clubs__club_id__sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                club_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_teams__SessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26677,6 +26919,173 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sessions_for_student_api_v1_campus_sessions_for_student__student_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_api_v1_campus_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_attendance_api_v1_campus_sessions__session_id__attendance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_teams__AttendanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_result_api_v1_campus_sessions__session_id__result_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_teams__ResultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    travel_consent_api_v1_campus_sessions__session_id__travel_consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["aakshara__modules__campus__routes_teams__ConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37512,7 +37921,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AttendanceIn"];
+                "application/json": components["schemas"]["aakshara__modules__people__routes__AttendanceIn"];
             };
         };
         responses: {

@@ -205,7 +205,77 @@ function ClubPanel({ club, admin, onChange }: { club: Club; admin: boolean; onCh
           <tbody>{members.data.map((m) => <tr key={m.student_id}><td>{m.student}</td><td>{m.admission_no}</td><td>{humanize(m.role)}</td></tr>)}</tbody>
         </table></div>
       )}
+      {club.kind !== "house" && members.data && <TeamSessions club={club} members={members.data} />}
     </section>
+  );
+}
+
+type Sess = { id: string; kind: string; title: string; starts_at: string; venue: string; opponent: string | null; competition: string | null; away: boolean; status: string; result: string | null; members?: { student_id: string; attendance: string | null; travel_consent: string }[] };
+
+/** Training and fixtures for a team or club: the coach or a sports administrator runs them. */
+function TeamSessions({ club, members }: { club: Club; members: Member[] }) {
+  const list = useApi<Sess[]>(`/campus/clubs/${club.id}/sessions`);
+  const [open, setOpen] = useState<string | null>(null);
+  const [f, setF] = useState({ kind: "training", title: "", when: "", venue: "", opponent: "", competition: "", away: false });
+  const [err, setErr] = useState<unknown>(null);
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); setErr(null);
+    try { await api(`/campus/clubs/${club.id}/sessions`, { body: { kind: f.kind, title: f.title, starts_at: `${f.when}:00+05:30`, venue: f.venue, opponent: f.opponent || null, competition: f.competition || null, away: f.kind === "fixture" && f.away } }); setF({ ...f, title: "", opponent: "", competition: "" }); list.reload(); } catch (x) { setErr(x); }
+  }
+  return (
+    <div className="stack">
+      <h3 style={{ fontSize: 15, margin: 0 }}>Training and fixtures</h3>
+      <form className="filter-bar" onSubmit={add} aria-label="Schedule a session">
+        <select aria-label="Kind" className="input" style={{ maxWidth: 130 }} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="training">Training</option><option value="fixture">Fixture</option></select>
+        <input aria-label="Title" placeholder="Title" className="input" style={{ maxWidth: 200 }} required minLength={2} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+        <input aria-label="When" className="input" style={{ maxWidth: 210 }} type="datetime-local" required value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })} />
+        <input aria-label="Venue" placeholder="Venue" className="input" style={{ maxWidth: 160 }} required minLength={2} value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} />
+        {f.kind === "fixture" && <><input aria-label="Opponent" placeholder="Opponent" className="input" style={{ maxWidth: 160 }} value={f.opponent} onChange={(e) => setF({ ...f, opponent: e.target.value })} />
+          <input aria-label="Competition" placeholder="Competition" className="input" style={{ maxWidth: 160 }} value={f.competition} onChange={(e) => setF({ ...f, competition: e.target.value })} />
+          <label><input type="checkbox" checked={f.away} onChange={(e) => setF({ ...f, away: e.target.checked })} /> Away (needs parent consent to travel)</label></>}
+        <button type="submit" className="btn btn-ghost btn-sm">Schedule</button>
+      </form>
+      {err ? <ApiErrorView error={err} /> : null}
+      {list.loading ? <LoadingState /> : list.error ? <ApiErrorView error={list.error} /> : !list.data?.length ? <p className="meta">Nothing scheduled.</p> : (
+        <ul className="item-list">{list.data.map((x) => (
+          <li key={x.id} style={{ flexWrap: "wrap" }}><div style={{ flex: 1 }}><strong>{x.title}</strong> <span className="meta">{humanize(x.kind)} · {formatDateTime(x.starts_at)} · {x.venue}{x.opponent ? ` · vs ${x.opponent}` : ""}{x.away ? " · away" : ""}{x.result ? ` · ${x.result}` : ""}</span></div>
+            <StatusBadge status={x.status} /><button type="button" className="btn btn-ghost btn-sm" aria-expanded={open === x.id} onClick={() => setOpen(open === x.id ? null : x.id)}>{open === x.id ? "Close" : "Open"}</button>
+            {open === x.id && <SessionPanel id={x.id} members={members} onChange={list.reload} />}</li>))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function SessionPanel({ id, members, onChange }: { id: string; members: Member[]; onChange: () => void }) {
+  const s = useApi<Sess>(`/campus/sessions/${id}`);
+  const [marks, setMarks] = useState<Record<string, string>>({});
+  const [result, setResult] = useState("");
+  const [award, setAward] = useState({ student_id: "", title: "", level: "inter_school" });
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const name = (sid: string) => members.find((m) => m.student_id === sid)?.student ?? sid;
+  const run = async (fn: () => Promise<unknown>, done: string) => { setErr(null); setMsg(null); try { await fn(); setMsg(done); s.reload(); onChange(); } catch (x) { setErr(x); } };
+  if (s.loading || !s.data) return s.error ? <ApiErrorView error={s.error} /> : <LoadingState />;
+  const d = s.data;
+  return (
+    <div className="card stack" style={{ width: "100%" }}>
+      {msg && <p role="status" className="meta">{msg}</p>}
+      {err ? <ApiErrorView error={err} /> : null}
+      <div className="table-wrap" tabIndex={0}><table className="data"><caption className="sr-only">Attendance</caption>
+        <thead><tr><th scope="col">Student</th>{d.away && <th scope="col">Travel consent</th>}<th scope="col">Attendance</th></tr></thead>
+        <tbody>{(d.members ?? []).map((m) => <tr key={m.student_id}><td>{name(m.student_id)}</td>{d.away && <td><StatusBadge status={m.travel_consent} /></td>}
+          <td><select aria-label={`Attendance for ${name(m.student_id)}`} className="input" style={{ maxWidth: 140 }} value={marks[m.student_id] ?? m.attendance ?? ""} onChange={(e) => setMarks({ ...marks, [m.student_id]: e.target.value })}><option value="">Not marked</option><option value="present">Present</option><option value="absent">Absent</option><option value="excused">Excused</option></select></td></tr>)}</tbody>
+      </table></div>
+      {d.status === "scheduled" && <div><button type="button" className="btn btn-ghost btn-sm" disabled={!Object.keys(marks).length} onClick={() => run(() => api(`/campus/sessions/${id}/attendance`, { body: { marks: Object.entries(marks).filter(([, v]) => v).map(([student_id, status]) => ({ student_id, status })) } }), "Attendance saved.")}>Save attendance</button></div>}
+      {d.kind === "fixture" && d.status === "scheduled" && (
+        <form className="filter-bar" onSubmit={(e) => { e.preventDefault(); run(() => api(`/campus/sessions/${id}/result`, { body: { result, achievements: award.student_id && award.title ? [award] : [] } }), "Result recorded. Awards wait for a second person in the student's achievements."); }}>
+          <input aria-label="Result" placeholder="Result, e.g. Won 2-1" className="input" style={{ maxWidth: 200 }} required minLength={2} value={result} onChange={(e) => setResult(e.target.value)} />
+          <select aria-label="Award to" className="input" style={{ maxWidth: 180 }} value={award.student_id} onChange={(e) => setAward({ ...award, student_id: e.target.value })}><option value="">No award</option>{(d.members ?? []).filter((m) => m.attendance === "present").map((m) => <option key={m.student_id} value={m.student_id}>{name(m.student_id)}</option>)}</select>
+          {award.student_id && <input aria-label="Award" placeholder="Award, e.g. Player of the match" className="input" style={{ maxWidth: 220 }} required minLength={3} value={award.title} onChange={(e) => setAward({ ...award, title: e.target.value })} />}
+          <button type="submit" className="btn btn-primary btn-sm">Record result</button>
+        </form>)}
+    </div>
   );
 }
 

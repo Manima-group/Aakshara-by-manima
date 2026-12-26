@@ -321,3 +321,14 @@ not built yet: counter sales are cash or billed to the family's account.
 - Students can now report problems and see their own reports (API; the student portal screen is still to come). Jobs can link to an asset in the register. Vendor, spare parts and their cost are recorded on the job, and the asset's history totals them. Starting a repair marks the asset "repair" and fixing it returns it to "in use", with asset movements.
 - Planned maintenance and inspections repeat every N days. The hourly sweep (and an admin button) opens a job when one falls due and moves the plan to its next date. An inspection cannot be closed without a pass/fail result.
 - Fault fixed: a safety incident used to reach anyone only when its 4-hour deadline passed, and the principal (read-only) could not see it at all. Now it notifies the principal and campus administrators the moment it is reported, and the principal sees every safety incident. Other staff and students still see only their own jobs.
+
+## D-TEAM-01 — Team training, fixtures and travel consent (V4-17.02.01)
+- Teams and clubs get a schedule of training sessions and fixtures (opponent, competition, venue, home/away). The club's coach or a sports administrator runs it; other teachers cannot. Faculty can now read events and teams.
+- An away fixture asks each member's verified guardian for travel consent (family portal "Teams" tab). A child cannot be marked present for an away fixture without it, and consent closes when the fixture starts.
+- Attendance is only for the team's members. Families see only their own child's line.
+- A fixture result is recorded once. Awards go only to students marked present and become portfolio achievements waiting for a second person to verify (D-PORT-01). Certificates for verified achievements use the existing document engine (not changed here).
+- Not built in this step: event ticketing for outside visitors and an equipment issue log for teams.
+
+## D-SEND-01 — A repeated send is delivered once
+- Fault: each "send message" request used its own request id as the duplicate key, so a double click or a retried request delivered the same message twice.
+- Now an Idempotency-Key header decides when given. Without one, the same message (event, template, purpose, content) from the same sender to the same person on the same channel within a 10-minute window is treated as one send. A deliberate resend after that window is a new message. Test: test_repeated_send_is_delivered_once.

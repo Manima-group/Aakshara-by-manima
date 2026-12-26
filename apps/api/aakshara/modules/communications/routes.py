@@ -1,6 +1,8 @@
 """Aakshara Connect API (/api/v1/connect) and messaging provider callbacks."""
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -168,10 +170,16 @@ def send_message(body: SendIn, ctx: Ctx = access(None, "connect.message.send")):
         raise Unprocessable("Marketing messages require a bulk send with approval", code="bulk_required")
     if body.recipient_type == "student":
         get_student(ctx, body.recipient_id)
+    # D-SEND-01: a repeated click or retried request sends once. With an Idempotency-Key the key decides; without
+    # one, the same message to the same person within 10 minutes is the same send (a deliberate resend later is new).
+    idem = (ctx.request.headers.get("idempotency-key") or "")[:80] if ctx.request is not None else ""
+    content = hashlib.sha256(json.dumps([body.event, body.template_key, body.purpose, body.data or {}], sort_keys=True, default=str)
+                             .encode()).hexdigest()[:16]
+    window = int(datetime.now(UTC).timestamp() // 600)
+    dk = f"manual:{ctx.user_id}:{body.recipient_id}:{body.channel}:" + (f"k:{idem}" if idem else f"c:{content}:{window}")
     d = svc.send_notification(ctx.db, ctx.tenant_id, event=body.event, recipient_type=body.recipient_type,
                               recipient_id=body.recipient_id, channel=body.channel, template_key=body.template_key,
-                              data=body.data, purpose=body.purpose,
-                              dedupe_key=f"manual:{ctx.request_id}:{body.recipient_id}:{body.channel}")
+                              data=body.data, purpose=body.purpose, dedupe_key=dk)
     ctx.audit("connect.message.send", "message_delivery", d.id, after={"status": d.status, "channel": d.channel})
     return _delivery(d)
 

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { PortalForms } from "@/components/app/FormFill";
 import { KbReader } from "@/components/app/KbReader";
 import { LostFound } from "@/components/app/LostFound";
-import { AchievementsTab, CheckInTab, EventsTab, GatePassTab, HealthTab } from "./ParentExtras";
+import { AchievementsTab, CheckInTab, TeamsTab, EventsTab, GatePassTab, HealthTab } from "./ParentExtras";
 import { Field, StatusBadge, Tabs } from "@/design/components";
 import { ApiErrorView, EmptyState, LoadingState } from "@/design/states";
 import { api, apiUpload } from "@/lib/api";
@@ -30,6 +30,7 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
     ...(!isStudent && on("academics.ptm") && can("academics.ptm.read") ? [{ id: "ptm", label: "Meet the teacher" }] : []),
     ...(isStudent && on("academics.attendance") && can("academics.attendance.self_mark") ? [{ id: "checkin", label: "Class check-in" }] : []),
     ...(on("campus.events") && can("campus.event.read") ? [{ id: "events", label: "Events" }] : []),
+    ...(on("campus.sports") && can("campus.event.read") ? [{ id: "teams", label: "Teams" }] : []),
     ...(!isStudent && on("campus.gate") && can("campus.gate.pass_request") ? [{ id: "gatepass", label: "Early pickup" }] : []),
     ...(on("studio.forms") && can("studio.form.respond") ? [{ id: "forms", label: "Surveys" }] : []),
     ...(on("student.health") && can("students.checkup.read") ? [{ id: "health", label: "Health checkups" }] : []),
@@ -51,6 +52,7 @@ export function ParentSections({ studentId, on, can, isStudent }: { studentId: s
         {tab === "ptm" && <PtmTab studentId={studentId} />}
         {tab === "events" && <EventsTab studentId={studentId} canRegister={can("campus.event.register")} isStudent={isStudent} />}
         {tab === "gatepass" && <GatePassTab studentId={studentId} />}
+        {tab === "teams" && <TeamsTab studentId={studentId} canDecide={!isStudent && can("campus.event.register")} />}
         {tab === "forms" && <PortalForms />}
         {tab === "checkin" && <CheckInTab />}
         {tab === "health" && <HealthTab studentId={studentId} />}

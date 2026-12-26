@@ -316,6 +316,8 @@ for _r in ("faculty", "guardian", "student", "principal"):
     TENANT_ROLES[_r] += ["campus.lost_found.read", "campus.lost_found.create"]
 # Maintenance (D-MAINT-01): students report problems too and see their own reports
 TENANT_ROLES["student"] += ["campus.maintenance.read", "campus.maintenance.create"]
+# Teams (D-TEAM-01): faculty coaches see events/teams; running a team is checked against club.coach_user_id
+TENANT_ROLES["faculty"] += ["campus.event.read"]
 TENANT_ROLES["hod"] += ["students.discipline.create"]
 # Student gate passes (V4-15.02.02): teachers and families ask, the principal/campus admin approves (D-GATEPASS-01).
 TENANT_ROLES["faculty"] += ["campus.gate.pass_request"]

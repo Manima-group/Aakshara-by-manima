@@ -574,6 +574,35 @@ class ClubMember(TenantModel):
     __table_args__ = (UniqueConstraint("tenant_id", "club_id", "student_id"),)
 
 
+class TeamSession(TenantModel):
+    """A training session or fixture for a team/club (V4-17.02.01). Away fixtures need guardian travel consent."""
+
+    __tablename__ = "team_session"
+    club_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("club.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # training|fixture
+    title: Mapped[str] = mapped_column(String(200))
+    starts_at: Mapped[datetime]
+    venue: Mapped[str] = mapped_column(String(200))
+    opponent: Mapped[str | None] = mapped_column(String(200))
+    competition: Mapped[str | None] = mapped_column(String(200))
+    away: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20), default="scheduled")  # scheduled|completed|cancelled
+    result: Mapped[str | None] = mapped_column(String(300))
+
+
+class TeamSessionMember(TenantModel):
+    """Per-student attendance and (for away fixtures) the guardian's travel decision."""
+
+    __tablename__ = "team_session_member"
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("team_session.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student.id"))
+    attendance: Mapped[str | None] = mapped_column(String(20))  # present|absent|excused
+    travel_consent: Mapped[str] = mapped_column(String(20), default="not_needed")  # not_needed|pending|given|declined
+    consent_by: Mapped[uuid.UUID | None]
+    consent_at: Mapped[datetime | None]
+    __table_args__ = (UniqueConstraint("tenant_id", "session_id", "student_id"),)
+
+
 class LostItem(TenantModel):
     __tablename__ = "lost_item"
     description: Mapped[str] = mapped_column(String(300))

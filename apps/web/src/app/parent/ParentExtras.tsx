@@ -204,3 +204,29 @@ export function AchievementsTab({ studentId }: { studentId: string }) {
     </div>
   );
 }
+
+type TeamSess = { id: string; title: string; kind: string; starts_at: string; venue: string; opponent: string | null; away: boolean; team: string; travel_consent: string };
+
+/** Upcoming team training and fixtures; away fixtures need the guardian's travel decision. */
+export function TeamsTab({ studentId, canDecide }: { studentId: string; canDecide: boolean }) {
+  const r = useApi<TeamSess[]>(`/campus/sessions/for-student/${studentId}`);
+  const [err, setErr] = useState<unknown>(null);
+  async function decide(id: string, decision: "give" | "decline") {
+    setErr(null);
+    try { await api(`/campus/sessions/${id}/travel-consent`, { body: { student_id: studentId, decision } }); r.reload(); } catch (x) { setErr(x); }
+  }
+  if (r.loading) return <LoadingState />;
+  if (r.error) return <ApiErrorView error={r.error} onRetry={r.reload} />;
+  if (!r.data?.length) return <EmptyState title="No team sessions coming up" />;
+  return (
+    <div className="stack">
+      {err ? <ApiErrorView error={err} /> : null}
+      <ul className="item-list">{r.data.map((x) => (
+        <li key={x.id}><div style={{ flex: 1 }}><strong>{x.team}: {x.title}</strong><div className="meta">{formatDateTime(x.starts_at)} · {x.venue}{x.opponent ? ` · vs ${x.opponent}` : ""}{x.away ? " · away fixture" : ""}</div></div>
+          {x.away && <StatusBadge status={x.travel_consent} />}
+          {x.away && canDecide && x.travel_consent === "pending" && <><button type="button" className="btn btn-primary btn-sm" onClick={() => decide(x.id, "give")}>Allow travel</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => decide(x.id, "decline")}>Decline</button></>}
+        </li>))}
+      </ul>
+    </div>
+  );
+}
